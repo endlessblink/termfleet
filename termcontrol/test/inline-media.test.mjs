@@ -6,6 +6,8 @@ import path from 'node:path';
 import { findMedia, mediaKind, MEDIA_RULE, parseQuestion } from '../bridge/bot-questions.mjs';
 import { resolveView } from '../bridge/question-view.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
 // Noam 2026-10-24: "יש אפשרות להוסיף בצ'אט כאן inline עבור הסוכנים תמונות / סרטונים / גיפים?",
 // "כדי שיוכל לשאול אותי על דברים ישירות בצ'אט?", "כדי שאראה דברים שהוא מג'נרט והוא לא יצטרך

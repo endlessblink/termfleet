@@ -1,15 +1,42 @@
 // Noam 2026-11-01 (R-21773): "the fact it cant write there is an issue no?" - chosen: the bot asks with an Allow button.
 // A bot writes only in its own folder. When it needs another folder it ends a reply with [access: /folder]; Noam gets a card with
 // Allow / Not now; Allow adds that folder to what the bot may write. Pure helpers plus the path rules.
-import fs from 'node:fs';
+import { folders } from './folder-probe.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { matchReplyProse } from './reply-contract.mjs';
 
 const FORBIDDEN_PARTS = new Set(['.ssh', '.gnupg', '.aws', '.config', '.claude', '.codex', '.kube', '.docker', '.password-store', '.local', 'node_modules']);
 
+// S2.164: whether a folder is there is answered by the folder-probe helper, off the bridge's thread; callers
+// let it look first (learnAccessPaths), and a folder whose drive does not answer counts as not available.
+const knownDir = (p) => { const f = folders.fact(p); return f.state === 'ok' && f.kind === 'dir'; };
+
+/** Lets the helper look at these folders before validAccessPath is asked about them. */
+export async function learnAccessPaths(raws) {
+  await folders.learn(raws.map((raw) => String(raw || '').trim().replace(/^["'`]|["'`]$/g, '')).filter((p) => p.startsWith('/') && !p.includes('\0')));
+}
+
+const TYPED_PATH = /(?:^|[\s"'`(\[])((?:\/|~\/)[^\s"'`)\],;!?]+)/g;
+/**
+ * Lets the helper look, before a request is handled, at the folders it names: a new or changed bot folder, folders
+ * typed in a message (project-folder binding), a folder he allows, and the bot's own folders.
+ */
+export async function learnRequestFolders(route, body, readBot) {
+  const paths = [];
+  if ((route === '/api/bots' || route === '/api/bot/update') && typeof body?.cwd === 'string') paths.push(body.cwd);
+  if (route === '/api/bot/send' && body?.id) {
+    for (const m of String(body.text || '').matchAll(TYPED_PATH)) paths.push(m[1].replace(/[.,!?:;)"'`\]]+$/, ''));
+    let bot = null; try { bot = readBot(body.id); } catch { /* no such bot */ }
+    if (bot?.pendingAccess) paths.push(...[].concat(bot.pendingAccess.paths || bot.pendingAccess.path || []));
+    if (bot) paths.push(bot.cwd, ...(Array.isArray(bot.extraRoots) ? bot.extraRoots : []));
+  }
+  const home = os.homedir();
+  await learnAccessPaths(paths.filter((p) => typeof p === 'string').map((p) => (p === '~' ? home : p.startsWith('~/') ? path.join(home, p.slice(2)) : p)));
+}
+
 /** The folder when it may be offered to Noam at all; otherwise null. */
-export function validAccessPath(raw, { home = os.homedir(), isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } } } = {}) {
+export function validAccessPath(raw, { home = os.homedir(), isDir = knownDir } = {}) {
   const text = String(raw || '').trim().replace(/^["'`]|["'`]$/g, '');
   if (!text.startsWith('/') || text.includes('\0') || text.split('/').includes('..')) return null;
   const folder = path.resolve(text);

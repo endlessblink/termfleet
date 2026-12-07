@@ -7,6 +7,8 @@ import { withQuestionStates } from '../bridge/question-state.mjs';
 import { parseQuestion, QUESTION_RULE, needsLink, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
 import { viewHref, resolveView } from '../bridge/question-view.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
 // Noam 2026-10-24: "אני חייב חייב חייב חייב שתמיד יהיה לינק עם אופציות!!!!!!!" / "בכל שיחה שהיא"
 // (a card asked "Which of the three looks?" with Look A/B/C and nothing to look at).

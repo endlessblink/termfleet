@@ -13,8 +13,8 @@ import http from 'node:http';
 import { RecordKeeper } from './chat-record.mjs';
 import { validIds, clearEvents } from './request-clear.mjs';
 import { parseLines } from './chat-store.mjs';
-import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
-import { stripStrayQuestionTags } from './bot-questions.mjs';
+import { readBotArtifact } from './bot-artifacts.mjs';
+import { projectBotViewLinks } from './bot-view-links.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -90,8 +90,9 @@ import { listFolders } from './list-folders.mjs';
 import { findMedia } from './bot-questions.mjs';
 import { withSleepingLives, sweepSleep, sleepPane, wakePane, workProcesses, treeRss, readSettings, writeSettings, listSleeping, isSleeping as sleepMarked, setKeepAwake, isKeepAwake, sleepVerdict } from './sleep.mjs';
 import { filesIn, matchFiles } from './files.mjs';
-import { resolveLocalImage, resolveLocalFile } from './local-image.mjs';
-import { resolveView, rewriteLocalViewLinks } from './question-view.mjs';
+import { resolveLocalImage, resolveLocalFile, learnLocalPaths } from './local-image.mjs';
+import { resolveView, learnView } from './question-view.mjs';
+import { learnRequestFolders } from './folder-access.mjs';
 import { PASTE_ROOTS, readCopiedPictureFiles } from './clipboard-files.mjs';
 import { projectCatalog, resolveProject, projectLaunchArgs, projectLaunchReady, projectLaunchCapabilityPath, PROJECT_PROVIDERS, legacyProjectChoice } from './projects.mjs';
 import { spawnArgs } from './spawn.mjs';
@@ -1045,6 +1046,7 @@ const handle = async (req, res) => {
   // folder is the permission, so its pictures load too; it runs walled off (sandboxed), so the
   // page can never act as Noam on this app.
   if (url.pathname.startsWith('/view/') && req.method === 'GET') {
+    await learnView(url.pathname); // S2.164: the helper looks at the folder and the file, off the bridge's thread
     const found = resolveView(url.pathname);
     if (!found) return json(res, 404, { error: 'That page is not available.' });
     const head = { 'content-type': found.type, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': 'sandbox allow-scripts allow-popups allow-forms' };
@@ -1386,22 +1388,23 @@ const handle = async (req, res) => {
     let known = [];
     if (!under || q) {
       const panes = await currentPanes().then((r) => r.panes || []).catch(() => []);
-      known = knownFolders({ projects: projectCatalog(readWorkspace()), panes, bots: bots.list().filter((b) => !b.ownFolder) });
+      known = await knownFolders({ projects: projectCatalog(readWorkspace()), panes, bots: bots.list().filter((b) => !b.ownFolder) });
     }
+    // S2.164: every look at a folder here is made by the folder-probe helper, off the bridge's thread.
     if (q) {
-      const matches = searchFolders(startFolder(known), q, { known });
+      const matches = await searchFolders(await startFolder(known), q, { known });
       return json(res, 200, { matches, home: os.homedir() });
     }
-    const view = subfolders(under || startFolder(known));
+    const view = await subfolders(under || await startFolder(known));
     if (view.error) return json(res, 400, view);
     return json(res, 200, { known, ...view, home: os.homedir() });
   }
   if (url.pathname === '/api/bot/folder/new' && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 8 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
-    const made = makeFolder(body.under, body.name);
+    const made = await makeFolder(body.under, body.name);
     if (made.error) return json(res, 400, made);
-    return json(res, 200, { ok: true, ...made, ...subfolders(made.folder) });
+    return json(res, 200, { ok: true, ...made, ...(await subfolders(made.folder)) });
   }
   if (await ownerNoteHost(req,res,url)) return;
   if (await handlePushRoutes(req, res, url, { push, readJson, json, maintenanceAdmission, currentUser })) return;
@@ -1507,7 +1510,7 @@ const handle = async (req, res) => {
   // Authenticated, exact saved-reply binding; never accepts a caller-supplied path.
   if (url.pathname === '/api/bot-artifact' && req.method === 'GET') {
     let artifact = null;
-    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewChat(id), url.searchParams); } catch {}
+    try { const id = url.searchParams.get('bot'); artifact = await readBotArtifact(bots.read(id), strictReviewChat(id), url.searchParams); } catch {}
     if (!artifact) return json(res, 404, { error: 'That result is not available in this bot’s workspace.' });
     res.writeHead(200, { 'content-type': artifact.type, 'content-length': artifact.bytes.length,
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/'/g, '%27')}`,
@@ -1551,20 +1554,8 @@ const handle = async (req, res) => {
     if (view) view.tryNow = tryNowItems(itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items);
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
-    if (view) {
-      const botRecord = bots.read(view.bot.id);
-      const botRoots = [botRecord?.cwd, ...(Array.isArray(botRecord?.extraRoots) ? botRecord.extraRoots : [])].filter(Boolean);
-      view.messages = projectBotArtifacts(botRecord, view.messages).map((m) => {
-        if (m?.helperObservation && typeof m.text === 'string') return { ...m, viewText: rewriteLocalViewLinks(m.text) };
-        if (m?.role === 'bot' && typeof m.text === 'string') {
-          const base = typeof m.renderText === 'string' ? m.renderText : m.text;
-          let projected = stripStrayQuestionTags(base);
-          if (botRoots.length) projected = rewriteLocalViewLinks(projected, { roots: botRoots });
-          if (projected !== base) return { ...m, renderText: projected };
-        }
-        return m;
-      });
-    }
+    // S2.164: links are projected from the folder probe's answers (bot-view-links.mjs), never by waiting on a drive.
+    if (view) view.messages = await projectBotViewLinks(bots.read(view.bot.id), view.messages);
     // The task cards in the chat show only what the record has: start and finish times and the bot's stored check, if any.
     if (view) { try { view.taskCards = taskCardFacts(bots.read(view.bot.id)?.helperEvents); } catch { view.taskCards = {}; } }
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });
@@ -1757,6 +1748,9 @@ const handle = async (req, res) => {
   if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/stop-helpers', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    // S2.164: folders this request names (a new bot's folder, folders typed in a message, a folder he allows) are
+    // looked at by the folder-probe helper first, off the bridge's thread.
+    await learnRequestFolders(url.pathname, body, (id) => bots.read(id));
     let result;
     try {
       result = url.pathname === '/api/bots' ? bots.create(body)
@@ -2283,6 +2277,9 @@ const handle = async (req, res) => {
     maintenanceAdmission.assertCurrent(req);
     let target = '';
     try { target = String(JSON.parse(body).url || ''); } catch {}
+    // S2.164: the helper looks at the picture or page first, off the bridge's thread.
+    if (target.startsWith('/api/local-image?')) await learnLocalPaths([new URL(target, 'http://x').searchParams.get('path')]);
+    else if (target.startsWith('/view/')) await learnView(target.split(/[?#]/)[0]);
     const picture = target.startsWith('/api/local-image?') ? resolveLocalImage(new URL(target, 'http://x').searchParams.get('path')) : null;
     let open = picture?.file || (target.startsWith('/view/') ? resolveView(target.split(/[?#]/)[0])?.file : '') || '';
     if (!open) { try { const u = new URL(target); if (u.protocol === 'http:' || u.protocol === 'https:') open = u.href; } catch {} }
@@ -2298,6 +2295,7 @@ const handle = async (req, res) => {
   // from the data drives, since the person pasting already has it in hand.
   if (url.pathname === '/api/local-image' && req.method === 'GET') {
     const pastedOnPc = url.searchParams.get('paste') === '1' && isLocalRecoveryRequest(req, url);
+    await learnLocalPaths([url.searchParams.get('path')], pastedOnPc ? { roots: PASTE_ROOTS() } : undefined); // S2.164: off the bridge's thread
     const image = resolveLocalImage(url.searchParams.get('path'), pastedOnPc ? { roots: PASTE_ROOTS() } : undefined);
     if (!image) return json(res, 404, { error: 'That picture is not available.' });
     res.writeHead(200, { 'content-type': image.type, 'content-length': image.size, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
@@ -2308,6 +2306,7 @@ const handle = async (req, res) => {
   // their addresses (text/uri-list); the page asks for the file here. Only from the PC.
   if (url.pathname === '/api/local-file' && req.method === 'GET') {
     if (!isLocalRecoveryRequest(req, url)) return json(res, 403, { error: 'Only from the PC app.' });
+    await learnLocalPaths([url.searchParams.get('path')], { roots: PASTE_ROOTS() }); // S2.164: off the bridge's thread
     const found = resolveLocalFile(url.searchParams.get('path'), { roots: PASTE_ROOTS() });
     if (found?.error) return json(res, 413, found);
     if (!found) return json(res, 404, { error: 'That file is not available.' });

@@ -11,6 +11,8 @@ import { parseChecklist } from '../bridge/bot-checklist.mjs';
 import { takeDoneBlock } from '../bridge/reply-contract.mjs';
 import { takeDoneWhen, takeOrderDone } from '../bridge/work-order.mjs';
 import { internalMessageHtml } from '../app/internal-message.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
 test('handOffs.sweep() never declares an agent lost before a result when a helperObservation already arrived for that pane', (t) => {
   const root = fs.mkdtempSync('/tmp/tf-handoff-result-');

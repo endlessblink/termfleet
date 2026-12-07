@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import fs from 'node:fs';
+import { folders as sharedFolders } from './folder-probe.mjs';
 import path from 'node:path';
 
 /**
@@ -14,43 +14,26 @@ const cache = new Map();                 // cwd -> { at, files }
 const CACHE_MS = 30_000;
 const LIMIT = 4000;
 
-const run = (cmd, args, cwd) => new Promise((resolve) => {
-  execFile(cmd, args, { cwd, timeout: 4000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
+// S2.164: git is told the folder (-C) and started from '/', so starting it never waits on the folder's drive;
+// the walk runs in the folder-probe helper. A folder whose drive does not answer gives an empty list.
+const run = (cmd, args) => new Promise((resolve) => {
+  execFile(cmd, args, { cwd: '/', timeout: 4000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
     resolve(error ? null : String(stdout));
   });
 });
 
-function walk(root) {
-  const out = [];
-  const skip = new Set(['node_modules', '.git', 'target', 'dist', 'build', '.venv', '__pycache__', '.next', 'vendor']);
-  const stack = [{ dir: root, depth: 0 }];
-  while (stack.length && out.length < LIMIT) {
-    const { dir, depth } = stack.pop();
-    if (depth > 5) continue;
-    let entries = [];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-    for (const e of entries) {
-      if (e.name.startsWith('.') && e.name !== '.env') continue;
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!skip.has(e.name)) stack.push({ dir: full, depth: depth + 1 });
-      } else if (out.length < LIMIT) {
-        out.push(path.relative(root, full));
-      }
-    }
-  }
-  return out;
-}
-
-export async function filesIn(cwd) {
-  if (!cwd || !fs.existsSync(cwd)) return [];
+export async function filesIn(cwd, { folders = sharedFolders } = {}) {
+  if (!cwd || !path.isAbsolute(cwd)) return [];
+  await folders.learn([cwd]);
+  const here = folders.fact(cwd);
+  if (here.state !== 'ok' || here.kind !== 'dir') return [];
   const held = cache.get(cwd);
   if (held && Date.now() - held.at < CACHE_MS) return held.files;
 
   let files = [];
-  const tracked = await run('git', ['ls-files', '--cached', '--others', '--exclude-standard'], cwd);
+  const tracked = await run('git', ['-C', cwd, 'ls-files', '--cached', '--others', '--exclude-standard']);
   if (tracked) files = tracked.split('\n').filter(Boolean).slice(0, LIMIT);
-  if (!files.length) files = walk(cwd);
+  if (!files.length) files = (await folders.ask([{ op: 'walk', path: path.resolve(cwd), limit: LIMIT }]))[0] || [];
 
   cache.set(cwd, { at: Date.now(), files });
   return files;

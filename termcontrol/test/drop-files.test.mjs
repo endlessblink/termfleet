@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
 import { resolveLocalFile } from '../bridge/local-image.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
 const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { botClosePlan } from './bot-close.mjs';
+import { folders } from './folder-probe.mjs';
 import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 
-const defaultRunGit = (args, cwd) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 5000 });
+const defaultRunGit = (args, cwd) => spawnSync('git', ['-C', cwd, ...args], { cwd: '/', encoding: 'utf8', timeout: 5000 });
 
 // Unknown activity or unsaved-work state stays outside group operations.
 export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWork, filesTheAgentChanged, runGit = defaultRunGit, helperClosed = (id, helper) => hasVerifiedHelperClosure(bots.folder?.(id), helper) }) {
@@ -24,6 +25,8 @@ export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWo
       if (!pane.sleeping && (pane.turn !== 'idle' || !pane.pid || !pane.startedAt)) blocked ||= 'A helper is not confirmed idle. Check its terminal first.';
       if (pane.turn === 'working' || pane.turn === 'waiting' || pane.producing || pane.attention) blocked ||= 'A helper is busy or waiting for your answer.';
       if (!pane.cwd) { blocked ||= 'Cannot verify a helper folder for unsaved work. Check it individually first.'; continue; }
+      // S2.164: a helper folder whose drive is not answering is never asked (git would wait on it for its 5 s limit).
+      if (folders.isHung(pane.cwd)) { blocked ||= 'A helper folder is not answering right now (its drive may be stuck). Check it individually first.'; continue; }
       try {
         const status = runGit(['status', '--porcelain', '--untracked-files=normal'], pane.cwd);
         if (status?.status !== 0 || status.error) { blocked ||= 'Cannot verify a helper for unsaved work. Check it individually first.'; continue; }

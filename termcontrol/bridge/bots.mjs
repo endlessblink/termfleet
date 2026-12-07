@@ -38,6 +38,8 @@ import { recordPrompt, readPrompts } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, readbackQuestion, isConfirm, isChange, orderBlock, proposeInstruction, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
+import { botPreflight, learnBotFolders } from './bot-preflight.mjs';
+import { learnReplyPaths } from './question-view.mjs';
 import { replyHint, ANSWER_SHAPE, stripCockpitLines } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
@@ -2080,11 +2082,9 @@ export class Bots {
       for (const rawMatch of candidates) {
         const cleaned = rawMatch.trim().replace(/^["'`(\[]+/, '').replace(/[.,!?:;)"'`\]]+$/, '');
         const resolved = cleaned.startsWith('~/') ? path.join(os.homedir(), cleaned.slice(2)) : cleaned;
+        // S2.164: validAccessPath answers from the folder probe (the send route lets it look first, off the thread).
         const boundPath = validAccessPath(resolved);
         if (!boundPath) continue;
-        try {
-          if (!fs.existsSync(boundPath) || !fs.statSync(boundPath).isDirectory()) continue;
-        } catch { continue; }
         if (bot.cwd !== boundPath) {
           bot.cwd = boundPath;
           bot.extraRoots = [...new Set([...(bot.extraRoots || []), boundPath])];
@@ -3333,6 +3333,7 @@ export class Bots {
         outcome = 'produced-unverified';
         if (reportsDelivery(result.text)) this.append(id, { role: 'error', text: policy.ownerWorkflow ? 'The helper return report is held for independent verification.' : 'The agent task report is held for independent verification.' });
         else {
+          await learnReplyPaths(result.text); // S2.164: the helper looks at the reply's paths before it is read
           const parsed=parseQuestion(result.text),binding=!parsed.question&&slot.ownerWorkflow&&slot.returnEventId
             ? this.ownerReturnPublicationBinding(id,slot.claimId,slot.returnEventId):null;
           const row=this.append(id,{role:'bot',text:parsed.text,...(parsed.question?{question:parsed.question}:{}),
@@ -3499,7 +3500,9 @@ export class Bots {
     if (queue.length !== 1 || queue[0] !== policy.text) return;
     this.queues.close(id, () => true); // one attempt, whatever becomes of it
     if (!this.coordinationReady(id, this.read(id), policy.expected) || !this.coordinationRequests(id, policy.requestIds)) return;
-    const bot = this.read(id), check = this.preflight(bot);
+    const bot = this.read(id);
+    await learnBotFolders(bot); // S2.164: the helper looks at the bot's folders, off the bridge's thread
+    const check = this.preflight(bot);
     let pending = true;
     try { pending = pendingChatQuestions(this.messages(id)).length > 0; } catch { /* unknown question coverage refuses execution */ }
     if (!check.ok || this.fill(bot) >= FRESH_AT || pending) {
@@ -3538,6 +3541,7 @@ export class Bots {
           coordinationTurnId,requestIds:policy.requestIds,requestBindings:reportBindings,
           since:ownTurn.startedAt,finishedAt:this.now(),stopId:reportStopId},result.text));
         else {
+          await learnReplyPaths(result.text); // S2.164: the helper looks at the reply's paths before it is read
           const parsed = parseQuestion(result.text);
           if (!parsed.question && attributedObservation) {
             // An attributed observation is useful evidence, not an independent
@@ -3629,6 +3633,7 @@ export class Bots {
       this.freshStartIfFull(id);
       {
         const bot = this.read(id);
+        await learnBotFolders(bot); // S2.164: the helper looks at the bot's folders, off the bridge's thread
         const check = this.preflight(bot);
         if (!check.ok) {
           const active = bot.active || bot.provider;
@@ -3757,6 +3762,8 @@ export class Bots {
         this.queues.get(id).unshift(...texts);
         continue;
       }
+      // S2.164: the helper looks at every path in the reply (links, pictures, [access: …] folders) before it is read.
+      if (result?.text) await learnReplyPaths(result.text);
       if (!currentIdentity()) {
         if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id);
         return;
@@ -4016,24 +4023,9 @@ export class Bots {
     }
   }
 
-  /**
-   * Checks before a bot starts work (research: preflight on wake, one plain ask
-   * before starting, never a failure halfway). Local checks only: nothing is sent
-   * anywhere and no plan is spent.
-   */
+  /** Checks before a bot starts work: bot-preflight.mjs (S2.164: reads only the folder probe's kept answers). */
   preflight(bot, provider = bot.active || bot.provider, { home = this.checks.home || os.homedir(), socket = this.checks.socket || defaultDaemonSocket() } = {}) {
-    const problems = [];
-    const name = providerName(provider);
-    if (!this.bins[provider]) problems.push({ code: 'brain-missing', provider, ask: `${name} is not installed where I can find it. Install it (or pick the other plan in the bot's settings), then tap Retry.` });
-    const login = provider === 'codex' ? path.join(home, '.codex', 'auth.json') : path.join(home, '.claude', '.credentials.json');
-    if (this.bins[provider] && !fs.existsSync(login)) problems.push({ code: 'signed-out', provider, ask: `${name} is not signed in on this computer. Sign in to ${name} once in a terminal, then tap Retry.` });
-    try { if (!fs.statSync(bot.cwd).isDirectory()) throw new Error(); } catch { problems.push({ code: 'folder-missing', ask: `${bot.name}'s home folder is gone. Pick a new one in its settings, then tap Retry.` }); }
-    try {
-      const st = fs.statfsSync(bot.cwd);
-      if (st.bavail * st.bsize < 500 * 1024 * 1024) problems.push({ code: 'disk-full', ask: 'The disk is almost full (under 500 MB free). Free some space, then tap Retry.' });
-    } catch { /* not every system reports free space */ }
-    if (!fs.existsSync(socket)) problems.push({ code: 'terminals-down', ask: "TermFleet's terminal service isn't running, so I can't direct terminal agents. Open TermFleet, then tap Retry." });
-    return { ok: problems.length === 0, problems };
+    return botPreflight(bot, provider, { bins: this.bins, home, socket });
   }
 
   /** Stops a bot with one plain question for Noam and keeps its message for Retry. */

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-06T18:51:29.095Z",
+  "updatedAt": "2026-12-07T00:23:36.647Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23480,6 +23480,55 @@
           "from": "fixing",
           "to": "verifying",
           "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        }
+      ]
+    },
+    {
+      "id": "TF-265",
+      "title": "One project drive that stops answering freezes every bot",
+      "state": "fixing",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "7 Dec ~00:35-01:00: /mnt/drive_d (ntfs-3g) hung with one write stuck; the live bridge main thread sat in request_wait_answer for ~25 min; every chat, the bot list and sign-in stopped answering; phone showed English 'signal timed out'. Cause: bridge does blocking fs calls on bot folders (book bot extraRoots on D) on its only thread",
+      "rootCause": "",
+      "guard": "Real bridge with one bot whose extra folder is a never-answering private FUSE mount: another bot's chat opens and its message is answered within seconds; the affected bot shows one plain Hebrew line",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Write the failing proof test, then make every bot-folder check async with a time limit and per-bot state",
+      "history": [
+        {
+          "at": "2026-12-07T00:00:28.596Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-07T00:00:36.171Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "P0, S2.164"
+        },
+        {
+          "at": "2026-12-07T00:00:36.205Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "builder opus drive-freeze writing the proof test"
+        },
+        {
+          "at": "2026-12-07T00:23:36.593Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "proof test termcontrol/test/bot-folder-hang-process.test.mjs fails by assertion on 01bb4d50c: another bot's chat did not open within 4 s while one bot's folder hung"
+        },
+        {
+          "at": "2026-12-07T00:23:36.647Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "folder-probe: bot-folder checks off the bridge thread with a time limit; proof test passes"
         }
       ]
     }

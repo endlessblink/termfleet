@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveLocalImage } from '../bridge/local-image.mjs';
 import { replyParts, mapReplyProse } from '../app/reply-content.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
 // Noam: "שהלינקים שהסוכנים נותנים יהיו לחיצים" + "ושיהיה קל להעתיק אותם אם צריך".
 const html = fs.readFileSync(process.env.TC_CHAT_VIEW_HTML || path.join(path.dirname(fileURLToPath(import.meta.url)), '../app/index.html'), 'utf8');

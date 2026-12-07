@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
-import { resolveLocalImage } from './local-image.mjs';
+import { resolveLocalImage, learnLocalPaths } from './local-image.mjs';
 
 /**
  * Picture files copied in the PC's file manager and pasted with Ctrl+V in the PC app
@@ -30,7 +30,9 @@ export async function readCopiedPictureFiles({ run = runFile, env = process.env 
     : ['xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-o']];
   let text = '';
   try { text = await run(cmd, args); } catch { return []; }
-  return copiedPicturePaths(text)
+  const paths = copiedPicturePaths(text);
+  await learnLocalPaths(paths, { roots: PASTE_ROOTS() }); // S2.164: the helper looks first, off the bridge's thread
+  return paths
     .map((p) => resolveLocalImage(p, { roots: PASTE_ROOTS() })?.file)
     .filter(Boolean);
 }
