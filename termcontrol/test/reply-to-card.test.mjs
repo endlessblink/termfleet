@@ -2,6 +2,7 @@
 // A bot's checklist card and question card have their own Reply, like a picture: an arrow in the
 // card's corner, or a long press / right-click on the card. The quote names the card, and the
 // bridge accepts a card as a reply target even when its message has no text of its own.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,6 +46,7 @@ test('reply to a checklist card and to a question card, on phone and PC', { time
       if (!phone) fs.appendFileSync(path.join(cfg, 'bots', botId, 'chat.jsonl'), JSON.stringify({ id: 'q2', at: Date.now(), role: 'bot', text: '', question: { text: 'Which format?', options: ['Short', 'Long'] } }) + '\n');
       await p.evaluate((id) => { location.hash = 'bot:' + id; }, botId);
       await p.waitForSelector('[data-card-reply="list1"] .card-reply');
+      await openWaitingSheet(p, "[data-card-reply] .card-reply");
       await p.waitForSelector(`[data-card-reply="${qid}"] .card-reply`);
       for (const [card, title, words] of [['list1', /List: Which screens to fix first/, phone ? 'do Login first' : 'skip Menu'], [qid, /Question: Which format\?/, phone ? 'neither, a table' : 'Short but with links']]) {
         if (phone) await p.locator(`[data-card-reply="${card}"] .card-reply`).tap(); else await p.locator(`[data-card-reply="${card}"]`).click({ button: 'right', position: { x: 20, y: 12 } });

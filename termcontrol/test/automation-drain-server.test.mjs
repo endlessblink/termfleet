@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import net from 'node:net';
 import {spawn} from 'node:child_process';import {once} from 'node:events';import {createHash} from 'node:crypto';
+import {openWaiting} from './fixtures/waiting-home.mjs';
 import {chromium} from 'playwright';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 test('isolated paused bridge drains without terminal effects and serves an exact older-question jump',{timeout:45000},async t=>{
@@ -43,9 +44,10 @@ test('isolated paused bridge drains without terminal effects and serves an exact
    if(r.method()!=='GET'){answers.push(u.pathname);return route.fulfill({status:403,json:{error:'Read-only fixture'}});}
    if(u.pathname==='/api/bot'){u.searchParams.delete('read');return route.continue({url:u.href});}return route.continue();});
   const page=await context.newPage();await page.goto(origin+'/#bot:'+id);
-  await page.waitForSelector('.bot-unanswered:not([hidden])');await page.locator('.bot-unanswered summary').click();
-  const jump=page.locator('.bot-unanswered [data-question-jump="original-old"]');await jump.waitFor();assert.equal(await jump.count(),1);await jump.click();
-  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.qid),'original-old');
+  // S2.161 C: the old question is reached in the one waiting sheet above the message box, which shows the card itself
+  // (the old list's jump button, and the focus it moved, no longer exist).
+  await page.waitForSelector('.wait-home:not([hidden])');assert.ok(await openWaiting(page,'[data-qid="original-old"]'));
+  assert.equal(await page.locator('.wait-home [data-qid="original-old"]').isVisible(),true);
   assert.equal(await page.locator('[data-qid="original-old"]').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert.equal(answers.some(p=>/answer|provider|send/.test(p)),false);await context.close();
  }

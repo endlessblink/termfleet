@@ -4,6 +4,7 @@
 // size (Chromium) and PC size (WebKit, the PC app's engine): the links are there and open the
 // page, the old card says no longer needed with its buttons off, the repeat shows once.
 // TC_LINKS_SHOTS=<folder> saves the screenshots.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -58,6 +59,7 @@ async function check(browserType, viewport, label) {
     ];
     fs.appendFileSync(path.join(configDir, 'bots', id, 'chat.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     await p.goto(base + '/#bot:' + id);
+    await openWaitingSheet(p, ".bot-question[data-qid=\"q1\"] a.bot-q-link");
     await p.waitForSelector('.bot-question[data-qid="q1"] a.bot-q-link', { timeout: 15000 });
     await wait(300);
     const seen = await p.evaluate(() => {

@@ -64,7 +64,8 @@ test('phone tabs show exact pending questions before recent conversations; navig
   await page.locator('main [data-tab=bots]').click();
   await waiting.locator('[data-question-id="q-b"]').waitFor();
   assert.equal(await waiting.locator('button').count(),2);
-  assert.deepEqual(await page.locator('main .mobile-inbox-recent [data-bot]').evaluateAll(nodes=>nodes.map(el=>el.dataset.bot)),['bbbbbbbbbbbb']);
+  // S2.161 C / journey C01 (manager, 7 Dec): a bot that waits for him stays listed by name too; it is no longer moved out of the recent list.
+  assert.deepEqual((await page.locator('main .mobile-inbox-recent [data-bot]').evaluateAll(nodes=>nodes.map(el=>el.dataset.bot))).sort(),['aaaaaaaaaaaa','bbbbbbbbbbbb']);
   await waiting.locator('[data-question-id="q-b"]').click();
   await page.waitForFunction(()=>document.activeElement?.dataset.qid==='q-b');
   await page.locator('header .back').click();await waiting.locator('[data-question-id="q-b"]').waitFor();

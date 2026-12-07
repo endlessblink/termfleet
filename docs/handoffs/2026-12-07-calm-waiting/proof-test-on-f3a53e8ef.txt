@@ -1,0 +1,17 @@
+calm-waiting.test.mjs run on f3a53e8ef (no new modules yet), 2026-12-07 14:07
+not ok 1 - one home: his 6 Dec screen is 2 matters, one at a time, about 20 words and 2 buttons, all Hebrew
+  error: 'the one waiting home exists (app/waiting-matters.mjs)'
+not ok 2 - system text in a Hebrew chat is Hebrew, worded by kind when drawn: activity steps, reminders, the held card, failures
+  error: 'system text is worded by kind when drawn (app/system-words.mjs)'
+not ok 3 - an answer leaves a visible trace, and a red failure that is no longer true does not stay
+  error: 'system text is worded by kind when drawn (app/system-words.mjs)'
+not ok 4 - one count from one source: chat line, card and the bots list
+  error: 'the one waiting home exists (app/waiting-matters.mjs)'
+not ok 5 - send all runs each held message exactly once, in the order he wrote them, and leaves one line
+  error: 'send all / drop all exist (bridge/held-all.mjs)'
+not ok 6 - drop all runs nothing and leaves one line
+  error: 'send all / drop all exist (bridge/held-all.mjs)'
+not ok 7 - drawing the one home never changes what the bot is given as history
+  error: 'the one waiting home exists'
+# pass 0
+# fail 7

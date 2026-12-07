@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { Bots } from '../bridge/bots.mjs';
 import { withQuestionStates } from '../bridge/question-state.mjs';
+import { openWaiting } from './fixtures/waiting-home.mjs';
 
 function resolutionFixture(t, messages) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-dismiss-unit-'));
@@ -80,18 +81,22 @@ test('owner removes old questions through the real bridge, retaining a question 
     assert.equal(nobody.status, 401);
     await page.goto(base + '/#bot:' + id);
     await page.waitForSelector('.bot-composer');
-    await page.waitForSelector('[data-question-remove]', { state: 'attached' });
+    // S2.161 C: what waits for him is one sheet above the message box, one matter at a time; "Remove" and "Clear listed
+    // questions" moved there from the old questions list. Only where the test looks changed.
+    const waitingTotal = () => page.evaluate(() => Number((/(\d+)\D*$/.exec(document.querySelector('.wait-home .wm-pos')?.textContent || '') || [])[1] || (document.querySelector('.wait-home .wm-sheet') ? 1 : 0)));
+    await page.waitForSelector('.wait-home .wm-rest', { state: 'attached' });   // the chat is drawn, with what waits for him
     const notesBefore = await page.locator('.bot-note').allTextContents();
-    await page.locator('.bot-unanswered summary').click();
-    await page.locator(`[data-question-remove="${original[0].id}"]`).click({ timeout: 5000 });
-    await page.waitForFunction(qid => !document.querySelector(`[data-question-jump="${qid}"]`), original[0].id);
+    assert.ok(await openWaiting(page, `[data-question-remove="${original[0].id}"]`), 'the question waits in the one home with its Remove');
+    await page.locator(`.wait-home [data-question-remove="${original[0].id}"]`).click({ timeout: 5000 });
+    await page.waitForFunction(qid => !document.querySelector(`.wait-home [data-qid="${qid}"]`) && !document.querySelector(`.wait-home [data-question-remove="${qid}"]`), original[0].id);
     assert.match(await page.locator(`[data-qid="${original[0].id}"]`).innerText(), /Dismissed/);
     assert.doesNotMatch(await page.locator(`[data-qid="${original[0].id}"]`).innerText(), /already answered/i);
     assert.equal(await page.locator(`[data-qid="${original[0].id}"]`).evaluate(el => el.classList.contains('answered')), false);
     await page.locator(`[data-qid="${original[0].id}"] [data-reopen-question]`).click({timeout:1500});
+    assert.ok(await openWaiting(page, `[data-qid="${original[0].id}"] [data-answer]`), 'a reopened question waits in the one home again');
     await page.waitForFunction(qid=>document.querySelector(`[data-qid="${qid}"] [data-answer]`)?.disabled===false,original[0].id);
     assert.equal(await page.locator(`[data-qid="${original[0].id}"] [data-answer]`).first().isEnabled(),true);
-    await page.locator(`[data-question-remove="${original[0].id}"]`).click();
+    await page.locator(`.wait-home [data-question-remove="${original[0].id}"]`).click();
     await page.waitForFunction(qid=>document.querySelector(`[data-qid="${qid}"] [data-answer]`)?.disabled===true,original[0].id);
     const sent = []; let started;
     const startedPromise = new Promise(r => { started = r; });
@@ -101,19 +106,23 @@ test('owner removes old questions through the real bridge, retaining a question 
       if (sent.length === 1) { started(); await held; }
       await route.continue();
     });
-    await page.locator('[data-questions-clear]').click();
+    assert.ok(await openWaiting(page, '[data-questions-clear]'), '"Clear listed questions" is in the one home');
+    const listedBefore = await waitingTotal();
+    await page.locator('.wait-home [data-questions-clear]').click();
     await startedPromise;
     const fresh = store.append(id, { role: 'bot', text: '', question: { text: 'New choice arriving during clear?', options: ['Yes', 'No'] } });
-    await page.waitForSelector(`[data-question-jump="${fresh.id}"]`, { state: 'attached' });
+    await page.waitForFunction(n => Number((/(\d+)\D*$/.exec(document.querySelector('.wait-home .wm-pos')?.textContent || '') || [])[1]) === n + 1, listedBefore);   // the new question is listed while the clear runs
     release();
-    await page.waitForFunction(() => document.querySelectorAll('[data-question-remove]').length === 1 && !document.querySelector('[data-questions-clear]:disabled'));
+    // Afterwards one question is left: the one that arrived during the clear ("Clear listed questions" shows only beside two or more).
+    assert.ok(await openWaiting(page, `[data-question-remove="${fresh.id}"]`, { timeout: 30000 }));
+    await page.waitForFunction(() => !document.querySelector('.wait-home [data-questions-clear]'));
     assert.deepEqual(sent.map(m => m.questionId).sort(), original.slice(1).map(m => m.id).sort());
     assert.ok(sent.every(m => m.resolution === 'dismissed'));
     await page.reload();
     await page.waitForSelector('.bot-composer');
-    await page.locator('.bot-unanswered summary').click();
-    assert.equal(await page.locator('[data-question-remove]').count(), 1);
-    assert.equal(await page.locator(`[data-question-jump="${fresh.id}"]`).count(), 1);
+    assert.ok(await openWaiting(page, `[data-question-remove="${fresh.id}"]`), 'after a reload the one question left still waits, with its Remove');
+    assert.equal(await page.locator('.wait-home [data-question-remove]').count(), 1);
+    assert.equal(await page.locator('.wait-home [data-questions-clear]').count(), 0, 'exactly one question is listed');
     assert.deepEqual(await page.locator('.bot-note').allTextContents(), notesBefore, 'internal resolution audits must not become empty or undefined chat messages');
     const history = store.messages(id), audits = history.filter(m => m.role === 'question-resolution');
     assert.equal(audits.length, 11);

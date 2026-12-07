@@ -1,0 +1,72 @@
+{
+ "before-phone": {
+  "words": 153,
+  "buttons": 3,
+  "sideways": false
+ },
+ "before-desktop": {
+  "words": 181,
+  "buttons": 3,
+  "sideways": false
+ },
+ "before-low-phone": {
+  "words": 86,
+  "buttons": 5,
+  "sideways": false
+ },
+ "before-low-desktop": {
+  "words": 86,
+  "buttons": 5,
+  "sideways": false
+ },
+ "after-b-phone": {
+  "words": 135,
+  "buttons": 12,
+  "sideways": false
+ },
+ "after-b-desktop": {
+  "words": 137,
+  "buttons": 14,
+  "sideways": false
+ },
+ "after-c-phone": {
+  "words": 3,
+  "buttons": 1,
+  "sideways": false
+ },
+ "after-c-desktop": {
+  "words": 3,
+  "buttons": 1,
+  "sideways": false
+ },
+ "after-c-open-phone": {
+  "words": 16,
+  "buttons": 5,
+  "sideways": false
+ },
+ "after-c-open-desktop": {
+  "words": 16,
+  "buttons": 5,
+  "sideways": false
+ },
+ "after-c-open2-phone": {
+  "words": 18,
+  "buttons": 5,
+  "sideways": false
+ },
+ "after-c-open2-desktop": {
+  "words": 18,
+  "buttons": 5,
+  "sideways": false
+ },
+ "after-c-details-phone": {
+  "words": 28,
+  "buttons": 15,
+  "sideways": false
+ },
+ "after-c-details-desktop": {
+  "words": 28,
+  "buttons": 15,
+  "sideways": false
+ }
+}

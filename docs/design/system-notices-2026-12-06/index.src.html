@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>הודעות המערכת בצ'אט: דבר אחד בכל פעם</title>
+<style>
+:root{--bg:#141413;--surface:#1c1c1a;--surface-2:#232320;--line:#2f2f2b;--text:#f0eee6;--muted:#9a9993;--dim:#8b8a85;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--ui);-webkit-font-smoothing:antialiased}
+main{max-width:1180px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:28px;font-weight:500;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--muted);max-width:60ch;margin:0}
+h2{font-size:19px;font-weight:500;margin:56px 0 6px}
+h2 + p{color:var(--muted);margin:0 0 20px;max-width:62ch}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:start}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--muted);margin:0 0 8px}
+figcaption b{font-weight:500;color:var(--text)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px}
+.phones img{max-width:412px}
+.desks{display:grid;gap:26px}
+@media (max-width:760px){.phones{grid-template-columns:1fr}}
+table{border-collapse:collapse;font-size:15px;width:100%;max-width:640px}
+th,td{text-align:start;padding:10px 0;border-bottom:1px solid var(--line);font-weight:400}
+th{color:var(--muted);font-size:13px}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;width:110px}
+.plain{margin:0;padding:0 18px 0 0;color:var(--muted);max-width:66ch}
+.plain li{margin:6px 0}
+.plain b{font-weight:500;color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+  <h1>הודעות המערכת בצ'אט: דבר אחד בכל פעם</h1>
+  <p class="lead">אותו רגע (Income-Zen, 6 בדצמבר, 19:52). על הגרסה הקודמת אמרת "עמוס ומלחיץ ובלאגן שלם", אז הגרסה הזו מראה רק דבר אחד בכל פעם.</p>
+
+  <h2>בטלפון</h2>
+  <p>במנוחה רואים רק את השיחה ושורה שקטה אחת. לחיצה עליה פותחת שאלה אחת, משפט אחד ושני כפתורים.</p>
+  <div class="phones">
+    <figure><figcaption><b>המסך היום</b></figcaption><img src="shots/before-phone.png" alt="המסך היום: תזכורות באנגלית, כרטיס חתוך, כרטיסי מסוף"></figure>
+    <figure><figcaption><b>חדש, במנוחה</b> · שורה אחת: "2 מחכים לך"</figcaption><img src="shots/after-c-phone.png" alt="הגרסה החדשה במנוחה: רק השיחה ושורה שקטה אחת מעל שורת הכתיבה"></figure>
+    <figure><figcaption><b>חדש, אחרי לחיצה</b> · שאלה אחת, שני כפתורים</figcaption><img src="shots/after-c-open-phone.png" alt="הגרסה החדשה פתוחה: משפט אחד ושני כפתורים"></figure>
+  </div>
+
+  <h2>הדבר השני, ומה שמאחורי "פרטים"</h2>
+  <p>"הבא" עובר לדבר הבא. "פרטים" פותח את הרשימה רק אם רוצים לטפל בהודעה אחת לבד.</p>
+  <div class="phones">
+    <figure><figcaption><b>הגרסה שדחית</b> · הכול בבת אחת</figcaption><img src="shots/after-b-phone.png" alt="הגרסה שנדחתה: שלושה עניינים על מסך אחד"></figure>
+    <figure><figcaption><b>חדש</b> · 2 מתוך 2</figcaption><img src="shots/after-c-open2-phone.png" alt="הדבר השני: חמש הודעות ישנות, שני כפתורים"></figure>
+    <figure><figcaption><b>חדש</b> · אחרי "פרטים"</figcaption><img src="shots/after-c-details-phone.png" alt="אחרי לחיצה על פרטים: חמש ההודעות, כל אחת עם לשלוח ולבטל"></figure>
+  </div>
+
+  <h2>במחשב</h2>
+  <p>אותו דבר בדיוק, באותו מקום: מעל שורת הכתיבה.</p>
+  <div class="desks">
+    <figure><figcaption><b>המסך היום</b></figcaption><img src="shots/before-desktop.png" alt="המסך היום במחשב"></figure>
+    <figure><figcaption><b>חדש, במנוחה</b></figcaption><img src="shots/after-c-desktop.png" alt="הגרסה החדשה במחשב, במנוחה"></figure>
+    <figure><figcaption><b>חדש, אחרי לחיצה</b></figcaption><img src="shots/after-c-open-desktop.png" alt="הגרסה החדשה במחשב, פתוחה"></figure>
+  </div>
+
+  <h2>כמה יש לקרוא על מסך הטלפון</h2>
+  <p>מילים של המערכת וכפתורים שנראים בבת אחת. ההודעות שלך עצמן לא נספרות.</p>
+  <table>
+    <tr><th></th><th class="n">מילים</th><th class="n">כפתורים</th></tr>
+    <tr><td>המסך היום</td><td class="n">153</td><td class="n">3</td></tr>
+    <tr><td>הגרסה שדחית</td><td class="n">135</td><td class="n">12</td></tr>
+    <tr><td>חדש, במנוחה</td><td class="n">3</td><td class="n">1</td></tr>
+    <tr><td>חדש, אחרי לחיצה</td><td class="n">16</td><td class="n">2 גדולים, 3 קטנים</td></tr>
+  </table>
+
+  <h2>מה השתנה מהגרסה שדחית</h2>
+  <ul class="plain">
+    <li><b>דבר אחד בכל פעם.</b> אין יותר רשימה בתוך השיחה. יש שורה אחת, ומאחוריה שאלה אחת.</li>
+    <li><b>סופרים עניינים, לא פריטים.</b> שני עוזרים ששואלים אותה שאלה הם עניין אחד. חמש הודעות ישנות הן עניין אחד. לכן כתוב 2 ולא 7.</li>
+    <li><b>בלי הסברים.</b> הכפתור עצמו אומר מה יקרה: "לאשר לשניהם", "לשלוח את כולן". אין שורות הסבר מתחת.</li>
+    <li><b>בלי הנהלת חשבונות.</b> שמות העוזרים, כמה זמן הם מחכים ו"לעצור" עברו אל מאחורי "פרטים".</li>
+    <li><b>צבע אחד.</b> רק על הכפתור הראשי.</li>
+    <li><b>השיחה נקייה.</b> אין שורות תזכורת ואין שורות "הבוט העביר לעוזר".</li>
+  </ul>
+
+  <h2>מה לא משתנה</h2>
+  <ul class="plain">
+    <li>הצבעים, הגופן, הכותרת, רשימת הבוטים ושורת הכתיבה.</li>
+    <li>ההודעות שלך והתשובות של הבוט.</li>
+    <li>שום תיקייה לא מאושרת אוטומטית. רק לחיצה שלך מאשרת.</li>
+  </ul>
+</main>
+</body>
+</html>

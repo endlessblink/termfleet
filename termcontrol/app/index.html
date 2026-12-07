@@ -2298,8 +2298,10 @@ import { resolveTerminalState, cleanTerminalHeadline, terminalStatusPresentation
 import { renderStartupQuestion, renderStartupSetting } from '/app/startup-questions.mjs';
 import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-what.mjs';
 import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss, setScreenCleared, wireShowAgain } from '/app/clear-screen.mjs';
+import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, helperName, waitingHomeCss } from '/app/waiting-matters.mjs';
+import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
 {const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
-{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss+clearScreenCss;document.head.append(st);}
+{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss+clearScreenCss+waitingHomeCss;document.head.append(st);}
 window.__termcontrolApprovedScreens={renderStartupQuestion,renderStartupSetting,renderWhoWorksOnWhatHtml};
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
@@ -4524,7 +4526,9 @@ function botsHomeHtml(data,inbox=null){
       :unread?['done',ui('Done','הסתיים'),said]
       :['idle',ui('Idle','פנוי'),said];
     // Noam 2 Nov: "a small red icon is enough": a bot that needs him shows one red dot, not the question text.
-    const line=kind==='needs-you'?`<span class="rs-redicon" role="img" aria-label="${esc(words)}" title="${esc(words)}"></span>`:(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
+    // S2.161 design C: what waits for him is counted once (waiting-matters.mjs); the row shows that same number the chat line shows.
+    const waitingN=Number(b.waitingCount) || 0;
+    const line=waitingN?`<span class="rs-count" role="img" aria-label="${esc(ui(`${waitingN} waiting for you`,`${waitingN} מחכים לך`))}">${waitingN}</span>`:kind==='needs-you'?`<span class="rs-redicon" role="img" aria-label="${esc(words)}" title="${esc(words)}"></span>`:(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
     kinds.set(b.id,kind);
     const at=Number(new Date(b.lastAt || 0));
     const prog=rowProgressHtml(kind==='working' || kind==='agents',b.helperProgress?.steps);
@@ -5015,11 +5019,70 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   bar.innerHTML=`<div class="skill-picker" role="listbox" hidden></div><div class="skill-picker mention-picker" role="listbox" hidden></div><div class="bot-pics" hidden></div><div class="stack"><button type="button" class="bot-attach" aria-label="${ui('Add pictures','הוספת תמונות')}">${icon('attach')}</button><input type="file" accept="image/*" multiple hidden class="bot-files"><button type="button" class="bot-paste" aria-label="${ui('Paste picture','הדבקת תמונה')}" title="${ui('Paste picture','הדבקת תמונה')}">${icon('paste')}</button><button type="button" class="bot-mic" aria-label="${ui('Dictate in Hebrew or English','הקלדה בקול בעברית או באנגלית')}">${icon('mic')}</button><textarea rows="1" dir="auto" enterkeyhint="send" aria-label="${ui('Message the bot','הודעה לבוט')}" placeholder="${ui('Message the bot… (/ for skills)','הודעה לבוט… (/ לסקילים)')}"></textarea><button type="button" class="bot-stop" aria-label="${ui('Stop the bot','לעצור את הבוט')}" title="${ui('Stop','עצירה')}" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg></button><button type="button" class="send" aria-label="${ui('Send','שליחה')}">${icon('send')}</button></div>`;
   {const stack=bar.querySelector('.stack'),mic=bar.querySelector('.bot-mic'),pill=document.createElement('button');pill.type='button';pill.className='bot-model-pill';{const known=(lastFleetData?.bots?.bots||[]).find(b=>b.id===id);pill.textContent=known?modelPillText(known):'…';}pill.setAttribute('aria-label',ui('Choose the model','בחירת מודל'));stack?.insertBefore(pill,mic);pill.onclick=()=>openModelSheet(id);}
   document.body.append(bar);
+  // S2.161 design C (approved 7 Dec): everything that waits for him has ONE home, directly above the message box: a quiet line at rest,
+  // one matter at a time when opened (waiting-matters.mjs). The old questions line below stays empty and hidden.
+  const home=document.createElement('section');home.className='wait-home';home.hidden=true;bar.prepend(home);
+  const homeState={open:false,i:0,det:false,why:'',list:[]};
+  const drawHome=list=>{
+    homeState.list=list;if(!list.length)Object.assign(homeState,{open:false,i:0,det:false,why:''});homeState.i=Math.max(0,Math.min(homeState.i,list.length-1));
+    const he=cui('en','he')==='he',html=!list.length?'':homeState.open?sheetHtml(list,homeState.i,{he,esc,details:homeState.det,name:wmName,why:homeState.why,card:homeState.card,dismiss:homeState.dismiss}):restLineHtml(list.length,{he,ids:list.flatMap(mt=>mt.rows.map(r=>r.id))});
+    // Never redraw under words he is writing on a card in the sheet (it would wipe them and the phone keyboard).
+    const typing=[...home.querySelectorAll('textarea:not(:disabled)')].some(t=>t.value.trim() || document.activeElement===t);
+    home.hidden=!list.length;if(home.dataset.signature!==html && !typing){home.dataset.signature=html;home.innerHTML=html;}
+    // Opened at one question (a notification or a "waiting for you" row): that card gets the focus, as it did in the conversation.
+    if(homeState.focus){const c=[...home.querySelectorAll('[data-qid],[data-term-ask]')].find(el=>(el.dataset.qid||el.dataset.termAsk)===homeState.focus);if(c){c.tabIndex=-1;c.focus({preventScroll:true});homeState.focus=null;}}
+  };
+  const askAnswer=async(m,choice)=>{try{const r=await fetch('/api/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane:m.pane,askId:m.askId,choice}),signal:AbortSignal.timeout(10000)});return await r.json();}
+    catch{return {error:ui('Delivery is unconfirmed. Check the terminal before trying again.','המסירה לא אושרה. בדקו במסוף לפני ניסיון נוסף.'),uncertain:true};}};
+  const cardAnswer=(card,index)=>{following=true;const entry={text:card.question.options[index],images:[],state:'sending',answerTo:card.id,questionAnswer:{kind:'choice',optionId:`${card.id}:${index}`}};pendingSends.push(entry);deliver(entry);};
+  home.onclick=async event=>{
+    const b=event.target.closest('button');if(!b || b.disabled)return;
+    // "Remove" / "Clear listed questions" for bot questions moved here from the old questions list; same request, same rules.
+    if(b.matches('[data-question-remove],[data-questions-clear]')){
+      if(dismissingQuestions)return;
+      const questionIds=b.hasAttribute('data-questions-clear')?String(b.dataset.ids||'').split(' ').filter(Boolean):[b.dataset.questionRemove];
+      dismissingQuestions=true;home.querySelectorAll('[data-question-remove],[data-questions-clear]').forEach(x=>x.disabled=true);
+      try{for(const questionId of questionIds){const response=await fetch('/api/bot/question/resolve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,questionId,resolution:'dismissed'}),signal:AbortSignal.timeout(8000)});const result=await response.json();if(!response.ok)throw new Error(result.error);}}
+      catch(e){note(e.message || ui('That did not work.','זה לא הצליח.'),true);}
+      finally{dismissingQuestions=false;home.dataset.signature='';await render();}
+      return;
+    }
+    if(![...b.attributes].some(a=>a.name.startsWith('data-wm')))return;   // a card's own button: the card's own wiring answers it
+    // Drawn at once, then the full chat redraw wires a card the sheet now shows (the same wiring as in the conversation).
+    const matter=homeState.list[homeState.i],redraw=()=>{drawHome(homeState.list);render();};
+    if(b.hasAttribute('data-wm-open')){Object.assign(homeState,{open:true,i:0,det:false,why:''});return redraw();}
+    if(b.hasAttribute('data-wm-close')){Object.assign(homeState,{open:false,det:false,why:''});return redraw();}
+    if(b.hasAttribute('data-wm-nav')){Object.assign(homeState,{i:Number(b.dataset.wmNav),det:false,why:''});return redraw();}
+    if(b.hasAttribute('data-wm-details')){homeState.det=!homeState.det;return redraw();}
+    if(b.hasAttribute('data-wm-later')){if(homeState.i<homeState.list.length-1)Object.assign(homeState,{i:homeState.i+1,det:false,why:''});else Object.assign(homeState,{open:false,det:false,why:''});return redraw();}
+    if(!matter)return;
+    home.querySelectorAll('button').forEach(x=>{if(!x.matches('[data-wm-close]'))x.disabled=true;});
+    try{
+      if(b.hasAttribute('data-wm-go') || b.dataset.wmKey!==undefined || b.dataset.wmStop){
+        // One tap answers every helper in the matter with the same answer, each in its own terminal; a refused one says why here.
+        const rows=b.dataset.wmStop?matter.rows.filter(m=>m.id===b.dataset.wmStop):matter.rows,refused=[];
+        for(const m of rows){const key=b.dataset.wmStop?'stop':b.dataset.wmKey!==undefined?b.dataset.wmKey:goOption(m)?.key;if(key==null)continue;
+          const r=await askAnswer(m,key),label=(m.options||[]).find(o=>o.key===key)?.label || key;
+          if(r.ok){termAskDoneIds[m.id]=m.askId;termAskDone[m.id]=ui(`Sent "${label}" to the terminal.`,`"${label}" נשלח למסוף.`);}
+          else if(r.stale || /terminal has been closed/i.test(r.error||'')){termAskDoneIds[m.id]=m.askId;termAskDone[m.id]=ui('No longer open in the terminal.','כבר לא פתוח במסוף.');}
+          else refused.push(termAskRefusal(r) || (r.error?deliveryError(r.error):ui('The terminal did not confirm it.','המסוף לא אישר.')));}
+        homeState.why=refused[0] || '';
+      }else if(b.dataset.wmHeld){
+        const r=await fetch('/api/bot/held/all',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,choice:b.dataset.wmHeld,cards:matter.rows.map(m=>m.id)}),signal:AbortSignal.timeout(10000)});
+        if(!r.ok)homeState.why=(await r.json().catch(()=>({}))).error || ui('That did not work.','זה לא הצליח.');
+      }else if(b.dataset.wmHeldOne){const card=matter.rows.find(m=>m.id===b.dataset.wmCard);if(card)cardAnswer(card,b.dataset.wmHeldOne==='send'?0:1);}
+      else if(b.dataset.wmAnswer!==undefined)cardAnswer(matter.rows[0],Number(b.dataset.wmAnswer));
+    }catch(e){homeState.why=e.message || ui('That did not work.','זה לא הצליח.');}
+    home.dataset.signature='';await render();
+  };
   const unanswered=document.createElement('details');unanswered.className='bot-unanswered';unanswered.hidden=true;bar.prepend(unanswered);
   const help=document.createElement('section');help.className='bot-attention';help.hidden=true;help.tabIndex=-1;bar.prepend(help);
   let currentAttention=null,currentStatusKey=null,currentDiagnostic=null;
   const openAttention=(questionId=null)=>{
     const target=questionId?{id:questionId,kind:'bot'}:currentAttention?.target;
+    // S2.161 C: an open question or terminal prompt waits in the one sheet: the jump opens the sheet at that matter.
+    const at=target?homeState.list.findIndex(mt=>mt.rows.some(r=>r.id===target.id)):-1;
+    if(at>=0){Object.assign(homeState,{open:true,i:at,det:false,why:''});drawHome(homeState.list);const c=[...home.querySelectorAll('[data-qid],[data-term-ask]')].find(el=>(el.dataset.qid||el.dataset.termAsk)===target.id);if(c){c.tabIndex=-1;c.focus({preventScroll:true});}render();return;}
     const selector=target?.kind==='terminal'?'[data-term-ask]':target?.kind==='blocked'?'[data-help-block]':'[data-qid]';
     const key=target?.kind==='terminal'?'termAsk':target?.kind==='blocked'?'helpBlock':'qid';
     const card=target && [...main.querySelectorAll(selector)].find(el=>el.dataset[key]===target.id && !el.matches('.answered,.ended,.withdrawn'));
@@ -5337,7 +5400,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     clearSideAsks();
     const asksMarkup=helpersMarkup+schedulesMarkup;if(routinesLine.dataset.asks!==asksMarkup){routinesLine.dataset.asks=asksMarkup;routinesLine.innerHTML=asksMarkup;}
     Object.assign(headState,{asks:visibleAsks(data.asks,schedules.map(r=>r.text)),helpers,schedules,clearScreen:async()=>{try{await setScreenCleared(id,true);}catch(e){note(e.message,true);}render();}});
-    showUnanswered(data.messages,data.questionDismissal===true);
+    unanswered.hidden=true;   // S2.161 design C: the one home above the message box replaced the questions line
     showAttention(bot,data.messages);
     headState.diagnostic=currentDiagnostic;
     chatStatus.querySelector('.bot-diagnostics').hidden=!currentDiagnostic;
@@ -5351,21 +5414,29 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     // one at a time with a small "1 of 2"; the next one takes its place after he answers.
     const withPending=[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))];
     const openBotQuestions=unansweredChatQuestions(withPending).filter(q=>q.kind==='bot').map(q=>data.messages.find(m=>m.id===q.id)).filter(m=>m?.question && !m.repeated && !m.withdrawn);
-    const lastBotRow=data.messages.findLast(m=>m.role==='bot' && !m.side && m.text);
-    const moveDown=openBotQuestions.length>1 || (openBotQuestions.length===1 && lastBotRow && lastBotRow.id!==openBotQuestions[0].id);
-    const laterQuestions=new Set(moveDown?openBotQuestions.map(m=>m.id):[]);
-    const selectedIndex=Math.max(0,openBotQuestions.findIndex(m=>m.id===selectedPendingQuestion));
-    const openQuestionsHtml=moveDown?`${openBotQuestions.length>1?`<p class="bot-q-count" dir="auto">${esc(cui(`${selectedIndex+1} of ${openBotQuestions.length}`,`${selectedIndex+1} מתוך ${openBotQuestions.length}`))}</p>`:''}${botQuestionHtml(openBotQuestions[selectedIndex],withPending)}`:'';
+    // S2.161 design C: open questions are no longer drawn in the conversation; they wait in the one home above the message box.
+    const laterQuestions=new Set(openBotQuestions.map(m=>m.id));
     // His answer to a question card is shown inside the folded card line, so the same words are not drawn again as a message.
     const foldedAnswers=new Set(data.messages.filter(m=>m.role==='bot' && m.question && !m.repeated).map(m=>m.id));
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));
-    // S2.161 design D: a cleared chat draws only what came after the mark; open question cards and open terminal asks always stay.
-    const openMatters=new Set([...internalQuestionIds,...data.messages.filter(m=>m.role==='terminal-ask' && !m.settled).map(m=>m.id)]);
+    // The one list of what waits for him (waiting-matters.mjs): the line, the card and its "1 מתוך N" count it; the bots list counts it too.
+    const askedDone=new Set(data.messages.filter(m=>m.role==='terminal-ask' && termAskResult(m)).map(m=>m.id)),matters=waitingMatters(withPending,{done:askedDone});
+    // A matter the two buttons cannot express opens as its existing approved card inside the sheet (decision A): same card, same wiring.
+    // Opened from a notification or a "waiting for you" row about one question: the sheet opens at that matter.
+    if(selectedPendingQuestion){const at=matters.findIndex(mt=>mt.rows.some(r=>r.id===selectedPendingQuestion));if(at>=0)Object.assign(homeState,{open:true,i:at,det:false,why:'',focus:selectedPendingQuestion});selectedPendingQuestion=null;}
+    homeState.card=mt=>mt.kind==='question'?botQuestionHtml(mt.rows[0],withPending):termAskHtml(mt.rows[0]);homeState.dismiss=data.questionDismissal===true;
+    drawHome(matters);if(matters.length)help.hidden=true;
+    const heChat=cui('en','he')==='he';
+    // S2.161 design D: a cleared chat draws only what came after the mark; open matters always stay.
+    const openMatters=new Set([...internalQuestionIds,...matters.flatMap(x=>x.rows.map(m=>m.id)),...data.messages.filter(m=>m.role==='terminal-ask' && !m.settled).map(m=>m.id)]);
     const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(visibleAfterClear(data.messages,data.screenClearedAt,openMatters))))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
-    const activityLabel=t=>{const s=cleanNarration(t);return s==='Thinking'?ui('Thinking','חושב'):s==='Working'?ui('Working','עובד'):s==='Reading files'?ui('Reading files','קורא קבצים'):s==='Searching the web'?ui('Searching the web','מחפש ברשת'):s==='Using the browser'?ui('Using the browser','משתמש בדפדפן'):s==='Checking something'?ui('Checking details','בודק פרטים'):s==='Checking who is working'?ui('Checking who is working','בודק מי עובד'):s==='Starting a terminal agent'?ui('Starting a terminal agent','פותח סוכן מסוף'):s==='Reading a terminal agent'?ui('Reading terminal result','קורא מסוכן מסוף'):s==='Sending to a terminal agent'?ui('Sending to terminal agent','שולח לסוכן מסוף'):s==='Checking the app in a browser'?ui('Checking the app in a browser','בודק את האפליקציה בדפדפן'):s==='Running tests'?ui('Running tests','מריץ בדיקות'):s==='Building and checking code'?ui('Building and checking code','בונה ובודק קוד'):s==='Installing packages'?ui('Installing packages','מתקין חבילות'):s==='Checking project changes'?ui('Checking project changes','בודק שינויים בפרויקט'):s==='Saving project changes'?ui('Saving project changes','שומר שינויים'):s==='Searching project files'?ui('Searching project files','מחפש בקבצי הפרויקט'):s==='Reading project files'?ui('Reading project files','קורא קבצי פרויקט'):s==='Checking a web page or service'?ui('Checking a web page or service','בודק שירות או דף אינטרנט'):s==='Running a script'?ui('Running a script','מריץ סקריפט'):s;};
+    // Activity steps are worded by kind when drawn, in the chat's language (system-words.mjs); the saved English stays in the record.
+    const activityLabel=t=>activityWords(cleanNarration(t),heChat);
     let html=folded.map(m=>{
       // Durable resolution audits feed question reconciliation, not the conversation.
       if(m.role==='question-resolution')return '';
+      // Drawn only in the one home (open matters, reminders), never again in the conversation.
+      if(timelineHidden(m,withPending) || (m.role==='bot' && m.question && !m.text && laterQuestions.has(m.id)))return '';
       const when=m.at?(clockText(m.at)||ago(m.at)):'';
       if(m.repeated && (m.role==='terminal-ask' || m.role==='event'))return '';
       if(m.role==='handoff' && handoffSkip.has(m.id))return '';
@@ -5381,53 +5452,63 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       // routine stored (routineHtml). A row stored as "system" before routines had their own has no routine: time only, original text.
       if(m.role==='operator' && (m.origin==='routine' || m.origin==='system')){return routineHtml(m,schedules.find(r=>r.id===m.routine?.id)||null,{esc,link:linkHtml,he:cui('en','he')==='he',clock:clockText(m.at),open:openRoutineRows.has(m.id)});}
       if(m.role==='operator')return messageHtml('user',(m.images?`${m.text}\n📷 ${ui(m.images===1?'1 picture':`${m.images} pictures`,m.images===1?'תמונה אחת':`${m.images} תמונות`)}`:m.text)+(Array.isArray(m.files) && m.files.length?`\n📎 ${m.files.join(', ')}`:''),ui('You','אתה'),when,'','','',{mid:m.id,del:true,seen:m.status,of:m.replyTo?{who:m.replyTo.role==='bot'?bot.name:ui('You','אתה'),text:m.replyTo.text,media:m.replyTo.media || null}:null});
+      // A held-message card he answered leaves one line saying what became of it (a group answer leaves the group's line instead).
+      if(m.role==='bot' && m.ownerHold && m.question && !m.text){const said=withPending.findLast(x=>x.role==='operator' && x.answerTo===m.id);return said?`<div class="bot-note" dir="auto">${esc(heldTrace(m,{he:heChat,answer:said.text}))}</div>`:'';}
       if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',m.text,m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText ?? mapReplyProse(m.text,plainOldUpdate)})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question && !laterQuestions.has(m.id)?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
       if(m.role==='housekeeping')return housekeepingHtml(m,{ui:cui});
       if(m.role==='steps')return stepsHtml(m,{ui:cui,live:m.id===liveWorkId?{steps:bot.helperProgress?.steps}:null});
       if(m.role==='activity')return `<div class="${activityClass(m.text)}" dir="auto">${esc(activityLabel(m.text))}</div>`;
       const internalHtml=internalMessageHtml(m,{esc,ui,when,currentFailure:bot.internalCheckFailure?.messageId===m.id?bot.internalCheckFailure:null,questionIds:internalQuestionIds,taskUi:cui,taskFacts:data.taskCards?.[m.helperEventId]});if(internalHtml!==null)return internalHtml;
-      if(m.role==='event')return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(m.text.length>240?m.text.slice(0,239)+'…':m.text)}</div>`;
+      if(m.role==='event'){const said=(heChat && systemLine(m,true)) || m.text;return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(said.length>240?said.slice(0,239)+'…':said)}</div>`;}
       if(m.role==='handoff')return handoffHtml(m,{ui,esc,count:handoffCount.get(m.id)});
       if(m.role==='error' && m.publication?.state==='rejected')return messageHtml('error',m.text,bot.name,when,'','',m.publication.draft,{mid:m.id});
-      if(m.role==='error')return `<div class="bot-error" role="alert" dir="auto">${esc(ui('The bot could not answer: ','הבוט לא הצליח לענות: ')+m.text)}</div>`;
-      if(m.role==='terminal-ask')return liveTermAsk(m)?'':termAskHtml(m);
+      // A failure the bot already answered past is over: it does not stay red. One that still holds is one plain sentence in his
+      // language; the raw text stays in the record and the logs (system-words.mjs).
+      if((m.role==='error' || m.role==='stuck') && staleFailure(m,data.messages))return '';
+      if(m.role==='error')return `<div class="bot-error" role="alert" dir="auto">${esc(heChat?systemLine(m,true):ui('The bot could not answer: ','הבוט לא הצליח לענות: ')+m.text)}</div>`;
+      if(m.role==='stuck' && heChat)return `<div class="bot-note bot-event bot-stuck" role="alert" dir="auto">⚠️ ${esc(systemLine(m,true))}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;
+      // A terminal question that no longer waits leaves one quiet line: his answer from here, or that it moved on.
+      if(m.role==='terminal-ask')return liveTermAsk(m)?'':m.promptState==='unknown' && !m.settled && !termAskResult(m)?termAskHtml(m):`<div class="bot-note ended" data-term-ask="${esc(m.id)}" dir="auto">${esc(askTrace(m,{he:heChat,done:Boolean(termAskResult(m)),name:wmName(m)}))}</div>`;
       if(m.role==='reminder' || m.role==='stuck'){const jumpCard=m.role==='reminder'&&m.card&&data.messages.some(c=>c.id===m.card&&liveTermAsk(c))?` <a href="#" class="reminder-jump" onclick="const pin=document.querySelector('.term-ask-pinned');if(pin)pin.open=true;this.closest('#main')?.querySelector('.term-ask-pinned [data-term-ask=&quot;${esc(m.card)}&quot;]')?.scrollIntoView({behavior:'smooth',block:'center'})||this.closest('#main')?.scrollTo({top:this.closest('#main').scrollHeight,behavior:'smooth'});return false">${ui('↓ Answer','↓ לענות')}</a>`:'';return `<div class="bot-note bot-event bot-${m.role}" role="${m.role==='stuck'?'alert':'note'}" dir="auto">${m.role==='stuck'?'⚠️':'⏰'} ${esc(m.text)}${jumpCard}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;}
-      if(m.role==='needs-you')return `<div class="bot-needs" data-help-block="${esc(m.id)}" role="alert"><p dir="auto">${esc(m.text)}</p>${bot.blocked && m.at>=bot.blocked.at?`<button type="button" class="bot-retry">${ui('Retry','לנסות שוב')}</button>`:''}</div>`;
+      // A pause that is over (no Retry left to press) is no longer true, so it does not stay; a current one is worded by kind.
+      if(m.role==='needs-you'){const current=Boolean(bot.blocked && m.at>=bot.blocked.at);if(!current && heChat)return '';return `<div class="bot-needs" data-help-block="${esc(m.id)}" role="alert"><p dir="auto">${esc((heChat && systemLine(m,true)) || m.text)}</p>${current?`<button type="button" class="bot-retry">${ui('Retry','לנסות שוב')}</button>`:''}</div>`;}
       if(m.liveHelpers?.length)return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))} <button type="button" class="bot-stop-helpers" data-stop-helpers>${esc(ui('Stop terminals too','עצור גם טרמינלים'))}</button></div>`;
       return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))}</div>`;
-    }).join('')+runningCardsHtml(bot.helpers,{ui:cui})+openQuestionsHtml+pinnedTermAsks(data.messages)+(bot.proposedProfile?`<div class="bot-suggest" role="status"><p>${esc(ui(`${bot.name} suggests its job and rules, from your chat:`,`${bot.name} מציע תפקיד וכללים, מתוך השיחה:`))}</p><p dir="auto"><b>${esc(ui('Job: ','תפקיד: '))}</b>${esc(bot.proposedProfile.job)}</p>${bot.proposedProfile.rules?`<p dir="auto" style="white-space:pre-line"><b>${esc(ui('Rules: ','כללים: '))}</b>${esc(bot.proposedProfile.rules)}</p>`:''}<span class="bot-actions"><button type="button" class="primary" data-profile="accept">${ui('Use these','להשתמש בהם')}</button><button type="button" data-profile="edit">${ui('Edit','עריכה')}</button><button type="button" data-profile="dismiss">${ui('Not now','לא עכשיו')}</button></span></div>`:'')+pendingSends.map((e,i)=>`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${e.state==='failed'?`${esc((e.uncertain?ui('Delivery not confirmed','המסירה לא אושרה'):ui('Not sent','לא נשלח'))+(e.error?` (${e.error})`:''))}<button type="button" data-resend>${ui('Resend','שליחה חוזרת')}</button>${e.uncertain || e.images?.length || e.files?.length || e.answerTo || e.listTo?'':`<button type="button" data-edit>${ui('Edit','עריכה')}</button>`}<button type="button" data-discard>${ui('Discard','ביטול')}</button>`:esc(ui('Sending…','שולח…'))}</div></div>`).join('')+`<div class="busyline${bot.state==='working' || awaitingReply?'':' idle'}" role="status"${bot.state==='working' || awaitingReply?'':' aria-hidden="true"'}><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${bot.state!=='working' && awaitingReply?esc(cui('Working…','עובד…')):bot.state==='working'?esc((bot.activity?activityLabel(bot.activity):'') || cui('Thinking','חושב'))+stepFor(bot.activitySince,cui,bot.lastEventAt):''}</span></div>`;
+    }).join('')+runningCardsHtml(bot.helpers,{ui:cui})+(bot.proposedProfile?`<div class="bot-suggest" role="status"><p>${esc(ui(`${bot.name} suggests its job and rules, from your chat:`,`${bot.name} מציע תפקיד וכללים, מתוך השיחה:`))}</p><p dir="auto"><b>${esc(ui('Job: ','תפקיד: '))}</b>${esc(bot.proposedProfile.job)}</p>${bot.proposedProfile.rules?`<p dir="auto" style="white-space:pre-line"><b>${esc(ui('Rules: ','כללים: '))}</b>${esc(bot.proposedProfile.rules)}</p>`:''}<span class="bot-actions"><button type="button" class="primary" data-profile="accept">${ui('Use these','להשתמש בהם')}</button><button type="button" data-profile="edit">${ui('Edit','עריכה')}</button><button type="button" data-profile="dismiss">${ui('Not now','לא עכשיו')}</button></span></div>`:'')+pendingSends.map((e,i)=>`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${e.state==='failed'?`${esc((e.uncertain?ui('Delivery not confirmed','המסירה לא אושרה'):ui('Not sent','לא נשלח'))+(e.error?` (${e.error})`:''))}<button type="button" data-resend>${ui('Resend','שליחה חוזרת')}</button>${e.uncertain || e.images?.length || e.files?.length || e.answerTo || e.listTo?'':`<button type="button" data-edit>${ui('Edit','עריכה')}</button>`}<button type="button" data-discard>${ui('Discard','ביטול')}</button>`:esc(ui('Sending…','שולח…'))}</div></div>`).join('')+`<div class="busyline${bot.state==='working' || awaitingReply?'':' idle'}" role="status"${bot.state==='working' || awaitingReply?'':' aria-hidden="true"'}><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${bot.state!=='working' && awaitingReply?esc(cui('Working…','עובד…')):bot.state==='working'?esc((bot.activity?activityLabel(bot.activity):'') || cui('Thinking','חושב'))+stepFor(bot.activitySince,cui,bot.lastEventAt):''}</span></div>`;
     if(data.screenClearedAt){html=clearedLineHtml()+html;wireShowAgain(main,()=>id,render);}
     // Never redraw under an open message menu: it would close it (Noam: "keeps closing by itself").
     // ...nor under a card answer being written (it would wipe the words and the phone keyboard).
     const writing=Boolean(document.activeElement?.matches?.('.qform textarea')) || [...main.querySelectorAll('.bot-q-write:not([hidden]) textarea:not(:disabled)')].some(t=>t.value.trim() || document.activeElement===t) || Boolean(document.activeElement?.closest?.('.bot-list:not(.sent)') && document.activeElement.matches('textarea,input.bot-list-note'));
-    if(html!==signature && !main.querySelector('.message-menu[open]') && !writing){signature=html;const openReplyDetails=new Set([...main.querySelectorAll('.reply-details[open],.internal-message[open],.steps-fold[open]')].map(el=>el.dataset.detailKey)),place=chatPlace(main,following,heldPlace);patchChatFeed(main,'bot-feed',html,row=>{[row,...row.querySelectorAll('.reply-details,.internal-message,.steps-fold')].filter(el=>el.matches?.('.reply-details,.internal-message,.steps-fold')).forEach(el=>{if(openReplyDetails.has(el.dataset.detailKey))el.open=true;});markMentions(row,(tagBotsCache || []).map(b=>b.name));}).dir=layoutDir(cui('en','he'));keepChatPlace(main,place);heldPlace=place.row?{...place,after:main.scrollTop}:null;
+    // The cards in the one home are wired by the same code as the conversation, so a change in either redraws and rewires both.
+    const inCards=sel=>[...main.querySelectorAll(sel),...home.querySelectorAll(sel)],fullSignature=html+'\u0000'+(home.dataset.signature||'');
+    if(fullSignature!==signature && !main.querySelector('.message-menu[open]') && !writing){signature=fullSignature;const openReplyDetails=new Set([...main.querySelectorAll('.reply-details[open],.internal-message[open],.steps-fold[open]')].map(el=>el.dataset.detailKey)),place=chatPlace(main,following,heldPlace);patchChatFeed(main,'bot-feed',html,row=>{[row,...row.querySelectorAll('.reply-details,.internal-message,.steps-fold')].filter(el=>el.matches?.('.reply-details,.internal-message,.steps-fold')).forEach(el=>{if(openReplyDetails.has(el.dataset.detailKey))el.open=true;});markMentions(row,(tagBotsCache || []).map(b=>b.name));}).dir=layoutDir(cui('en','he'));keepChatPlace(main,place);heldPlace=place.row?{...place,after:main.scrollTop}:null;
       main.querySelectorAll('[data-pending]').forEach(el=>{const entry=pendingSends[Number(el.dataset.pending)];const resend=el.querySelector('[data-resend]'),discard=el.querySelector('[data-discard]');if(resend)resend.onclick=()=>deliver(entry);const edit=el.querySelector('[data-edit]');if(edit)edit.onclick=()=>{pendingSends.splice(pendingSends.indexOf(entry),1);field.value=entry.text+(field.value.trim()?'\n'+field.value:'');grow();bar.setReply(entry.replyTo || null);render();field.focus();};if(discard)discard.onclick=()=>{pendingSends.splice(pendingSends.indexOf(entry),1);if(entry.goAheadTo)goAheadTapped.delete(entry.goAheadTo);render();};});
       const scheduleButton=routinesLine.querySelector('.bot-schedule');if(scheduleButton)scheduleButton.onclick=()=>scheduleDialog('bot:'+id,'');
       main.querySelectorAll('[data-stop-helpers]').forEach(b=>{b.onclick=async()=>{b.disabled=true;try{await fetch('/api/bot/stop-helpers',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}render();};});
-      main.querySelectorAll('[data-term-choice]').forEach(b=>{b.onclick=()=>answerTermAsk(b);});
+      inCards('[data-term-choice]').forEach(b=>{b.onclick=()=>answerTermAsk(b);});
       // S2.88: a question with no buttons is answered through the bot, which relays it; typing into the agent's terminal stays off.
-      main.querySelectorAll('.term-ask-via-bot').forEach(f=>{f.onsubmit=async event=>{event.preventDefault();
+      inCards('.term-ask-via-bot').forEach(f=>{f.onsubmit=async event=>{event.preventDefault();
         const box=f.closest('[data-term-ask]'),m=termAskCards[box?.dataset.termAsk],ta=f.querySelector('textarea'),out=box?.querySelector('.askresult'),words=ta.value.trim();
         if(!m || !words || f.dataset.sending)return;f.dataset.sending='1';ta.disabled=true;if(out)out.textContent=ui('Sending…','שולח…');
         try{const r=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:crypto.randomUUID?.()||`s-${Date.now()}`,text:`${ui('My answer to the question from terminal','התשובה שלי לשאלה מהמסוף')} "${m.label||'agent'}" (${String(m.text||'').replace(/\s+/g,' ').slice(0,160)}): ${words}`})});
           const j=await r.json();if(!r.ok || j.ok===false)throw new Error(j.error||'');if(out)out.textContent=ui('Sent to the bot, which passes it on.','נשלח לבוט, והוא מעביר אותו הלאה.');f.querySelector('button').disabled=true;}
         catch{delete f.dataset.sending;ta.disabled=false;if(out)out.textContent=ui('Not sent. Try again.','לא נשלח. נסו שוב.');}};});
-      main.querySelectorAll('.bot-term-ask .qform').forEach(el=>{const m=termAskCards[el.closest('[data-term-ask]')?.dataset.termAsk];if(m)wireQForm(el,m.pane,askFromTermCard(m));});
+      inCards('.bot-term-ask .qform').forEach(el=>{const m=termAskCards[el.closest('[data-term-ask]')?.dataset.termAsk];if(m)wireQForm(el,m.pane,askFromTermCard(m));});
       main.querySelectorAll('[data-profile]').forEach(b=>{b.onclick=async()=>{
         if(b.dataset.profile==='edit'){botDialog({...current,job:current.proposedProfile.job,rules:current.proposedProfile.rules},null);return;}
         try{const r=await fetch(`/api/bot/profile/${b.dataset.profile}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error((await r.json()).error);}catch(e){note(e.message || ui('That did not work.','זה לא הצליח.'),true);}render();};});
       // The bots' list card: ticks and notes are a draft until Send, which goes as his own message.
       applyBotLists(main,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))],entry=>{following=true;pendingSends.push(entry);deliver(entry);});
       // The bots' question card: a tap is sent as Noam's answer; "write my own" opens the box.
-      main.querySelectorAll('.bot-question:not(.answered):not(.dismissed) [data-answer]').forEach(b=>{b.onclick=()=>{const card=b.closest('.bot-question');card.querySelectorAll('button').forEach(x=>x.disabled=true);following=true;const entry={text:b.dataset.answer,images:[],state:'sending',answerTo:card.dataset.qid,questionAnswer:{kind:'choice',optionId:b.dataset.optionId}};pendingSends.push(entry);deliver(entry);};});
-      main.querySelectorAll('[data-resolve-question],[data-reopen-question]').forEach(b=>{b.onclick=async()=>{
+      inCards('.bot-question:not(.answered):not(.dismissed) [data-answer]').forEach(b=>{b.onclick=()=>{const card=b.closest('.bot-question');card.querySelectorAll('button').forEach(x=>x.disabled=true);following=true;const entry={text:b.dataset.answer,images:[],state:'sending',answerTo:card.dataset.qid,questionAnswer:{kind:'choice',optionId:b.dataset.optionId}};pendingSends.push(entry);deliver(entry);};});
+      inCards('[data-resolve-question],[data-reopen-question]').forEach(b=>{b.onclick=async()=>{
         b.disabled=true;
         try{const response=await fetch('/api/bot/question/resolve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,questionId:b.closest('[data-qid]').dataset.qid,resolution:b.hasAttribute('data-reopen-question')?'reopened':'answered'}),signal:AbortSignal.timeout(8000)});const result=await response.json();if(!response.ok)throw new Error(result.error);await render();}
         catch(e){b.disabled=false;note(e.message || ui('That did not work.','זה לא הצליח.'),true);}
       };});
       // Go ahead / Not yet: sent once as his own message; the pending send keeps it settled.
       main.querySelectorAll('.bot-goahead:not(.answered) [data-go]').forEach(b=>{b.onclick=()=>{const group=b.closest('.bot-goahead');if(group.dataset.sent)return;group.dataset.sent='1';group.querySelectorAll('button').forEach(x=>x.disabled=true);b.setAttribute('aria-pressed','true');following=true;const entry={text:b.textContent.trim(),images:[],state:'sending',goAheadTo:group.dataset.gid};goAheadTapped.set(entry.goAheadTo,entry.text);pendingSends.push(entry);deliver(entry);};});
-      main.querySelectorAll('.bot-question:not(.answered):not(.dismissed) .bot-q-own:not([data-resolve-question])').forEach(b=>{const card=b.closest('.bot-question'),form=card.querySelector('.bot-q-write'),box=form.querySelector('textarea'),go=form.querySelector('[type=submit]');
+      inCards('.bot-question:not(.answered):not(.dismissed) .bot-q-own:not([data-resolve-question])').forEach(b=>{const card=b.closest('.bot-question'),form=card.querySelector('.bot-q-write'),box=form.querySelector('textarea'),go=form.querySelector('[type=submit]');
         b.onclick=()=>{form.hidden=false;b.hidden=true;b.setAttribute('aria-expanded','true');box.focus();box.scrollIntoView({block:'nearest'});};
         box.oninput=()=>{go.disabled=!box.value.trim();box.style.height='auto';box.style.height=Math.min(box.scrollHeight,200)+'px';};
         box.onkeydown=e=>{if(e.key==='Enter' && !e.shiftKey && !e.isComposing){e.preventDefault();form.requestSubmit();}else if(e.key==='Escape' && !box.value.trim()){form.hidden=true;b.hidden=false;b.setAttribute('aria-expanded','false');}};
@@ -6819,6 +6900,8 @@ function pinnedTermAsks(messages){
 const askWorkName=m=>{if(m.cardName)return String(m.cardName).slice(0,60);const card=(lastFleetData?.panes||[]).find(p=>p.id===m.pane);const t=String(card?.cardTitle||card?.title||'').replace(/\s+/g,' ').trim();if(t && t.length<=45)return t;
   const raw=String(m.label||'').replace(/^\s*[\p{L}]+\s*:\s*/u,'');const quoted=/["\u201c\u201d\u201e]([^"\u201c\u201d\u201e]{3,60})["\u201c\u201d]/.exec(raw)?.[1];
   let w=(quoted||raw.split(/[.,;:(\n]/)[0]||'').replace(/\s+/g,' ').trim();if(w.length>40)w=w.slice(0,40).replace(/\s+\S*$/,'')+'\u2026';return w || ui('A helper','\u05e1\u05d5\u05db\u05df');};
+// S2.161 design C: a helper in the one home and in the line it leaves is named by its card title, else by the first sentence he asked.
+const wmName=m=>{if(m.cardName)return askWorkName(m);const card=(lastFleetData?.panes||[]).find(p=>p.id===m.pane);const t=String(card?.cardTitle||card?.title||'').replace(/\s+/g,' ').trim();return t && t.length<=45?t:helperName(m);};
 const askHead=m=>`<p class="ask-who" dir="auto"><span class="ask-g" role="img" aria-label="${esc(ui('Waiting for you','\u05de\u05d7\u05db\u05d4 \u05dc\u05da'))}" title="${esc(ui('Waiting for you','\u05de\u05d7\u05db\u05d4 \u05dc\u05da'))}">\u25c6</span><span class="ask-name">${esc(askWorkName(m))}</span><button type="button" class="ask-info" aria-expanded="false" aria-label="${esc(ui('Details, link and another answer','\u05e4\u05e8\u05d8\u05d9\u05dd, \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d5\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d0\u05d7\u05e8\u05ea'))}" title="${esc(ui('Details, link and another answer','\u05e4\u05e8\u05d8\u05d9\u05dd, \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d5\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d0\u05d7\u05e8\u05ea'))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></p>`;
 const askMore=m=>`<div class="ask-more" dir="auto">${m.detail?`<p>${inlineRich(m.detail)}</p>`:''}<p><a href="#${esc(m.pane)}">${esc(ui('Open the terminal','\u05dc\u05e4\u05ea\u05d5\u05d7 \u05d0\u05ea \u05d4\u05de\u05e1\u05d5\u05e3'))}</a></p></div>`;
 const termAskOpen={asis:new Set(),more:new Set()};

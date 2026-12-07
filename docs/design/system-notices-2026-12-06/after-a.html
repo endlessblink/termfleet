@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>אחרי, אפשרות א: "מחכה לך" תמיד מול העיניים</title>
+<style>/* Shared look for before.html / after-a.html / after-b.html. Colours and shapes are the chat's own (termcontrol/app/index.html :root). */
+:root{
+  --bg:#141413;--surface:#1c1c1a;--surface-2:#232320;--line:#2f2f2b;
+  --text:#f0eee6;--muted:#9a9993;--dim:#8b8a85;
+  --accent:#d97757;--waiting:#e0a458;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.55 var(--ui);display:flex;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+p{margin:0}
+
+/* bots list, computer width only */
+.side{display:none}
+@media (min-width:900px){
+  .side{display:block;flex:none;width:288px;border-inline-end:1px solid var(--line);padding:10px 8px}
+  .side .tabs{display:flex;gap:18px;justify-content:space-between;align-items:center;padding:6px 10px 14px;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:8px}
+  .side .tabs b{font-weight:400;color:var(--accent);border:1px solid var(--accent);border-radius:8px;width:38px;height:38px;display:grid;place-items:center;font-size:20px}
+  .side .bot{display:flex;align-items:center;gap:10px;padding:12px 12px;border-radius:10px;font-size:15px}
+  .side .bot.on{background:var(--surface)}
+  .side .bot .dot{margin-inline-start:auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .side .bot .cnt{margin-inline-start:auto;font-size:13px;color:var(--waiting)}
+}
+.star{width:26px;height:26px;flex:none}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
+.top{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.top .back{color:var(--muted);font-size:22px;width:28px;text-align:center}
+.top .ttl{flex:1;min-width:0;text-align:end;line-height:1.25}
+.top .ttl b{display:block;font-weight:500;font-size:17px}
+.top .ttl span{font:12px var(--mono);color:var(--dim);white-space:nowrap}
+.top .plus{width:46px;height:46px;border:1px solid var(--accent);border-radius:10px;display:grid;place-items:center;color:var(--accent);font-size:22px;flex:none}
+.top .dots{color:var(--muted);width:28px;text-align:center}
+
+.body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"s" "w" "d"}
+.scroll{grid-area:s;overflow-y:auto;scrollbar-width:none;min-height:0}
+.scroll::-webkit-scrollbar{display:none}
+.col{max-width:640px;margin:0 auto;padding:14px 20px 18px}
+.dock{grid-area:d}
+.composer{max-width:640px;margin:0 auto;background:var(--surface);border-radius:18px 18px 0 0;padding:6px 18px 14px}
+.composer .strip{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);padding:10px 0;border-bottom:1px solid var(--line)}
+.composer .in{display:flex;align-items:center;justify-content:space-between;padding:16px 0 12px;font-size:16.5px;color:var(--dim)}
+.composer .tools{display:flex;align-items:center;gap:22px;color:var(--dim);font-size:13.5px}
+.composer .tools .mdl{flex:1;text-align:center}
+
+/* ---------- BEFORE: today's rows, rebuilt as they are ---------- */
+.sys{direction:ltr;text-align:left;color:var(--muted);font-size:15.5px;line-height:1.62;margin:0 0 20px}
+.sys .ans{color:var(--accent);font-weight:700}
+.pager{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.held{border:1px solid var(--line);border-radius:14px;padding:16px 18px 12px}
+.held .t{direction:ltr;text-align:left;font-weight:500;font-size:15.5px;line-height:1.6}
+.held .acts{display:flex;gap:8px;margin-top:14px}
+.held .acts button{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:15px}
+.held .own{display:flex;gap:28px;justify-content:center;font-size:13px;color:var(--muted);padding:12px 0 2px}
+@media (max-width:699px){.held.clip{max-height:150px;overflow:hidden;border-bottom:0;border-radius:14px 14px 0 0}}
+.term{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 18px 18px;margin:18px 4px 0}
+.term .h{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text)}
+.term .h i{font-style:normal;margin-inline-start:auto;color:var(--muted)}
+.dia{color:var(--waiting);font-size:10px}
+.term .asw{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:18px;color:var(--muted)}
+.term .q{direction:ltr;text-align:left;font-size:18px;color:var(--muted);margin:18px 0 14px}
+.term .tb{display:block;width:100%;text-align:left;direction:ltr;background:none;border:1px solid var(--accent);border-radius:10px;padding:13px 16px;font-size:16.5px;margin-bottom:10px}
+.term .tb.first{border-color:#8a6a5c;color:#f0b49a}
+.term .err{direction:ltr;text-align:right;font-size:14.5px;margin-top:6px}
+
+/* ---------- AFTER ---------- */
+.me{max-width:82%;width:fit-content;background:var(--surface-2);border-radius:14px;padding:9px 14px;margin:14px 0 4px;font-size:15.5px}
+.tm{font:11px var(--mono);color:var(--dim);margin:0 4px 6px}
+.quiet{font-size:13.5px;color:var(--muted);margin:2px 4px 10px}
+
+/* the one place: a single surface, items divided by hairlines (no card inside a card) */
+.waitcol{grid-area:w;min-height:0;max-height:62vh;overflow-y:auto;scrollbar-width:none;padding:0 10px 8px}
+.waitcol::-webkit-scrollbar{display:none}
+.wait{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:2px 16px 4px}
+.wait > h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;margin:0;padding:11px 0}
+.wait > h2 .c{color:var(--waiting)}
+.wait > h2 .min{margin-inline-start:auto;font-weight:400;font-size:13px;color:var(--muted)}
+.item{border-top:1px solid var(--line);padding:13px 0}
+.who{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.who .age{margin-inline-start:auto;white-space:nowrap}
+.item .q{font-size:16px;font-weight:500;line-height:1.45}
+.item .d{font-size:13.5px;color:var(--muted);margin:3px 0 12px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opts button{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;min-height:40px;font-size:14.5px}
+.opts button.yes{border-color:var(--waiting);color:var(--waiting)}
+.opts .lnk{background:none;border:0;color:var(--muted);font-size:13.5px;padding:8px 6px;text-decoration:underline;text-underline-offset:3px}
+.hint{font-size:12.5px;color:var(--dim);margin-top:10px;line-height:1.5}
+.line{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.line .sub{color:var(--muted);font-size:12.5px}
+.line .chev{margin-inline-start:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+details.item summary{list-style:none;cursor:pointer}
+details.item summary::-webkit-details-marker{display:none}
+details.item[open] summary .o,details.item:not([open]) summary .x{display:none}
+details.item .opts{margin-top:10px}
+details.more summary{list-style:none;cursor:pointer;color:var(--muted);font-size:13.5px;text-decoration:underline;text-underline-offset:3px;padding:10px 0 0;width:fit-content}
+details.more summary::-webkit-details-marker{display:none}
+details.more[open] summary .o,details.more:not([open]) summary .x{display:none}
+.old{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:14px}
+.olds{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
+.old .w{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.old button{background:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;min-height:34px;flex:none}
+.jump{color:var(--text)}
+.jump .c{color:var(--waiting)}
+
+/* variant A on a computer: the one place sits beside the conversation */
+@media (min-width:1100px){
+  .layout-a .body{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"s w" "d w"}
+  .layout-a .waitcol{max-height:none;border-inline-start:1px solid var(--line);padding:14px 18px}
+  .layout-a .wait{background:none;border:0;padding:0}
+}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* ---------- AFTER C: one thing at a time ---------- */
+.rest{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 0;font:inherit;font-size:14px;color:var(--text);cursor:pointer;text-align:start}
+.rest .dia{font-size:9px}
+.rest .chev{margin-inline-start:auto;color:var(--muted);font-size:13px}
+.sheet{border-bottom:1px solid var(--line);padding:20px 2px 14px}
+.sheet .say{font-size:18px;font-weight:500;line-height:1.4;margin:0 0 20px;text-wrap:balance}
+.sheet .two{display:flex;gap:10px}
+.sheet .two button{flex:1;min-height:48px;border-radius:11px;border:1px solid var(--line);background:var(--surface-2);font-size:15.5px}
+.sheet .two button.go{background:#1a1917;border-color:rgba(232,162,131,.52);color:#f0b49a}
+.sheet .foot{display:flex;align-items:center;gap:18px;margin-top:18px;font-size:13px;color:var(--muted)}
+.sheet .foot button{background:none;border:0;padding:4px 0;font-size:13px;color:var(--muted)}
+.sheet .foot .x{margin-inline-start:auto;font-size:16px;padding:0 4px}
+.sheet .more{margin-top:14px;border-top:1px dashed var(--line);padding-top:6px}
+.sheet .more .old{padding:9px 0}
+.sheet .more .old button{font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body class="layout-a">
+<aside class="side">
+  <div class="tabs"><span>▣</span><span>›_</span><span>∿</span><span>⌕</span><b>+</b><span>⋯</span></div>
+  <div class="bot on"><svg class="star" viewBox="0 0 24 24"><path fill="#3b82f6" d="M12 1c1 6 4 9 11 11-7 2-10 5-11 11-1-6-4-9-11-11 7-2 10-5 11-11z"/></svg>Income-Zen<span class="cnt">◆ 7</span></div>
+  <div class="bot"><svg class="star" viewBox="0 0 24 24"><path fill="#6366f1" d="M12 1c1 6 4 9 11 11-7 2-10 5-11 11-1-6-4-9-11-11 7-2 10-5 11-11z"/></svg>no-childerns-story</div>
+</aside>
+<div class="main">
+  <header class="top">
+    <span class="back">›</span>
+    <svg class="star" style="width:34px;height:34px" viewBox="0 0 24 24"><path fill="#3b82f6" d="M12 1c1 6 4 9 11 11-7 2-10 5-11 11-1-6-4-9-11-11 7-2 10-5 11-11z"/></svg>
+    <div class="ttl"><b>Income-Zen</b><span dir="ltr">Claude · Fable · גיבוי Claude</span></div>
+    <span class="plus">+</span><span class="dots">⋯</span>
+  </header>
+  <div class="body">
+    <div class="scroll" id="sc"><div class="col">
+      <div class="me">יותר ריווח</div>
+      <p class="tm">17:43</p>
+      <p class="quiet">הבוט העביר את זה לעוזר. העוזר מחכה לאישור שלך כדי להתחיל.</p>
+      <div class="me">לא, הסגנון עדיין לא מתאים. וגם: אני לא אוהב את הסגנון</div>
+      <p class="tm">17:43</p>
+      <p class="quiet">הבוט העביר את זה לעוזר. העוזר מחכה לאישור שלך כדי להתחיל.</p>
+    </div></div>
+
+    <div class="waitcol">
+      <section class="wait" aria-label="מחכה לך">
+        <h2><span class="dia">◆</span>מחכה לך · <span class="c">7</span><span class="min">הדחוף ביותר למעלה</span></h2>
+
+        <div class="item">
+          <p class="who">עוזר · עותק תצוגה עם יותר ריווח<span class="age">מחכה שעתיים</span></p>
+          <p class="q">העוזר מחכה לאישור שלך כדי להתחיל</p>
+          <p class="d">זו הפעם הראשונה שהוא עובד בתיקייה הזו, והוא שואל אם מותר.</p>
+          <div class="opts"><button class="yes">לאשר ולהתחיל</button><button>לא עכשיו</button><button class="lnk">לעצור את העוזר</button></div>
+          <p class="hint">לאשר: הוא מתחיל לעבוד מיד. לא עכשיו: הוא ממשיך לחכות כאן. לעצור: המסוף שלו נסגר והעבודה לא תיעשה.</p>
+        </div>
+
+        <div class="item"><div class="line">עוזר · סגנון אחר לתצוגה<span class="sub">אותה שאלה · שעתיים</span><span class="chev">לפתוח ‹</span></div></div>
+
+        <div class="item">
+          <div class="line">5 הודעות ישנות שלך שלא התחילו<span class="sub">מ־13:52</span></div>
+          <div class="opts" style="margin-top:10px"><button>לשלוח את כולן</button><button>לבטל את כולן</button></div>
+          <p class="hint">לשלוח: הבוט יקבל אותן אחת אחת, לפי הסדר שכתבת. לבטל: הן לא יישלחו, ותישאר על כך שורה אחת בשיחה.</p>
+          <details class="more" id="grp">
+            <summary><span class="o">להציג את 5 ההודעות</span><span class="x">להסתיר את הרשימה</span></summary>
+            <div class="olds">
+              <div class="old"><span class="w">איפה הם? אני רוצה לראות את אישור העיצוב</span><button>לשלוח</button><button>לבטל</button></div>
+              <div class="old"><span class="w">עיצוב מזעזע… <bdi>/impeccable</bdi></span><button>לשלוח</button><button>לבטל</button></div>
+              <div class="old"><span class="w">בוא נמשיך</span><button>לשלוח</button><button>לבטל</button></div>
+              <div class="old"><span class="w">עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור</span><button>לשלוח</button><button>לבטל</button></div>
+              <div class="old"><span class="w">תחקור אונליין אם צריך</span><button>לשלוח</button><button>לבטל</button></div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <div class="dock"><div class="composer">
+      <div class="in"><span>הודעה לבוט...</span><span>↑</span></div>
+      <div class="tools"><svg class="ic" viewBox="0 0 24 24"><path d="M21 11l-8.5 8.5a5 5 0 01-7-7L14 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L15 7"/></svg><span class="mdl">Claude · Fable 5.1</span><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h6"/></svg><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></div>
+    </div></div>
+  </div>
+</div>
+<script>
+if(location.hash==='#open')document.getElementById('grp').open=true;
+var sc=document.getElementById('sc');sc.scrollTop=sc.scrollHeight;
+</script>
+</body>
+</html>

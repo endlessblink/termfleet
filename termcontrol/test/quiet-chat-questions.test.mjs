@@ -3,6 +3,7 @@
 import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -33,14 +34,18 @@ test('two open questions: one card under the latest answer with "1 of 2", a thin
     ];
     await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = rows; await route.fulfill({ response: r, json: j }); } catch {} });
     await p.goto(base + '/#bot:' + id);
-    await p.waitForSelector('.bot-question', { timeout: 15000 }); await wait(500);
+    // S2.161 C (decision A, 7 Dec) replaces where S2.99 drew it: the thin line is the one line above the message box, and the card
+    // opens inside that sheet, still one at a time with its "1 of 2" and never above the latest answer.
+    await p.waitForSelector('.wait-home .wm-rest', { timeout: 15000 }); await wait(500);
+    const thin = (await p.locator('.wait-home .wm-rest').innerText()).replace(/[◆‹]/g, '').trim();
+    await openWaitingSheet(p, '.bot-question');
     const seen = await p.evaluate(() => { const cards = [...document.querySelectorAll('.bot-question:not(.answered)')], last = [...document.querySelectorAll('article.msg.assistant')].at(-1), card = cards[0];
-      return { cards: cards.length, text: card?.innerText || '', count: document.querySelector('.bot-q-count')?.innerText, under: Boolean(last && card && (last.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)), thin: document.querySelector('.bot-unanswered summary')?.innerText.trim(), helpShown: [...document.querySelectorAll('[data-help-open]')].some((b) => b.offsetParent) }; });
+      return { cards: cards.length, text: card?.innerText || '', count: document.querySelector('.wait-home .wm-pos')?.innerText, under: Boolean(last && card && (last.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)), inHome: Boolean(card?.closest('.wait-home')), helpShown: [...document.querySelectorAll('[data-help-open]')].some((b) => b.offsetParent) }; });
     assert.equal(seen.cards, 1, 'one question at a time');
     assert.match(seen.text, /Is the fast scan enough\?/, 'the oldest open question first');
     assert.equal(seen.count, '1 of 2');
-    assert.ok(seen.under, 'the card sits under the latest answer, not above it');
-    assert.equal(seen.thin, '2 questions waiting for you');
+    assert.ok(seen.under && seen.inHome, 'the card sits in the one sheet above the message box, never above the latest answer');
+    assert.equal(thin, '2 waiting for you');
     assert.equal(seen.helpShown, false, 'no box repeating the question at the bottom');
     if (shots) await p.screenshot({ path: `${shots}/quiet-chat-questions.png` });
     rows = [...rows, { id: 'o9', role: 'operator', text: 'and one more thing', at: Date.now() - 2000 }, { id: 'n9', role: 'note', text: 'ההודעה התקבלה.', at: Date.now() - 1900 }];

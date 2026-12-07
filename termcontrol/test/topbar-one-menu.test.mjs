@@ -5,6 +5,7 @@
 //   Labels inside a chat follow the switch too, not his last message (his change to R-26015 / S2.96).
 // - The chat keeps one "⋯": this bot's menu of 7 rows. Everything for all bots lives in the bots list.
 // - Nothing he can do today becomes unreachable: diagnostics, model, name, delete, pin, hide, light/dark and browser all keep a door.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -53,11 +54,13 @@ test('one language: Hebrew unless he picks English in general settings, and the 
   const t0 = Date.now() - 100000;
   await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = [{ id: 'o1', role: 'operator', origin: 'owner', text: 'כן, מכות ומשקל אמינים', at: t0 }, { id: 'q1', role: 'bot', text: 'הקרב יהיה בעל משקל.', at: t0 + 100, question: { text: 'כמה חמורות הפציעות?', options: ['כאב ותשישות', 'אכזרי'] } }]; await route.fulfill({ response: r, json: j }); } catch {} });
   await p.goto(base + '/#bot:' + id); await p.reload();
+  await openWaitingSheet(p, ".bot-question");
   await p.waitForSelector('.bot-question', { timeout: 15000 });
   const card = (await p.locator('.bot-question').innerText()).replace(/כמה חמורות הפציעות\?|כאב ותשישות|אכזרי/g, '');
   assert.doesNotMatch(card, /[֐-׿]{3,}/, 'the card\'s own labels are English when he picked English');
   // And back: Hebrew everywhere.
   await p.evaluate(() => localStorage.setItem('termcontrol-language', 'he')); await p.reload();
+  await openWaitingSheet(p, ".bot-question");
   await p.waitForSelector('.bot-question', { timeout: 15000 });
   assert.equal(await p.evaluate(() => document.documentElement.lang), 'he');
   assert.match((await p.locator('.bot-question').innerText()).replace(/כמה חמורות הפציעות\?|כאב ותשישות|אכזרי/g, ''), /[֐-׿]{3,}/);

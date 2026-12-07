@@ -248,7 +248,8 @@ export const heldOwnerRows = (bots, id) => bots.queues.entries(id).filter(row =>
  * no task grant is minted); "drop it" ends the row. Returns null for his own typed words: the row ends and those words go on
  * as his ordinary answer to the card.
  */
-export function answerHeldOwner(bots, id, card, answer, { sendId = null } = {}) {
+// `quiet`: one of a group answered at once (S2.161 "send all" / "drop all", held-all.mjs); the group leaves its own one line.
+export function answerHeldOwner(bots, id, card, answer, { sendId = null, quiet = false } = {}) {
   const optionId = answer?.questionAnswer?.optionId, choice = optionId === `${card.id}:0` ? 'send' : optionId === `${card.id}:1` ? 'drop' : 'words';
   const held = heldRowOf(bots, id, card);
   if (choice === 'words') {
@@ -259,7 +260,7 @@ export function answerHeldOwner(bots, id, card, answer, { sendId = null } = {}) 
     questionAnswer: answer.questionAnswer, ...(sendId ? { sendId } : {}) });
   if (choice === 'drop') {
     if (held.open) bots.queues.change(id, held.open, 'cancelled', { reason: 'Noam dropped it after it could not start.' });
-    sayHeldOutcome(bots, id, card, 'dropped', held.words);
+    if (!quiet) sayHeldOutcome(bots, id, card, 'dropped', held.words);
     return { ok: true, message: msg };
   }
   // TF-263: his tap runs the message whenever it has not run yet. A row a bot pause moved aside while it still waited on him
@@ -274,7 +275,7 @@ export function answerHeldOwner(bots, id, card, answer, { sendId = null } = {}) 
   bots.queues.change(id, row, 'open', { words: held.words, ownerAdmission: undefined, ownerAdmissionHold: undefined, ownerHoldKind: undefined, ownerHeldAt: undefined,
     ownerRelease: { version: 1, questionId: card.id, answerId: msg.id },
     ordinaryArrival: { messageId: row.of, generationId: bot?.generationId ?? null, wordsSha256: digest(held.words) } });
-  bots.append(id, { role: 'note', text: 'ההודעה התקבלה.' }); // the same acknowledgement an ordinary message of his gets
+  if (!quiet) bots.append(id, { role: 'note', text: 'ההודעה התקבלה.' }); // the same acknowledgement an ordinary message of his gets
   if (!bots.running.has(id)) Promise.resolve().then(() => bots.drain(id)).catch(() => {});
   return { ok: true, message: msg };
 }

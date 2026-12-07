@@ -2,6 +2,7 @@
 // times (the card, a "Needs you · Open question" notice and an "Unanswered questions" row); the two extra copies only
 // jump back to the card, so tapping them never clears anything. While the card is on screen the notice steps aside, the
 // unanswered list is one slim line, and "Already answered" or an option clears it everywhere. Set TC_QUESTION_ONCE_HTML to check another index.html.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,6 +48,7 @@ for (const [width, how] of [[1440, 'resolve'], [390, 'option']]) test(`a questio
   });
   await page.goto(base + '/#bot:b1');
   const card = page.locator('.bot-question[data-qid="q1"]');
+  await openWaitingSheet(page, ".bot-question[data-qid=\"q1\"]");
   await card.waitFor({timeout: 10000});
   await page.waitForTimeout(1200);
   const copies = () => page.evaluate(() => ({

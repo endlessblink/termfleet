@@ -3,6 +3,7 @@
 // is pinned at the bottom of the chat, in view on the phone and the PC, until he answers.
 import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: waiting cards live in the one sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -39,24 +40,25 @@ test('a waiting terminal card stays in view at the bottom of a busy bot chat, ph
       await p.goto(base + '/#bot:' + id);
       // R-35009: the waiting card itself is pinned, with no second row repeating who is asking. Before the bot's rewrite it says who
       // is asking (the diamond and the card name) and offers "show as written".
-      await p.waitForSelector('.term-ask-pinned [data-term-ask] .ask-who', { timeout: 15000 });
+      await openWaitingSheet(p, '[data-term-ask] .ask-who');
+      await p.waitForSelector('.wait-home [data-term-ask] .ask-who', { timeout: 15000 });
       await wait(500);
-      assert.equal(await p.locator('.term-ask-pinned > summary').count(), 0, 'no duplicate row above the card');
-      assert.match(await p.locator('.term-ask-pinned .ask-who').first().innerText(), /◆/);
+      assert.equal(await p.locator('.wait-home > summary').count(), 0, 'no duplicate row above the card');
+      assert.match(await p.locator('.wait-home .ask-who').first().innerText(), /◆/);
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-collapsed-${width}.png` });
       await showAsWritten(p);
-      await p.waitForSelector('.term-ask-pinned .bot-term-ask [data-term-choice]', { timeout: 15000 });
+      await p.waitForSelector('.wait-home .bot-term-ask [data-term-choice]', { timeout: 15000 });
       await wait(300);
       // Scrolled all the way up, as if reading back: the pinned card is still in view.
       const look = async () => p.evaluate(() => {
-        const box = document.querySelector('.term-ask-pinned .bot-term-ask'), r = box.getBoundingClientRect();
-        const composer = document.querySelector('.composer')?.getBoundingClientRect();
+        const box = document.querySelector('.wait-home .bot-term-ask'), r = box.getBoundingClientRect();
+        const composer = document.querySelector('.composer textarea')?.getBoundingClientRect();   // S2.161 C: the sheet is in the message box panel, above the typing box
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 10);
         return { inView: r.top >= 0 && r.bottom <= innerHeight && (!composer || r.bottom <= composer.top + 1), onTop: box.contains(hit), live: box.querySelectorAll('[data-term-choice]:not([disabled])').length, copies: document.querySelectorAll('[data-term-ask="pin1"]').length, endedShown: Boolean(document.querySelector('[data-term-ask="old1"].ended')), reminder: Boolean(document.querySelector('.bot-reminder')) };
       });
       const atBottom = await look();
       assert.equal(await p.locator('[data-term-ask^="closed"] button').count(), 0);
-      assert.equal(await p.locator('.term-ask-pinned [data-term-ask^="closed"]').count(), 0);
+      assert.equal(await p.locator('.wait-home [data-term-ask^="closed"]').count(), 0);
       assert.ok(await p.locator('[data-term-ask="closed0"]').evaluate(el => el.getBoundingClientRect().height < 50));
       const before = await p.locator('main').evaluate(el => el.scrollTop);
       await p.locator('main').hover({position:{x:30,y:100}});
@@ -66,9 +68,9 @@ test('a waiting terminal card stays in view at the bottom of a busy bot chat, ph
       await p.evaluate(() => { const main = document.querySelector('.bot-term-ask').closest('main') || document.scrollingElement; main.scrollTop = 0; });
       await wait(400);
       const scrolledUp = await look();
-      for (const v of [atBottom, scrolledUp]) assert.deepEqual(v, { inView: true, onTop: true, live: 2, copies: 1, endedShown: true, reminder: true });
+      for (const v of [atBottom, scrolledUp]) assert.deepEqual(v, { inView: true, onTop: true, live: 2, copies: 1, endedShown: true, reminder: false });   // S2.161 C: a reminder is never a chat line
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-pinned-${width}.png` });
-      await p.locator('.term-ask-pinned [data-term-choice="yes"]').click();
+      await p.locator('.wait-home [data-term-choice="yes"]').click();
       await p.waitForFunction(() => /Sent "Yes, proceed"/.test(document.querySelector('[data-term-ask="pin1"] .askresult')?.textContent || ''), null, { timeout: 5000 });
       assert.deepEqual(sent, [{ pane: 'terminal-x', askId: card.askId, choice: 'yes' }]);
       assert.deepEqual(errors, []);

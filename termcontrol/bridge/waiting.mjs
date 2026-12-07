@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { startAsk } from '../app/waiting-matters.mjs';
 
 /**
  * "Waiting for you" (Noam 2026-10-20: "I need this from every agent when something waits
@@ -38,6 +39,13 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
   for (const b of bots) {
     if (b.hidden) continue;
     const seenQuestions = new Set();
+    // S2.161 design C: a bot's waiting matters, grouped then counted (app/waiting-matters.mjs), are its items here, so this list,
+    // the bots list and the chat line say the same number. Bots summarised before it fall back to their open questions.
+    if (Array.isArray(b.waitingItems)) {
+      for (const m of b.waitingItems) if (m?.id && m.text) items.push({ key: `botquestion:${b.id}:${m.id}`, kind: 'answer', source: 'bot', who: clip(b.name, 40), what: clip(m.text, 140), todo: 'Answer it in the chat', go: `#bot:${b.id}`, questionId: m.id });
+      if (b.blocked?.ask) items.push({ key: `botask:${b.id}:${hash(b.blocked.ask)}`, kind: 'answer', source: 'bot', who: clip(b.name, 40), what: clip(b.blocked.ask, 140), todo: 'Answer it in the chat', go: `#bot:${b.id}` });
+      continue;
+    }
     for (const q of Array.isArray(b.pendingQuestions) ? b.pendingQuestions : []) {
       if (!q || typeof q.id !== 'string' || !q.id || typeof q.text !== 'string' || !q.text.trim() || seenQuestions.has(q.id)) continue;
       seenQuestions.add(q.id);
@@ -47,8 +55,9 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
   }
   // A terminal a bot started is that bot's work: listed once, named by the bot, and opening
   // the terminal where the prompt is on screen (Noam: "duplicates of the same thing").
-  const ownerOf = new Map();
+  const ownerOf = new Map(), inBotMatter = new Set();
   for (const b of bots) for (const h of b.helpers || []) if (h?.paneId) ownerOf.set(h.paneId, b);
+  for (const b of bots) for (const m of b.waitingItems || []) for (const pane of m.panes || []) inBotMatter.add(pane);
   const seen = new Set();
   if (daemon === false) items.push(...previous.filter((i) => i.source === 'terminal' && i.kind !== 'approve'));
   else for (let p of panes) {
@@ -64,7 +73,12 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
     // permission prompt is handled on its card, not here: those were false "Waiting for you"
     // alarms (2026-10-24). Bots that stopped to ask him stay listed above.
     // Decided by the prompt's kind, not its wording: a real question that mentions "allow" stays.
-    if (p.attention?.kind === 'question') {
+    // S2.161 / C08: a helper stuck on its start question ("Trust this folder?") cannot begin until he answers, so it is listed too.
+    if (p.attention && p.attention.kind !== 'question' && startAsk({ text: p.attention.title }) && !inBotMatter.has(p.id)) {
+      items.push({ key: `term:${p.id}:${hash(p.attention.title)}`, kind: 'answer', source: 'terminal', who: paneName(p), what: 'עוזר מחכה לאישור שלך כדי להתחיל', todo: 'Answer it', go: `#${p.id}` });
+      continue;
+    }
+    if (p.attention?.kind === 'question' && !inBotMatter.has(p.id)) { // already one matter of its bot above
       items.push({ key: `term:${p.id}:${hash(p.attention?.title || 'waiting')}`, kind: 'answer', source: 'terminal', who: paneName(p), what: clip(p.attention?.title || 'Waiting for your answer', 140), todo: 'Answer it', go: `#${p.id}`, ...(p.attention.questionId ? { questionId: p.attention.questionId } : {}) });
     }
   }

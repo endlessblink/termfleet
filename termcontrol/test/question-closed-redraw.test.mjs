@@ -1,4 +1,5 @@
 // The card is on the screen, the question closes underneath, he taps it: the card comes back closed, nothing says "Not sent".
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,7 +39,7 @@ test('a card that closed after it was drawn is redrawn closed on a tap; words wr
   await page.route('**/api/bot?**', async (route) => { while (hold) await delay(50); await route.continue().catch(() => {}); });
   // a tap
   const one = ask('Which colour?');
-  await page.goto(base + '/#bot:' + id); await card(one.id).locator('[data-answer="Blue"]').waitFor();
+  await page.goto(base + '/#bot:' + id); await openWaitingSheet(page, "[data-answer=\"Blue\"]"); await card(one.id).locator('[data-answer="Blue"]').waitFor();
   hold = true;
   store.append(id, { role: 'operator', origin: 'owner', text: 'red, from the phone' });
   await card(one.id).locator('[data-answer="Blue"]').click();
@@ -49,6 +50,7 @@ test('a card that closed after it was drawn is redrawn closed on a tap; words wr
   assert.equal(store.messages(id).filter((m) => m.text === 'Blue').length, 0, 'the refused tap is not a message');
   // words
   const two = ask('Which folder?');
+  await openWaitingSheet(page, ".bot-q-own:not([data-resolve-question])");
   await card(two.id).locator('.bot-q-own:not([data-resolve-question])').waitFor();
   await card(two.id).locator('.bot-q-own:not([data-resolve-question])').click();
   await card(two.id).locator('textarea').fill('the one on the desk');

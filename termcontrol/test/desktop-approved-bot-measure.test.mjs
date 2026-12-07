@@ -1,3 +1,4 @@
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -30,6 +31,7 @@ test('desktop bot renders a compact matching feed and composer with a quiet send
       await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = [...extra, ...sent.map((s, i) => ({ id: 's' + i, role: 'operator', text: s.text, answerTo: s.answerTo, at: t0 + 5000 + i }))]; await route.fulfill({ response: r, json: j }); } catch {} });
       await p.route('**/api/bot/send', async (route) => { sent.push(JSON.parse(route.request().postData())); await route.fulfill({ json: { ok: true } }); });
       await p.goto(base + '/#bot:' + id);
+      await openWaitingSheet(p, "[data-qid=\"q1\"] .bot-q-own");
       await p.waitForSelector('[data-qid="q1"] .bot-q-own', { timeout: 15000 });
       const size = await p.evaluate(() => {
         const c=document.querySelector('.bot-composer'),f=document.querySelector('.bot-feed');

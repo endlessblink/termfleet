@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
+import { openWaiting } from './fixtures/waiting-home.mjs';
 const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,6 +63,7 @@ test('"Write my own answer" opens a box in the card; Hebrew typed there is sent 
       await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = [...extra, ...sent.map((s, i) => ({ id: 's' + i, role: 'operator', text: s.text, answerTo: s.answerTo, at: t0 + 5000 + i }))]; await route.fulfill({ response: r, json: j }); } catch {} });
       await p.route('**/api/bot/send', async (route) => { sent.push(JSON.parse(route.request().postData())); await route.fulfill({ json: { ok: true } }); });
       await p.goto(base + '/#bot:' + id);
+      assert.ok(await openWaiting(p, '[data-qid="q1"] .bot-q-own'), 'the open card waits in the one home above the message box (S2.161 C)');
       await p.waitForSelector('[data-qid="q1"] .bot-q-own', { timeout: 15000 });
       if (phone) await p.tap('[data-qid="q1"] .bot-q-own'); else await p.click('[data-qid="q1"] .bot-q-own');
       assert.equal(await p.evaluate(() => document.activeElement === document.querySelector('[data-qid="q1"] .bot-q-write textarea')), true, 'the box opens inside the card and has the cursor');

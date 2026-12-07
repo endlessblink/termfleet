@@ -45,10 +45,12 @@ export function readScreen(his = []) {
     .filter(inView)
     .map((b) => ({ label: (String(b.innerText ?? b.textContent ?? "") || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(), disabled: !!b.disabled }));
   const num = (s) => { const m = String(s || '').match(/\d+/); return m ? Number(m[0]) : null; };
-  const stripText = document.querySelector(".bot-unanswered")?.textContent || '';
+  // S2.161 design C: what waits for him is one line above the message box ("2 מחכים לך"); opened, its card says "1 מתוך 2".
+  // The old questions line (.bot-unanswered) and pager (.bot-q-count) are read too, so an old screen is judged the same way.
+  const restEl = document.querySelector('.wait-home:not([hidden]) .wm-rest'), stripText = restEl ? restEl.textContent : (document.querySelector('.bot-unanswered:not([hidden])')?.textContent || '');
   const strip = /שאלה אחת/.test(stripText) ? 1 : num(stripText);
-  const pagerEl = document.querySelector('.bot-q-count');
-  const pager = pagerEl && inView(pagerEl) ? num((String(pagerEl.textContent).match(/מתוך\s*(\d+)/) || [])[1]) : null;
+  const pagerEl = document.querySelector('.wait-home:not([hidden]) .wm-pos') || document.querySelector('.bot-q-count');
+  const pager = pagerEl && inView(pagerEl) ? num((String(pagerEl.textContent).match(/(?:מתוך|of)\s*(\d+)/) || [])[1]) : null;
   const tab = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'בוטים');
   const moreRow = [...document.querySelectorAll('summary')].find((s) => /עוד בקשות שמחכות/.test(String(s.textContent)));
   const waitingRows = [...document.querySelectorAll('button.waiting-row')].filter((b) => inView(b) && String(b.innerText ?? '').trim()).length;

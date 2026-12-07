@@ -1,3 +1,4 @@
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +21,7 @@ for(const width of [390,1400])test(`internal coordination stays folded beside a 
  await page.goto(base+'/#bot:aaaaaaaaaaaa');
  const details=page.locator('details.internal-message[data-detail-key="internal-1"]');await details.waitFor({timeout:4000});
  assert.equal(await details.getAttribute('open'),null);assert.equal((await page.locator('.bot-feed').innerText()).includes(secret),false);
- assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);
+ await openWaitingSheet(page,'[data-qid="real-question"]');assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);
   const helperDetails=page.locator('details.internal-message[data-detail-key="health-helper-result"]');
   assert.equal(await helperDetails.getAttribute('open'),null);
   assert.equal((await page.locator('.bot-feed').innerText()).includes('PRIVATE HELPER TASK'),false);
@@ -29,6 +30,6 @@ for(const width of [390,1400])test(`internal coordination stays folded beside a 
  assert.match(await page.locator('.internal-message-note').nth(1).innerText(),/Internal check did not start|הבדיקה הפנימית לא התחילה/);
  await details.locator('summary').click();assert.match(await details.innerText(),/PRIVATE INTERNAL INSTRUCTION/);assert.equal(await details.locator('img').count(),0);
  await page.waitForTimeout(2300);assert.notEqual(await details.getAttribute('open'),null);
- assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+ await openWaitingSheet(page,'[data-qid="real-question"]');assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 });

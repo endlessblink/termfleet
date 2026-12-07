@@ -26,7 +26,8 @@ export function mobileInbox(waiting, rows, kind, {visitsOnly=false}={}) {
     seen.add(key);pendingIds.add(id);
     pending.push({entry,id,exact,row:byId.get(id)});
   }
-  return {pending,pendingIds,recent:[...byId.values()].filter(r=>!pendingIds.has(r.id))
+  // S2.161 design C / C01: a bot that waits for him stays listed by name (with its count) as well; only terminals move up.
+  return {pending,pendingIds,recent:[...byId.values()].filter(r=>kind==='bot' || !pendingIds.has(r.id))
     .sort((a,b)=>recentTime(b)-recentTime(a))};
 }
 

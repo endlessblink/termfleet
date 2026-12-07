@@ -4,6 +4,7 @@
 // - the why, the link and "another answer" behind one info icon.
 // Until a rewrite is stored the card says only who is asking, with "show as written". No second row repeats the title above the card,
 // and on a phone the last answer is not cut by the message box.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,6 +29,7 @@ async function open(browser, base, viewport, mobile, messages) {
     if (route.request().method() !== 'GET') return route.fulfill({ json: { ok: true } });
     return route.fulfill({ json: u.pathname === '/api/bot' ? { bot, messages, requirements: [], asks: [], details: {}, tryNow: [], taskCards: {} } : { ok: true, bots: [bot], groups: [], panes: [] } }); });
   await page.goto(`${base}/#bot:${bot.id}`);
+  await openWaitingSheet(page, "[data-term-ask=\"ta1\"]");
   await page.locator('[data-term-ask="ta1"]').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(400);
   return page;

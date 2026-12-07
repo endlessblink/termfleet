@@ -3,6 +3,7 @@
 // the bot's chat with the terminal's own choices; a tap sends exactly that choice for that prompt.
 import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: waiting cards live in the one sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -95,7 +96,7 @@ test('a terminal card the terminal moved on from never looks answerable', { time
     // A new ID can describe a different command even when its generic title and keys match.
     // Retire the old pinned card; only a fresh full-context card may answer the replacement.
     await p.locator('[data-term-ask="new"] [data-term-choice="yes"]').click();
-    await p.waitForFunction(() => !document.querySelector('.term-ask-pinned'), null, { timeout: 5000 });
+    await p.waitForFunction(() => !document.querySelector('.wait-home .bot-term-ask'), null, { timeout: 5000 });
     assert.equal(sent.length, 1, 'stale buttons never silently target a replacement prompt');
     live = { ...live, askId: 'a2', detail: 'A different command with the same generic title' };
     await showAsWritten(p, '[data-term-ask="new"]');
@@ -107,21 +108,21 @@ test('a terminal card the terminal moved on from never looks answerable', { time
     await showAsWritten(p, '[data-term-ask="close-while-visible"]');
     await p.waitForSelector('[data-term-ask="close-while-visible"] [data-term-choice="yes"]');
     live.promptState = 'unknown';
-    await p.waitForFunction(() => !document.querySelector('.term-ask-pinned') && /Checking whether/.test(document.querySelector('[data-term-ask="close-while-visible"]')?.textContent || ''));
+    await p.waitForFunction(() => !document.querySelector('.wait-home .bot-term-ask') && /Checking whether/.test(document.querySelector('[data-term-ask="close-while-visible"]')?.textContent || ''));
     assert.equal(await p.locator('.reminder-jump').count(), 0, 'unknown prompts cannot advertise an answer action');
     live.promptState = 'active';
-    await p.waitForSelector('.term-ask-pinned [data-term-ask="close-while-visible"]');
+    assert.ok(await openWaitingSheet(p, '[data-term-ask="close-while-visible"]'), 'an open prompt waits in the one sheet again');
     live.settled = true;
-    await p.waitForFunction(() => !document.querySelector('.term-ask-pinned') && document.querySelector('[data-term-ask="close-while-visible"]')?.classList.contains('ended'));
-    assert.match(await p.locator('.bot-reminder').innerText(), /Historical unanswered reminder/, 'history is kept');
+    await p.waitForFunction(() => !document.querySelector('.wait-home .bot-term-ask') && document.querySelector('[data-term-ask="close-while-visible"]')?.classList.contains('ended'));
+    assert.equal(await p.locator('.bot-reminder').count(), 0, 'S2.161 C: a reminder is never a chat line (the record keeps it)');
     assert.equal(await p.locator('.reminder-jump').count(), 0, 'settled history has no misleading answer link');
     live = { ...live, id: 'stale-closed', askId: 'a4', settled: false };
     await showAsWritten(p, '[data-term-ask="stale-closed"]');
     await p.waitForSelector('[data-term-ask="stale-closed"] [data-term-choice="yes"]');
     await p.locator('[data-term-ask="stale-closed"] [data-term-choice="yes"]').click();
-    await p.waitForFunction(() => !document.querySelector('.term-ask-pinned'));
+    await p.waitForFunction(() => !document.querySelector('.wait-home .bot-term-ask'));
     await wait(2300); // A late poll with the original card cannot resurrect its waiting banner.
-    assert.equal(await p.locator('.term-ask-pinned').count(), 0);
+    assert.equal(await p.locator('.wait-home .bot-term-ask').count(), 0);
     assert.deepEqual(sent.map((s) => s.askId), ['a1', 'a2', 'a4']);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); }

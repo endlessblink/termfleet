@@ -46,7 +46,8 @@ test('slow phone polling applies external settlement, coalesces Clear and cannot
     const question = text => store.append(id, { role: 'bot', text: '', question: { text, options: ['Yes', 'No'] } });
     const q = question('Isolated harmless refresh choice?');
     await page.goto(base + '/#bot:' + id);
-    const nav = qid => page.locator(`[data-question-jump="${qid}"]`);
+    // S2.161 C: a question is listed when the one waiting home above the message box names it (the old questions list is gone).
+    const nav = qid => page.locator(`.wait-home:not([hidden]) [data-wm-ids~="${qid}"]`);
     await nav(q.id).waitFor({ state: 'attached' });
 
     // Every successful GET takes longer than the two-second poll interval.
@@ -66,7 +67,7 @@ test('slow phone polling applies external settlement, coalesces Clear and cannot
     assert.equal(settled.status, 200);
     const ready = await page.evaluate(async id => (await fetch('/api/bot/readiness?id=' + id)).json(), id);
     assert.deepEqual(ready.pendingQuestionIds, []);
-    await page.waitForFunction(qid => !document.querySelector(`[data-question-jump="${qid}"]`), q.id, { timeout: 10000 });
+    await page.waitForFunction(qid => !document.querySelector(`.wait-home:not([hidden]) [data-wm-ids~="${qid}"]`), q.id, { timeout: 10000 });
     assert.equal(await page.locator(`[data-qid="${q.id}"] button[data-answer]:not([disabled])`).count(), 0);
     assert.equal(await page.locator('.bot-attention:visible').count(), 0);
     assert.ok(completed >= 1);
@@ -76,12 +77,12 @@ test('slow phone polling applies external settlement, coalesces Clear and cannot
     await nav(q2.id).waitFor({ state: 'attached', timeout: 10000 });
     const nextRead = page.waitForRequest(r => r.url().startsWith(base + '/api/bot?'));
     await nextRead;
-    await page.locator('.bot-unanswered summary').click();
+    await page.locator('.wait-home .wm-rest').click();
     const cleared = page.waitForResponse(r => r.url().endsWith('/api/bot/question/resolve'));
-    await page.locator('[data-questions-clear]').click();
+    await page.locator('.wait-home [data-question-remove]').click();
     assert.equal((await cleared).status(), 200);
     // Clear may retain the old, hidden nav markup; only visible attention is actionable.
-    await page.waitForFunction(qid => document.querySelector('.bot-unanswered')?.hidden === true
+    await page.waitForFunction(qid => document.querySelector('.wait-home')?.hidden === true
       && !document.querySelector(`[data-qid="${qid}"] button[data-answer]:not([disabled])`), q2.id, { timeout: 10000 });
     assert.equal(await nav(q2.id).isVisible(), false);
     assert.equal(await page.locator('.bot-attention:visible').count(), 0);

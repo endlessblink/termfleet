@@ -1,6 +1,7 @@
 // S2.96 changed by Noam on 28 Nov (R-35637 "אפשר אולי לעשות toggle שמשנה את השפה לעברית או אנגלית אבל הערבוב הזה לא עובד",
 // and his button yes on rows.html "סרגל ותפריט"): labels inside a chat no longer follow his last message. One switch in general
 // settings decides every label, Hebrew unless he picks English, so a screen never mixes the two.
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -34,12 +35,13 @@ test('labels inside a chat follow the one switch: a Hebrew chat in English gets 
     // English switch, Hebrew chat: the card's own labels are English.
     await p.evaluate(() => localStorage.setItem('termcontrol-language', 'en'));
     await p.goto(base + '/#bot:' + id); await p.reload();
+    await openWaitingSheet(p, ".bot-question");
     await p.waitForSelector('.bot-question', { timeout: 15000 });
     assert.doesNotMatch(own(await p.locator('.bot-question').innerText()), /[֐-׿]/, 'his Hebrew message does not turn the labels Hebrew');
     // Hebrew switch, English chat: the card's own labels are Hebrew.
     hebrew = false;
     await p.evaluate(() => localStorage.setItem('termcontrol-language', 'he'));
-    await p.reload(); await p.waitForFunction(() => /How serious/.test(document.querySelector('.bot-question')?.innerText || ''), null, { timeout: 15000 });
+    await p.reload(); await openWaitingSheet(p, ".bot-question"); await p.waitForFunction(() => /How serious/.test(document.querySelector('.bot-question')?.innerText || ''), null, { timeout: 15000 });
     assert.match(own(await p.locator('.bot-question').innerText()), /[֐-׿]{3,}/, 'his English message does not turn the labels English');
   } finally { await browser.close(); child.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });

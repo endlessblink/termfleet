@@ -20,6 +20,7 @@ import { REPORT_ORIGIN, HELD_REPORT_ERROR, repairOrigin, makeCoordinationReport,
 import { recoverCoordinationFinal } from './coordination-report-recovery.mjs';
 import { assignmentDigest, assignmentClaim, assignmentAcknowledged } from '../../scripts/lib/owner-assignment.mjs';
 import { isInternalCheckError } from '../app/internal-check-state.mjs';
+import { waitingItems } from '../app/waiting-matters.mjs';
 import { stateOf } from './orchestrate.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
@@ -644,6 +645,9 @@ export class Bots {
       state: working ? 'working' : needsYou || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
       heldOwnerMessages,
+      // S2.161: the one list the chat line and its card count too (app/waiting-matters.mjs); "מחכה לך" lists the same items.
+      ...(() => { let rows = chat; try { rows = withQuestionStates(chat); } catch { /* the raw rows: answers by card still count */ }
+        const items = waitingItems(rows, { he: isHebrewChat(this, id) }); return { waitingCount: items.length, waitingItems: items }; })(),
       internalCheckFailure,
       helperDelivery,
       openTasks,

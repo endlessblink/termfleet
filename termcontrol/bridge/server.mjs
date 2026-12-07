@@ -16,6 +16,7 @@ import { parseLines } from './chat-store.mjs';
 import { readBotArtifact } from './bot-artifacts.mjs';
 import { projectBotViewLinks } from './bot-view-links.mjs';
 import { screenRoute, withScreenMark } from './bot-screen-clear.mjs';
+import { heldAllRoute } from './held-all.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1752,6 +1753,11 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/bot/screen' && req.method === 'POST') {
     let body; try { body = await readJson(req, 4 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
     const done = screenRoute(bots, body); return json(res, done.status, done.body);
+  }
+  // S2.161 design C: "לשלוח את כולן" / "לבטל את כולן" for his held messages, one line left in the chat (held-all.mjs).
+  if (url.pathname === '/api/bot/held/all' && req.method === 'POST') {
+    let body; try { body = await readJson(req, 16 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    const done = heldAllRoute(bots, body); return json(res, done.status, done.body);
   }
   if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/stop-helpers', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;

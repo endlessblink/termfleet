@@ -8,6 +8,7 @@ import { parseQuestion, QUESTION_RULE, markRepeatedQuestions, sameQuestion } fro
 import { Bots, brainBrief } from '../bridge/bots.mjs';
 import { chromium } from 'playwright';
 import { openBotChat, BOT_ID } from './fixtures/bot-chat-page.mjs';
+import { openWaiting } from './fixtures/waiting-home.mjs';
 
 // Noam 2026-10-20: "use the question tool always + in english for grill me and any other questions".
 test('a [question] block becomes a card with answers and the recommended one', () => {
@@ -53,7 +54,8 @@ test('the page draws the card and sends a tap as Noam\'s answer', async () => {
   const browser = await chromium.launch();
   try {
     const { page, posts, errors } = await openBotChat(browser, { messages: [askedCard] });
-    const card = page.locator('.bot-question[data-qid="q1"]');
+    assert.ok(await openWaiting(page, '.bot-question[data-qid="q1"]'), 'the open card waits in the one home above the message box (S2.161 C)');
+    const card = page.locator('.wait-home .bot-question[data-qid="q1"]');
     await card.waitFor();
     assert.match(await card.innerText(), /Ship today\?/);
     assert.match(await card.innerText(), /Write my own answer/);
@@ -65,7 +67,9 @@ test('the page draws the card and sends a tap as Noam\'s answer', async () => {
     assert.equal(sent.body.text, 'Yes');
     assert.equal(sent.body.answerTo, 'q1', 'as the answer to that card');
     assert.deepEqual(sent.body.questionAnswer, { kind: 'choice', optionId: 'q1:0' });
-    assert.equal(await card.locator('[data-answer="No"]').isDisabled(), true, 'the card cannot be answered twice');
+    // S2.161 C: once answered the card leaves the one home; nowhere on the page can it be answered again.
+    await page.waitForFunction(() => ![...document.querySelectorAll('.bot-question[data-qid="q1"] [data-answer="No"]')].some((b) => !b.disabled), null, { timeout: 5000 });
+    assert.equal(await page.locator('.bot-question[data-qid="q1"] [data-answer="No"]:not([disabled])').count(), 0, 'the card cannot be answered twice');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
