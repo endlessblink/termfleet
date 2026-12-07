@@ -3502,7 +3502,7 @@ export class Bots {
     const bot = this.read(id);
     // S2.164: the helper looks at the bot's folders in the background; preflight stops on what is already known
     // (a folder known not to answer), and the engine is started from '/' so its folder can never hold this thread.
-    learnBotFolders(bot).catch(() => {});
+    learnBotFolders(bot, { fresh: true }).catch(() => {});
     const check = this.preflight(bot);
     let pending = true;
     try { pending = pendingChatQuestions(this.messages(id)).length > 0; } catch { /* unknown question coverage refuses execution */ }
@@ -3636,7 +3636,7 @@ export class Bots {
         const bot = this.read(id);
         // S2.164: the helper looks at the bot's folders in the background (a turn still starts at once); preflight
         // stops on what is already known, and the brain is started from '/' so its folder can never hold this thread.
-        learnBotFolders(bot).catch(() => {});
+        learnBotFolders(bot, { fresh: true }).catch(() => {});
         const check = this.preflight(bot);
         if (!check.ok) {
           const active = bot.active || bot.provider;

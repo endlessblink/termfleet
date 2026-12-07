@@ -41,7 +41,11 @@ test('before a turn the bot\'s folders are looked at again, even when they answe
   await probe.learn(['/books']);
   assert.equal(runs, 1, 'a plain look reuses a fresh answer');
   await preflight.learnBotFolders({ cwd: '/books' }, { folders: probe });
+  assert.equal(runs, 1, 'a screen refresh keeps the fresh answer (no process every 2 s per open chat)');
+  await preflight.learnBotFolders({ cwd: '/books' }, { folders: probe, fresh: true });
   assert.equal(runs, 2, 'the look before a turn is always fresh');
+  const source = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  assert.equal((source.match(/learnBotFolders\(bot, \{ fresh: true \}\)/g) || []).length, 2, 'both places a turn starts look fresh');
 });
 
 test('a drive that stops answering tells every bot with a folder on it at once, in Hebrew, working or not, once', async () => {

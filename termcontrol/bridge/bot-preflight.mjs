@@ -12,9 +12,10 @@ const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const botFolders = (bot) => [bot?.cwd, ...(Array.isArray(bot?.extraRoots) ? bot.extraRoots : [])].filter((p) => typeof p === 'string' && path.isAbsolute(p));
 
 /** Lets the helper look at the bot's folders (never waits more than its time limit per drive). */
-export async function learnBotFolders(bot, { folders = sharedFolders } = {}) {
-  // Always a fresh look (S2.164 hole, 7 Dec): a folder seen answering a moment ago may sit on a drive that stopped since.
-  await folders.learn(botFolders(bot), { fresh: true });
+// `fresh` (before a turn starts; S2.164 hole, 7 Dec): look again even at a folder seen answering a moment ago, since its drive
+// may have stopped since. A screen refresh keeps the kept answers (a fresh look every 2 s per open chat would be a process each).
+export async function learnBotFolders(bot, { folders = sharedFolders, fresh = false } = {}) {
+  await folders.learn(botFolders(bot), { fresh });
   // The project folder's git save state for the hand-over note is warmed in the background after the looks, so a
   // hand-over usually finds it ready (otherwise it is looked at on first touch).
   const f = folders.fact(bot?.cwd);
