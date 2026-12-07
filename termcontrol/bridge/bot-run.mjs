@@ -17,6 +17,10 @@ import { TURN_ENV_FILE } from '../../scripts/lib/turn-env.mjs';
 import { codexEngines, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
 import { botEngineSpec } from './bot-engine-spec.mjs';
 import { validAccessPath } from './folder-access.mjs';
+import { folders } from './folder-probe.mjs';
+// S2.164: an extra folder he already approved is passed on unless the folder probe has seen it missing or not
+// answering (the probe looks in the background; this thread never looks at the folder itself).
+const approvedFolder = (p) => { const f = folders.fact(p); return f.state === 'unknown' || (f.state === 'ok' && f.kind === 'dir'); };
 import { ANSWER_SHAPE, QUIET_CHAT_RULES, MANAGER_RULES } from './reply-contract.mjs';
 import { QUESTION_RULE, MEDIA_RULE, recoverProgressQuestion } from './bot-questions.mjs';
 import { CHECKLIST_RULE, carryCard } from './bot-checklist.mjs';
@@ -222,7 +226,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     // terminal agents (the helper-request folder, the terminal service's socket, its
     // own bot folder), and never stop to ask: nobody is at a bot's keyboard.
     const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`;
-    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME(), requirementsLedgerDir(), path.join(os.homedir(), '.cache', 'termfleet'), ...(bot.cwd ? [bot.cwd] : []), ...(bot.extraRoots || []).map((p) => validAccessPath(p)).filter(Boolean)];
+    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME(), requirementsLedgerDir(), path.join(os.homedir(), '.cache', 'termfleet'), ...(bot.cwd ? [bot.cwd] : []), ...(bot.extraRoots || []).map((p) => validAccessPath(p, { isDir: approvedFolder })).filter(Boolean)];
     const config = ['-c', 'sandbox_mode="workspace-write"', '-c', `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`, '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
       '-c', 'shell_environment_policy.inherit="all"', '-c', 'shell_environment_policy.ignore_default_excludes=true',
       '-c', `shell_environment_policy.include_only=${JSON.stringify(CODEX_BOT_SHELL_ENV)}`,
@@ -250,7 +254,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     '--add-dir', uploadDir(),   // pictures Noam attaches
     '--add-dir', requirementsLedgerDir(),
     ...(bot.cwd ? ['--add-dir', bot.cwd] : []),
-    ...(bot.extraRoots || []).map((p) => validAccessPath(p)).filter(Boolean).flatMap((p) => ['--add-dir', p]),
+    ...(bot.extraRoots || []).map((p) => validAccessPath(p, { isDir: approvedFolder })).filter(Boolean).flatMap((p) => ['--add-dir', p]),
     '--permission-mode', 'dontAsk',
     ...(bot.model ? ['--model', bot.model] : []),
     ...effortArgs('claude', bot),
@@ -521,8 +525,10 @@ export function runBrain(bot, text, options = {}) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = engineSpec ? engines.turn(bot.id, engineSpec) : spawn(bin, args, {
-        cwd: command.cwd || bot.cwd,
+      // S2.164: started from '/', the brain's own shell steps into its folder ('cd' then 'exec': same process, same
+      // group). Starting a process directly in a folder whose drive stopped answering would hold this thread.
+      child = engineSpec ? engines.turn(bot.id, engineSpec) : spawn('/bin/sh', ['-c', 'cd -- "$1" && shift && exec "$@"', 'sh', command.cwd || bot.cwd, bin, ...args], {
+        cwd: '/',
         env: childEnvironment,
         stdio: [command.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
         // Own process group, so Stop and the time limits end the brain's tools too, not just the brain.

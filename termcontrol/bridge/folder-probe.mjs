@@ -28,16 +28,27 @@ export function mountOf(p, mounts) {
   return mounts.find((m) => m === '/' || full === m || full.startsWith(m + '/')) || '/';
 }
 
-/** Runs one helper process for some questions; rejects when it does not answer within `timeoutMs`. */
-function runChild(ops, timeoutMs) {
+/** A helper that could not even start in time: the computer is busy, which says nothing about the drive. */
+export class SlowStart extends Error {}
+
+/**
+ * Runs one helper process for some questions. The time limit counts from the helper's "ready" line (it is up and
+ * about to look), so only a folder that does not answer can use it up; a helper that cannot start within
+ * `startMs` rejects with SlowStart instead.
+ */
+function runChild(ops, timeoutMs, startMs = 20000) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [CHILD], { stdio: ['pipe', 'pipe', 'ignore'], cwd: '/' });
-    let out = '', done = false;
+    let out = '', done = false, timer = null;
     const finish = (fn, value) => { if (!done) { done = true; clearTimeout(timer); fn(value); } };
-    const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} finish(reject, new Error('folder did not answer in time')); }, timeoutMs);
-    child.stdout.on('data', (b) => { out += b; });
-    child.on('error', (e) => finish(reject, e));
-    child.on('close', () => { try { finish(resolve, JSON.parse(out)); } catch (e) { finish(reject, e); } });
+    const kill = () => { try { child.kill('SIGKILL'); } catch {} };
+    timer = setTimeout(() => { kill(); finish(reject, new SlowStart('the folder helper could not start in time')); }, startMs);
+    child.stdout.on('data', (b) => {
+      const before = out; out += b;
+      if (!before.includes('\n') && out.includes('\n')) { clearTimeout(timer); timer = setTimeout(() => { kill(); finish(reject, new Error('folder did not answer in time')); }, timeoutMs); }
+    });
+    child.on('error', (e) => finish(reject, new SlowStart(String(e?.message || e))));
+    child.on('close', () => { try { finish(resolve, JSON.parse(out.slice(out.indexOf('\n') + 1))); } catch (e) { finish(reject, new SlowStart(String(e?.message || e))); } });
     child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify(ops));
   });
@@ -48,7 +59,7 @@ const keyOf = (op) => JSON.stringify([op.op, op.path || '', op.cwd || '', op.raw
 // Answers that are used once and never kept: file contents, folder listings, searches, a new folder.
 const once = (op) => !!op.bytes || op.op === 'list' || op.op === 'search' || op.op === 'mkdir' || op.op === 'walk';
 
-export function createFolderProbe({ timeoutMs = 1500, freshMs = 15000, hungMs = 30000, now = () => Date.now(), run = runChild, mounts = readMounts } = {}) {
+export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs = 15000, hungMs = 30000, now = () => Date.now(), run = runChild, mounts = readMounts } = {}) {
   const kept = new Map();        // question -> { at, value } (value null = not there / not allowed)
   const hungUntil = new Map();   // mount point -> time until which it counts as not answering
   const asking = new Map();      // mount point -> the helper running for it now (one at a time per drive)
@@ -75,13 +86,14 @@ export function createFolderProbe({ timeoutMs = 1500, freshMs = 15000, hungMs = 
       if (isHung(mount)) return;
       const still = [...group.values()].filter((op) => once(op) || !keptValue(op));
       if (!still.length) return;
-      // The time limit is kept here too, so no helper (or stand-in) can make a caller wait longer than it.
+      // The time limits are kept here too, so no helper (or stand-in) can make a caller wait longer than them.
+      // A helper that could not even start (a busy computer) leaves the answers unknown and marks nothing.
       let timer;
-      const limited = Promise.race([run(still, limit), new Promise((_, no) => { timer = setTimeout(() => no(new Error('folder did not answer in time')), limit + 250); })]);
+      const limited = Promise.race([run(still, limit, startMs), new Promise((_, no) => { timer = setTimeout(() => no(new Error('folder did not answer in time')), startMs + limit + 250); })]);
       const job = limited.finally(() => clearTimeout(timer)).then((answers) => {
         still.forEach((op, i) => { if (!once(op)) kept.set(keyOf(op), { at: now(), value: answers?.[i] ?? null }); else op.answer = answers?.[i] ?? null; });
         hungUntil.delete(mount);
-      }, () => { hungUntil.set(mount, now() + hungMs); });
+      }, (error) => { if (!(error instanceof SlowStart)) hungUntil.set(mount, now() + hungMs); });
       asking.set(mount, job);
       try { await job; } finally { if (asking.get(mount) === job) asking.delete(mount); }
     }));

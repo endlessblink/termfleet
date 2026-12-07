@@ -109,7 +109,8 @@ if (readDisk()?.inflight > 0) { await new Promise((r) => setTimeout(r, 12000)); 
 if (disk.stuck) { log('the watched drive is stuck before the run started; nothing was run'); process.exit(4); }
 
 let world = null;
-world = await startWorld({ stuckHelpers: 2, log });
+// USABLE_KEEP_WORLD=1 keeps the private world (logs, chat copies) for diagnosis; it is deleted otherwise.
+world = await startWorld({ stuckHelpers: 2, log, keep: process.env.USABLE_KEEP_WORLD === '1' });
 const browser = await chromium.launch({ headless: true });
 const common = { locale: 'he-IL', timezoneId: 'Asia/Jerusalem' };
 let phoneCtx, deskCtx, phone, desk;

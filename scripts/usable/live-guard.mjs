@@ -15,6 +15,9 @@ export function liveSnapshot(uid = process.getuid()) {
     const env = read(`/proc/${p}/environ`);
     if (env.includes('USABLE_WORLD=') || env.includes('USABLE_SANDBOX=1')) continue; // ours
     const line = cmd.join(' ');
+    // His bridge uses his own config folder; test suites' private bridges point TC_CONFIG_DIR elsewhere.
+    const cfg = (env.split('\0').find((v) => v.startsWith('TC_CONFIG_DIR=')) || '').slice('TC_CONFIG_DIR='.length);
+    if (line.includes('termcontrol/bridge/server.mjs') && cfg && !cfg.endsWith('/.config/termcontrol')) continue;
     if (line.includes('termcontrol/bridge/server.mjs')) out.bridge.push(Number(p));
     else if (line.includes('--terminal-workspace-daemon')) out.daemon.push(Number(p));
     else if (/(?:^|\/)(termfleet|terminal-workspace)$/.test(cmd[0])) out.app.push(Number(p));

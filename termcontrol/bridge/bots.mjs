@@ -38,7 +38,7 @@ import { recordPrompt, readPrompts } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, readbackQuestion, isConfirm, isChange, orderBlock, proposeInstruction, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { botPreflight, learnBotFolders } from './bot-preflight.mjs';
+import { botPreflight, learnBotFolders, foldersAnswer } from './bot-preflight.mjs';
 import { learnReplyPaths } from './question-view.mjs';
 import { replyHint, ANSWER_SHAPE, stripCockpitLines } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation } from './helper-continuation.mjs';
@@ -3501,7 +3501,9 @@ export class Bots {
     this.queues.close(id, () => true); // one attempt, whatever becomes of it
     if (!this.coordinationReady(id, this.read(id), policy.expected) || !this.coordinationRequests(id, policy.requestIds)) return;
     const bot = this.read(id);
-    await learnBotFolders(bot); // S2.164: the helper looks at the bot's folders, off the bridge's thread
+    // S2.164: the helper looks at the bot's folders in the background; preflight stops on what is already known
+    // (a folder known not to answer), and the engine is started from '/' so its folder can never hold this thread.
+    learnBotFolders(bot).catch(() => {});
     const check = this.preflight(bot);
     let pending = true;
     try { pending = pendingChatQuestions(this.messages(id)).length > 0; } catch { /* unknown question coverage refuses execution */ }
@@ -3633,7 +3635,9 @@ export class Bots {
       this.freshStartIfFull(id);
       {
         const bot = this.read(id);
-        await learnBotFolders(bot); // S2.164: the helper looks at the bot's folders, off the bridge's thread
+        // S2.164: the helper looks at the bot's folders in the background (a turn still starts at once); preflight
+        // stops on what is already known, and the brain is started from '/' so its folder can never hold this thread.
+        learnBotFolders(bot).catch(() => {});
         const check = this.preflight(bot);
         if (!check.ok) {
           const active = bot.active || bot.provider;
@@ -3991,12 +3995,15 @@ export class Bots {
    * The same one-minute pass as retryDue; a paused, switching or busy bot is left alone.
    */
   readmitCleared() {
-    const facts = new Set(['brain-missing', 'signed-out', 'folder-missing', 'disk-full', 'terminals-down']);
+    const facts = new Set(['brain-missing', 'signed-out', 'folder-missing', 'folder-not-answering', 'disk-full', 'terminals-down']);
     const out = [];
     for (const { id } of this.list()) {
       const bot = this.read(id);
       if (!bot?.blocked || !facts.has(bot.blocked.code) || !bot.blocked.text) continue;
       if (this.closing || this.running.has(id) || bot.paused === true || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) continue;
+      // S2.164: a folder problem clears only when the folder probe has seen the folder there again; until it has
+      // looked (in the background, off this thread), the bot stays parked.
+      if (['folder-missing', 'folder-not-answering', 'disk-full'].includes(bot.blocked.code) && !foldersAnswer(bot)) { learnBotFolders(bot).catch(() => {}); continue; }
       let check;
       try { check = this.preflight(bot); } catch { continue; }
       if (!check || check.problems.some((problem) => problem.code === bot.blocked.code)) continue;

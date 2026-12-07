@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-07T00:23:36.647Z",
+  "updatedAt": "2026-12-07T01:17:21.675Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23486,7 +23486,7 @@
     {
       "id": "TF-265",
       "title": "One project drive that stops answering freezes every bot",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -23529,6 +23529,13 @@
           "from": "guarded",
           "to": "fixing",
           "note": "folder-probe: bot-folder checks off the bridge thread with a time limit; proof test passes"
+        },
+        {
+          "at": "2026-12-07T01:17:21.675Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "fix on claude/drive-freeze-s2-164; proof test passes; full suite no new failures vs 01bb4d50c; usable C21 own rules pass 3/3. Not shipped."
         }
       ]
     }

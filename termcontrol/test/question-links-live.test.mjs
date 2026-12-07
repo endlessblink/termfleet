@@ -11,6 +11,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: the reply is built in this test process; see the fixture
 const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

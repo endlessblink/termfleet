@@ -98,6 +98,13 @@ setTimeout(() => {
   const lines = (bookAgain.body?.messages || []).map((m) => String(m.text || ''));
   const notice = lines.find((t) => /לא עונה/.test(t) && t.includes('Book')) || null;
   step('affected-bot', { status: bookAgain.status, error: bookAgain.error || null, notice, firstOpen: await timed(bookFirst, 1000).catch(() => ({ ok: false, error: 'still waiting' })) });
+
+  // He writes to the stuck bot itself: the bridge must stay answering (that bot may wait; nothing else does).
+  const toBook = await post('/api/bot/send', { id: book.id, text: 'בדיקה לבוט התקוע' }, 4000).then((r) => ({ ok: r.status === 200 }), (e) => ({ ok: false, error: e.message }));
+  await wait(2500);
+  const t3 = Date.now();
+  const stillAnswering = await get('/api/bot?id=' + calm.id, 4000).then((r) => ({ ok: r.status === 200, ms: Date.now() - t3 }), (e) => ({ ok: false, error: e.message }));
+  step('write-to-stuck-bot', { toBook, stillAnswering });
 } catch (error) {
   out.error = String(error?.stack || error).slice(0, 1500);
 } finally {

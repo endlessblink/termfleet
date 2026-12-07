@@ -157,7 +157,7 @@ test('a new folder is made empty, inside the current one, and never replaces any
 
 test('S2.164: a folder whose drive does not answer is reported as such, and browsing it never waits', async () => {
   // A stand-in helper that never answers: the probe gives up after its time limit and marks that drive.
-  const folders = createFolderProbe({ timeoutMs: 200, run: () => new Promise(() => {}), mounts: () => ['/stuck-drive', '/'] });
+  const folders = createFolderProbe({ timeoutMs: 200, startMs: 0, run: () => new Promise(() => {}), mounts: () => ['/stuck-drive', '/'] });
   const t0 = Date.now();
   await learnFolder('/stuck-drive/book', { folders });
   assert.ok(Date.now() - t0 < 2000, 'the look gives up after its time limit');

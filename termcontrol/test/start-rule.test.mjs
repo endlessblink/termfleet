@@ -10,6 +10,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Bots } from '../bridge/bots.mjs';
 import { record } from '../bridge/requirements.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check bot rules, not how the bridge looks at folders (see the fixture)
 
 const H = 3_600_000, tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 function setup(t) {

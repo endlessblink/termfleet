@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 import { contextReceipt } from '../bridge/provider-context.mjs';
 import { foldSteps } from '../app/housekeeping.mjs';
 import { Bots, brainCommand, brainBrief, briefStamp, parseBrainLine, brainReplyText, runBrain, activityLine, brainEnv, isLimitText, resetTime } from '../bridge/bots.mjs';
+import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+useDirectFolderAnswers(); // S2.164: these tests check bot rules, not how the bridge looks at folders (see the fixture)
 
 // TF-096 part 1: bots are managers outside the terminals (Grok Bot's model). These
 // tests never call Claude or Codex: the brain is a stand-in.

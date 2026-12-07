@@ -21,6 +21,12 @@ export function folderNotAnsweringLine(bot, folder) {
   return `התיקייה "${path.basename(folder) || folder}" של הבוט ${bot.name} לא עונה כרגע, כנראה שהכונן שלה תקוע. הבוט הזה מחכה עד שהתיקייה תחזור לענות; שאר הבוטים ממשיכים לעבוד כרגיל.`;
 }
 
+/** True when the probe has seen the bot's project folder there (a folder, answering). */
+export function foldersAnswer(bot, { folders = sharedFolders } = {}) {
+  const f = folders.fact(bot?.cwd);
+  return f.state === 'ok' && f.kind === 'dir' && !hungBotFolder(bot, { folders });
+}
+
 /** The first of the bot's folders whose drive is not answering right now, or null. */
 export function hungBotFolder(bot, { folders = sharedFolders } = {}) {
   return folders.hungOf(botFolders(bot))[0] || null;

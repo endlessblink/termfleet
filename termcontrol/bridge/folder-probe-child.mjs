@@ -76,6 +76,9 @@ function walk(root, limit = 4000) {
 
 function mkdir(p) { try { fs.mkdirSync(p); return { ok: true }; } catch (e) { return { code: e.code || 'ERR' }; } }
 
+// The first line says the helper is up, before any folder is touched: the bridge's time limit starts here, so a
+// helper that is merely slow to start on a busy computer is never taken for a drive that does not answer.
+process.stdout.write('ready\n');
 let input = '';
 process.stdin.on('data', (c) => { input += c; });
 process.stdin.on('end', () => {

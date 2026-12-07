@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: a bot folder that stops answering marks only that bot: other bots open and answer, the bot list answers, and the affected bot says so in Hebrew
+not ok 1 - a bot folder that stops answering marks only that bot: other bots open and answer, the bot list answers, and the affected bot says so in Hebrew
+  ---
+  duration_ms: 149025.725472
+  type: 'test'
+  location: '/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:31:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    another bot's chat did not open within 4 s while one bot's folder hung (no answer within 4000 ms)
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:40:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 149060.132808

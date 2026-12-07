@@ -61,6 +61,7 @@ export async function learnViewLinks(texts, { home = os.homedir(), roots = defau
     for (const raw of String(text || '').match(FOUND) || []) { const t = expand(raw.replace(/[).,;]+$/, ''), home); if (t) targets.push(t); }
   }
   for (const raw of extra) { const t = expand(raw, home); if (t) targets.push(t); }
+  if (!targets.length) return; // nothing to link: the helper is not started
   await folders.learn([...roots, ...targets]);
 }
 

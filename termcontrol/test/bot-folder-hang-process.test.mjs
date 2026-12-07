@@ -43,4 +43,6 @@ test('a bot folder that stops answering marks only that bot: other bots open and
   assert.equal(s['bot-list']?.ok, true, 'the bot list did not answer while one bot folder hung');
   assert.equal(s['affected-bot']?.status, 200, `the affected bot's own chat did not open (${s['affected-bot']?.error || ''})`);
   assert.ok(s['affected-bot']?.notice, 'the affected bot shows no plain Hebrew line saying its folder is not answering');
+  assert.equal(s['write-to-stuck-bot']?.toBook?.ok, true, `a message to the stuck bot was not accepted (${s['write-to-stuck-bot']?.toBook?.error || ''})`);
+  assert.equal(s['write-to-stuck-bot']?.stillAnswering?.ok, true, `after writing to the stuck bot, the bridge stopped answering (${s['write-to-stuck-bot']?.stillAnswering?.error || ''})`);
 });

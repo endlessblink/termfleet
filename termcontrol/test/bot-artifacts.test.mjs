@@ -37,7 +37,7 @@ test('download rechecks current workspace, link file, size and saved revision in
  params.set('link','../0');assert.equal(await read(bot,[row],params),null);
 });
 test('S2.164: a bot folder whose drive does not answer gives no links and no download, and nothing waits on it',async()=>{
- const folders=createFolderProbe({timeoutMs:200,run:()=>new Promise(()=>{}),mounts:()=>['/stuck-drive','/']});
+ const folders=createFolderProbe({timeoutMs:200,startMs:0,run:()=>new Promise(()=>{}),mounts:()=>['/stuck-drive','/']});
  const bot={id:'bot123',cwd:'/stuck-drive/book'},row={id:'reply123',role:'bot',text:'[result](result.txt)'};
  const t0=Date.now();await learnBotArtifacts(bot,[row],{folders});assert.ok(Date.now()-t0<2000,'gives up after the time limit');
  assert.equal(projectBotArtifacts(bot,[row],{folders})[0].renderText,undefined);
