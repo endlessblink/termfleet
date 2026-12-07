@@ -2300,6 +2300,8 @@ import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-w
 import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss, setScreenCleared, wireShowAgain } from '/app/clear-screen.mjs';
 import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, helperName, waitingHomeCss } from '/app/waiting-matters.mjs';
 import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
+import { mirrorCardStyles } from '/app/sheet-card-styles.mjs';
+addEventListener('load',()=>mirrorCardStyles());   // S2.161 A: a card in the waiting sheet looks exactly as in the conversation
 {const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
 {const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss+clearScreenCss+waitingHomeCss;document.head.append(st);}
 window.__termcontrolApprovedScreens={renderStartupQuestion,renderStartupSetting,renderWhoWorksOnWhatHtml};
@@ -5021,14 +5023,16 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   document.body.append(bar);
   // S2.161 design C (approved 7 Dec): everything that waits for him has ONE home, directly above the message box: a quiet line at rest,
   // one matter at a time when opened (waiting-matters.mjs). The old questions line below stays empty and hidden.
-  const home=document.createElement('section');home.className='wait-home';home.hidden=true;bar.prepend(home);
+  // Placed after the message box in the page (CSS order shows it above): code that looks for the message box as the first text box
+  // in the panel must never find a card's own answer box instead.
+  const home=document.createElement('section');home.className='wait-home';home.hidden=true;bar.append(home);
   const homeState={open:false,i:0,det:false,why:'',list:[]};
   const drawHome=list=>{
     homeState.list=list;if(!list.length)Object.assign(homeState,{open:false,i:0,det:false,why:''});homeState.i=Math.max(0,Math.min(homeState.i,list.length-1));
     const he=cui('en','he')==='he',html=!list.length?'':homeState.open?sheetHtml(list,homeState.i,{he,esc,details:homeState.det,name:wmName,why:homeState.why,card:homeState.card,dismiss:homeState.dismiss}):restLineHtml(list.length,{he,ids:list.flatMap(mt=>mt.rows.map(r=>r.id))});
     // Never redraw under words he is writing on a card in the sheet (it would wipe them and the phone keyboard).
     const typing=[...home.querySelectorAll('textarea:not(:disabled)')].some(t=>t.value.trim() || document.activeElement===t);
-    home.hidden=!list.length;if(home.dataset.signature!==html && !typing){home.dataset.signature=html;home.innerHTML=html;}
+    home.hidden=!list.length;if(home.dataset.signature!==html && !typing){home.dataset.signature=html;home.innerHTML=html;if(!drawHome.mirrored && home.querySelector('.wm-card')){drawHome.mirrored=true;mirrorCardStyles();}}
     // Opened at one question (a notification or a "waiting for you" row): that card gets the focus, as it did in the conversation.
     if(homeState.focus){const c=[...home.querySelectorAll('[data-qid],[data-term-ask]')].find(el=>(el.dataset.qid||el.dataset.termAsk)===homeState.focus);if(c){c.tabIndex=-1;c.focus({preventScroll:true});homeState.focus=null;}}
   };
@@ -5044,7 +5048,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       dismissingQuestions=true;home.querySelectorAll('[data-question-remove],[data-questions-clear]').forEach(x=>x.disabled=true);
       try{for(const questionId of questionIds){const response=await fetch('/api/bot/question/resolve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,questionId,resolution:'dismissed'}),signal:AbortSignal.timeout(8000)});const result=await response.json();if(!response.ok)throw new Error(result.error);}}
       catch(e){note(e.message || ui('That did not work.','זה לא הצליח.'),true);}
-      finally{dismissingQuestions=false;home.dataset.signature='';await render();}
+      finally{dismissingQuestions=false;delete home.dataset.signature;await render();}
       return;
     }
     if(![...b.attributes].some(a=>a.name.startsWith('data-wm')))return;   // a card's own button: the card's own wiring answers it
@@ -5073,7 +5077,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       }else if(b.dataset.wmHeldOne){const card=matter.rows.find(m=>m.id===b.dataset.wmCard);if(card)cardAnswer(card,b.dataset.wmHeldOne==='send'?0:1);}
       else if(b.dataset.wmAnswer!==undefined)cardAnswer(matter.rows[0],Number(b.dataset.wmAnswer));
     }catch(e){homeState.why=e.message || ui('That did not work.','זה לא הצליח.');}
-    home.dataset.signature='';await render();
+    delete home.dataset.signature;await render();   // forces a redraw (an empty sheet's own signature is '')
   };
   const unanswered=document.createElement('details');unanswered.className='bot-unanswered';unanswered.hidden=true;bar.prepend(unanswered);
   const help=document.createElement('section');help.className='bot-attention';help.hidden=true;help.tabIndex=-1;bar.prepend(help);

@@ -30,6 +30,6 @@ for(const width of [390,1400])test(`internal coordination stays folded beside a 
  assert.match(await page.locator('.internal-message-note').nth(1).innerText(),/Internal check did not start|הבדיקה הפנימית לא התחילה/);
  await details.locator('summary').click();assert.match(await details.innerText(),/PRIVATE INTERNAL INSTRUCTION/);assert.equal(await details.locator('img').count(),0);
  await page.waitForTimeout(2300);assert.notEqual(await details.getAttribute('open'),null);
- await openWaitingSheet(page,'[data-qid="real-question"]');assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+ await openWaitingSheet(page,'[data-qid="real-question"]');assert.equal(await page.locator('[data-qid="real-question"]').isVisible(),true);assert.deepEqual(writes.filter(w=>!String(w).includes('/api/usage')),[]);/* S2.161 C: opening the waiting sheet is a tap; taps record usage */assert.deepEqual(errors,[]);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 });

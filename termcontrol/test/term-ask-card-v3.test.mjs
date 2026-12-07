@@ -46,7 +46,7 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       const card = page.locator('[data-term-ask="ta1"]').first();
       const seen = await card.evaluate((el) => {
         const vis = (q) => [...el.querySelectorAll(q)].some((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
-        const r = el.getBoundingClientRect(), opts = [...el.querySelectorAll('.q-opt,[data-term-choice]')], box = document.querySelector('.bot-composer')?.getBoundingClientRect();
+        const r = el.getBoundingClientRect(), opts = [...el.querySelectorAll('.q-opt,[data-term-choice]')], box = document.querySelector('.bot-composer .stack textarea')?.getBoundingClientRect();   // S2.161 C: the sheet sits in the message box panel, above the typing box
         const last = opts.at(-1)?.getBoundingClientRect();
         return { who: el.querySelector('.ask-who')?.innerText || '', diamond: el.querySelector('.ask-g')?.textContent || '', q: el.querySelector('.ask-q')?.innerText || '',
           labels: opts.map((b) => b.innerText.trim()), keys: opts.map((b) => b.dataset.qChoice || b.dataset.termChoice),

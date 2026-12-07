@@ -52,7 +52,7 @@ test('reply to a checklist card and to a question card, on phone and PC', { time
         if (phone) await p.locator(`[data-card-reply="${card}"] .card-reply`).tap(); else await p.locator(`[data-card-reply="${card}"]`).click({ button: 'right', position: { x: 20, y: 12 } });
         await p.waitForSelector('.reply-preview:not([hidden])');
         assert.match(await p.locator('.reply-preview').innerText(), title);
-        await p.locator('.composer textarea').fill(words);
+        await p.locator('.bot-composer .stack textarea').fill(words);   // S2.161 C: the typing box (a card in the waiting sheet has its own)
         await p.locator('.composer button.send').first().click();
         let sent = null;
         for (let i = 0; i < 60 && !sent; i++) { sent = fs.readFileSync(path.join(cfg, 'bots', botId, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((m) => m.role === 'operator' && m.text === words); if (!sent) await wait(150); }

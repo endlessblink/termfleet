@@ -510,4 +510,51 @@ export const JOURNEYS = [
       j.decisive('calm-open');
     },
   },
+  {
+    id: 'C24', core: false, size: 'phone', title: 'A question the two buttons cannot express opens as its own card inside the one sheet',
+    // S2.161 decision A (manager, 7 Dec): a bot question with its own-answer box, a terminal's pick-several question and the
+    // TF-220 terminal card open unchanged inside the sheet, one matter at a time; the message box stays reachable.
+    async run(j, { world, phone }) {
+      if (world.paneIds.length < 2) return j.cannot('No two stand-in helpers in this run.');
+      const file = path.join(world.dirs.cfg, 'bots', INCOME, 'chat.jsonl'), now = Date.now(), [p1, p2] = world.paneIds;
+      const rows = [
+        { id: 'c24-q', role: 'bot', text: '', at: now - 3000, question: { text: 'איזה כיוון עיצוב להמשיך?', options: ['הכהה המרווח', 'הבהיר', 'אחר'], recommended: 0 } },
+        { id: 'c24-multi', role: 'terminal-ask', pane: p1, label: 'נועם: תבדוק את דף ההכנסות', cardName: 'בדיקת דף ההכנסות', askId: 'c24-ask-multi', kind: 'question', promptState: 'active', at: now - 2000,
+          text: 'Which checks should run?', multiSelect: true, options: [{ key: '1', label: 'Phone layout' }, { key: '2', label: 'Desktop layout' }, { key: '3', label: 'Hebrew text' }],
+          rewrite: { text: 'אילו בדיקות להריץ?', options: [{ key: '1', label: 'תצוגת טלפון' }, { key: '2', label: 'תצוגת מחשב' }, { key: '3', label: 'טקסט בעברית' }] } },
+        { id: 'c24-tf220', role: 'terminal-ask', pane: p2, label: 'נועם: תעדכן את הגרף', cardName: 'עדכון הגרף', askId: 'c24-ask-perm', kind: 'permission', promptState: 'active', at: now - 1000,
+          text: 'Allow edit of chart.js?', detail: 'Edits the chart file in the project.', options: [{ key: 'yes', label: 'Yes, proceed' }, { key: 'no', label: 'No' }],
+          rewrite: { text: 'לאשר לעוזר לערוך את קובץ הגרף?', options: [{ key: 'yes', label: 'כן, להמשיך' }, { key: 'no', label: 'לא' }] } },
+      ];
+      fs.appendFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+      await j.open(phone, `/#bot:${INCOME}`);
+      const rest = phone.locator('.wait-home .wm-rest');
+      j.expect(await j.until(() => rest.count().then((n) => n > 0), 8000), 'One line above the message box.', 'There is no waiting line above the message box.');
+      await j.press(phone, rest, 'the waiting line');
+      const measure = () => phone.evaluate(() => {
+        const s = document.querySelector('.wait-home .wm-sheet'); if (!s) return null;
+        const words = (s.innerText || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+        const buttons = [...s.querySelectorAll('button, a[href]')].filter((b) => b.getClientRects().length).length;
+        const r = s.getBoundingClientRect(), box = document.querySelector('.composer textarea')?.getBoundingClientRect();
+        return { words, buttons, sheetHeight: Math.round(r.height), viewport: innerHeight, boxVisible: !!box && box.bottom <= innerHeight + 1 && box.top >= r.bottom - 1 };
+      });
+      const counts = {};
+      for (const [want, label] of [['.wm-two', 'two-buttons'], ['[data-qid="c24-q"]', 'question-own-answer'], ['[data-term-ask="c24-multi"]', 'pick-several'], ['[data-term-ask="c24-tf220"]', 'tf220']]) {
+        for (let i = 0; i < 10 && !(await phone.locator(`.wait-home ${want}`).count()); i++) {
+          const next = phone.locator('.wait-home [data-wm-nav]').first();
+          const pos = await phone.locator('.wait-home .wm-pos').innerText().catch(() => '');
+          const [, at, of] = /(\d+)\D+(\d+)/.exec(pos) || [];
+          if (Number(at) < Number(of)) await next.click().catch(() => {}); else { await phone.locator('.wait-home [data-wm-close]').click().catch(() => {}); await rest.click().catch(() => {}); }
+          await phone.waitForTimeout(400);
+        }
+        const found = (await phone.locator(`.wait-home ${want}`).count()) > 0;
+        j.expect(found, `The sheet shows ${label}.`, `The sheet never showed ${label}.`);
+        counts[label] = await measure();
+        j.expect(counts[label]?.boxVisible, `${label}: the message box stays in view below the sheet (sheet ${counts[label]?.sheetHeight}px of ${counts[label]?.viewport}px).`, `${label}: the sheet pushes the message box out of view.`);
+        await j.see(phone, `sheet-${label}`, { bot: INCOME, phoneChat: true });
+      }
+      j.expect(true, `Counts: ${JSON.stringify(counts)}`, '');
+      j.decisive('sheet-question-own-answer');
+    },
+  },
 ];

@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';
 useDirectFolderAnswers(); // S2.164: the reply is built in this test process; see the fixture
 const repo = path.resolve('.');
 const fixtures = path.join(repo, 'termcontrol/test/fixtures/media');
@@ -68,6 +69,9 @@ async function check(browserType, viewport, label) {
     const after = await p.evaluate(() => [...document.querySelectorAll('.bot-media-item')].map((e) => Math.round(e.getBoundingClientRect().height)));
     assert.deepEqual(after, before, 'no box changed size while loading');
     for (const h of before) assert.ok(h > 60, 'each box is a real picture size');
+    // S2.161 C: the open question card, with a picture per answer, waits in the one sheet above the message box.
+    await openWaitingSheet(p, '.bot-question[data-qid="q1"] .bot-q-thumb img');
+    await p.waitForFunction(() => [...document.querySelectorAll('.bot-question[data-qid="q1"] .bot-q-thumb img')].every((i) => i.complete), null, { timeout: 10000 }).catch(() => {});
     const seen = await p.evaluate(() => ({
       images: document.querySelectorAll('.bot-media img').length, videos: document.querySelectorAll('.bot-media video[controls][playsinline]').length,
       lazy: [...document.querySelectorAll('.bot-media img')].every((i) => i.loading === 'lazy'),

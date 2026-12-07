@@ -129,7 +129,7 @@ export function sheetHtml(list, index, { he = true, esc = (s) => String(s), deta
 }
 
 /** The mockup's look (after-c.html / chat.css), on the app's own colours. */
-export const waitingHomeCss = `.wait-home{flex:1 0 100%;min-width:0}.wait-home[hidden]{display:none}
+export const waitingHomeCss = `.wait-home{flex:1 0 100%;min-width:0;order:-1}.wait-home[hidden]{display:none}
 .rs-count{font-size:13px;color:var(--waiting,var(--accent));font-variant-numeric:tabular-nums}
 .wm-rest{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 10px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;text-align:start;min-height:44px}
 .wm-dia{color:var(--waiting,var(--accent));font-size:9px}.wm-chev{margin-inline-start:auto;color:var(--muted);font-size:13px}
