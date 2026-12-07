@@ -59,7 +59,7 @@ const keyOf = (op) => JSON.stringify([op.op, op.path || '', op.cwd || '', op.raw
 // Answers that are used once and never kept: file contents, folder listings, searches, a new folder.
 const once = (op) => !!op.bytes || op.op === 'list' || op.op === 'search' || op.op === 'mkdir' || op.op === 'walk';
 
-export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs = 15000, hungMs = 30000, now = () => Date.now(), run = runChild, mounts = readMounts } = {}) {
+export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs = 15000, hungMs = 30000, gitKeepMs = 10 * 60_000, now = () => Date.now(), run = runChild, mounts = readMounts } = {}) {
   const kept = new Map();        // question -> { at, value } (value null = not there / not allowed)
   const hungUntil = new Map();   // mount point -> time until which it counts as not answering
   const asking = new Map();      // mount point -> the helper running for it now (one at a time per drive)
@@ -67,7 +67,7 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
   const mountsNow = () => { if (!mountList || now() - mountsAt > 5000) { mountList = mounts(); mountsAt = now(); } return mountList; };
   const mountFor = (p) => mountOf(p, mountsNow());
   const isHung = (p) => { const until = hungUntil.get(mountFor(p)); return !!until && until > now(); };
-  const keptValue = (op) => { const e = kept.get(keyOf(op)); return e && now() - e.at < freshMs ? e : undefined; };
+  const keptValue = (op, life = freshMs) => { const e = kept.get(keyOf(op)); return e && now() - e.at < life ? e : undefined; };
 
   /** Asks the helper for whatever is not known yet; never waits longer than the time limit per drive. */
   async function ask(ops, { timeoutMs: limit = timeoutMs } = {}) {
@@ -116,8 +116,21 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
     return e ? e.value : undefined;
   }
 
+  /**
+   * A project folder's git save state (branch, changed files, last commits) as the helper last saw it. Asked at most
+   * every `freshMs` (learnGit) and kept for `gitKeepMs`, so a bot's hand-over note still has it when the turn that
+   * writes the note starts before that turn's own look. null when not known or the drive is not answering.
+   */
+  function git(cwd) {
+    if (!cwd || isHung(cwd)) return null;
+    return keptValue({ op: 'git', path: path.resolve(String(cwd)) }, gitKeepMs)?.value ?? null;
+  }
+
   return {
-    ask, fact, artifact, isHung,
+    ask, fact, artifact, isHung, git,
+    // git can take longer than a look at a folder, so it has its own, longer limit: a slow git on a busy computer
+    // never marks the drive; a drive that truly stops answering is found by the folder looks (learn) first.
+    learnGit: (cwd) => (cwd ? ask([{ op: 'git', path: path.resolve(String(cwd)) }], { timeoutMs: 5000 }) : Promise.resolve([])),
     learn: (paths, opts) => ask([...new Set(paths.filter(Boolean).map((p) => path.resolve(String(p))))].map((p) => ({ op: 'fact', path: p })), opts),
     /** Folders (of the given ones) whose drive is not answering right now. */
     hungOf: (paths) => paths.filter(Boolean).filter((p) => isHung(p)),

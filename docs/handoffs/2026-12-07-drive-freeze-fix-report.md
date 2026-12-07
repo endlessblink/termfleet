@@ -117,6 +117,17 @@ Unit tests of the link and picture rules (chat-links, inline-media, question-lin
 - The live-process check counted test-suite bridges, which use their own `TC_CONFIG_DIR`, as his bridge. Fixed in `scripts/usable/live-guard.mjs`. His real bridge (pid 3958894) was untouched in every run.
 - `USABLE_KEEP_WORLD=1` keeps a private world for diagnosis.
 
+## Round 2: the ship check's whole suite (7 Dec, after ship-safe stopped on 6032f0c4b)
+
+ship-safe's private check found 4 new failures. My earlier comparison covered only `termcontrol/test`, and 3 of the failures were in the repo-root `tests/` folder. Causes and fixes:
+
+1. **Proof test, "hang helper exited 1".** This was not load. The ship check runs the whole suite inside bwrap with a minimal `/dev`, which has no `/dev/fuse`, so the stand-in hanging drive could not be mounted. Fix: the private box now passes `/dev/fuse` through (`--dev-bind-try` in `scripts/lib/private-process-boundary.mjs`). A mount still needs the test's own user and mount namespace. The scenario now reports the stand-in's own error text.
+2. **`tests/bot-handover-fidelity` "git branch must survive 5 resets".** This was a real gap. The hand-over's git line now needed a fresh look, but a reset is written at turn start, before that turn's look, so real hand-overs lost branch and commits too. Fix: git moved into the folder helper as a `git` op. `learnBotFolders` asks for it after the folder looks, in the background, with its own 5 s limit, so a slow git never marks a drive. The answer is kept for 10 min. `gitSnapshot` reads it, and git no longer runs on the bridge's thread for hand-overs. The test now looks first, as a real turn does.
+3. **`tests/bot-folder-search`.** `searchFolders` is async now (it runs in the helper), so the test awaits it.
+4. **`tests/termcontrol-bot-guardrails` "pasting a valid project path…".** The `/api/bot/send` route lets the helper look at folders typed in the message before `send()`. The test called `send()` directly without that look, so it now does exactly what the route does (`learnRequestFolders`).
+
+Check: the four tests plus the probe, folder, artifact and box tests pass inside the same box (37 of 37). Whole-suite stage result: see the commit message.
+
 ## Not done / not proven
 
 - **Not proven on the real Rust terminal service or the real D drive.** The proof uses a FUSE stand-in that never answers. A drive that answers very slowly (for example 1.2 s) passes the time limit and is still asked on the helper, never on the thread.

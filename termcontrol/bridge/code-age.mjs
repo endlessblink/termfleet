@@ -16,21 +16,8 @@ export function lastCommitAt(folder, { folders = sharedFolders } = {}) {
   catch { return null; }
 }
 
+// The save state for a bot's hand-over note: what the folder helper last saw (learnBotFolders asks it at each turn
+// and chat open); git is never run on the bridge's thread for it.
 export function gitSnapshot(cwd, { folders = sharedFolders } = {}) {
-  if (!cwd || !answering(cwd, folders)) return null;
-  try {
-    const statusOut = git(['-C', cwd, 'status', '--porcelain=v1', '-b'], 200);
-    const lines = statusOut.trimEnd().split('\n');
-    const branchLine = lines[0]?.startsWith('## ') ? lines[0].slice(3).split('...')[0].trim() : '';
-    const modifiedCount = lines.slice(1).filter(Boolean).length;
-    let commits = [];
-    try {
-      const logOut = git(['-C', cwd, 'log', '-n', '2', '--format=%h %s'], 200);
-      commits = logOut.trim().split('\n').filter(Boolean).map((l) => l.slice(0, 100));
-    } catch { /* empty repo or no commits */ }
-    if (!branchLine && !commits.length) return null;
-    return { branch: branchLine || 'HEAD', modifiedCount, commits };
-  } catch {
-    return null;
-  }
+  return folders.git(cwd);
 }

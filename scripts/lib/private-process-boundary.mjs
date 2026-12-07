@@ -113,7 +113,9 @@ export function privateProcessSpec(command, args, { root, home = path.join(root,
       throw error;
     }
   }
-  mounts.push('--proc', '/proc', '--dev', '/dev', '--chdir', cwd, '--', command, ...args);
+  // /dev/fuse lets a test make its own stand-in drive that stops answering (S2.164 proof), only inside a private
+  // namespace of its own; it opens no host path and the network stays cut.
+  mounts.push('--proc', '/proc', '--dev', '/dev', '--dev-bind-try', '/dev/fuse', '/dev/fuse', '--chdir', cwd, '--', command, ...args);
   return { command: '/usr/bin/bwrap', args: mounts, options: { cwd, env, stdio: ['ignore', 'inherit', 'inherit'] } };
 }
 

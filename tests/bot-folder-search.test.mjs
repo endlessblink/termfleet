@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import * as botFolders from '../termcontrol/bridge/bot-folders.mjs';
 
-test('searchFolders finds nested project directories by name and skips node_modules/.git', () => {
+// S2.164: the search runs in the folder-probe helper, off the bridge's thread, so it answers asynchronously.
+test('searchFolders finds nested project directories by name and skips node_modules/.git', async () => {
   assert.equal(typeof botFolders.searchFolders, 'function');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-folder-search-'));
   try {
@@ -17,7 +18,7 @@ test('searchFolders finds nested project directories by name and skips node_modu
     fs.mkdirSync(deskOther, { recursive: true });
     fs.mkdirSync(ignored, { recursive: true });
 
-    const hits = botFolders.searchFolders(tmp, 'desk');
+    const hits = await botFolders.searchFolders(tmp, 'desk');
     assert.deepEqual(
       hits.map((h) => h.name),
       ['desk-notes', 'freelance-desk'],

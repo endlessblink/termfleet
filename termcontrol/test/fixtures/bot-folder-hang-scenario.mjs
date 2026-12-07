@@ -68,7 +68,8 @@ setTimeout(() => {
 
   // The drive stops answering.
   hang = spawn('python3', [path.join(HERE, 'hang-folder.py'), drive], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const hung = await timed(new Promise((ok, no) => { hang.stdout.once('data', () => ok(true)); hang.once('exit', (c) => no(new Error('hang helper exited ' + c))); }), 10000);
+  let hangErr = ''; hang.stderr.on('data', (b) => { hangErr += b; });
+  const hung = await timed(new Promise((ok, no) => { hang.stdout.once('data', () => ok(true)); hang.once('exit', (c) => setImmediate(() => no(new Error(`hang helper exited ${c}: ${hangErr.trim().slice(-400)}`)))); }), 10000);
   step('drive-hangs', { hung });
 
   // He opens the book bot (its chat links into the hung folder) ...

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../termcontrol/bridge/bots.mjs';
 import { BOTS_HOME } from '../termcontrol/bridge/bot-run.mjs';
+import { learnRequestFolders } from '../termcontrol/bridge/folder-access.mjs';
 
 function makeBots(run) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-guardrails-'));
@@ -33,7 +34,10 @@ test('pasting a valid project path to a default-folder bot auto-binds cwd and ex
 
   try {
     const { bot } = bots.create({ name: 'desk', provider: 'codex', cwd: defaultCwd });
-    bots.send(bot.id, `תעבוד על הפרויקט בתיקייה ${projectDir} בבקשה`, { owner: true });
+    const text = `תעבוד על הפרויקט בתיקייה ${projectDir} בבקשה`;
+    // S2.164: as the /api/bot/send route does, the folder helper looks at folders typed in the message first.
+    await learnRequestFolders('/api/bot/send', { id: bot.id, text }, (id) => bots.read(id));
+    bots.send(bot.id, text, { owner: true });
     for (let i = 0; i < 60 && bots.running.has(bot.id); i += 1) await new Promise((r) => setTimeout(r, 10));
 
     const updated = bots.read(bot.id);

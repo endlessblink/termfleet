@@ -8,9 +8,26 @@
 //   { op: 'list', path }                        -> { path, dirs: [{ name, cwd }] } or { error }
 //   { op: 'search', path, query, maxDepth, limit } -> [{ name, cwd }]
 //   { op: 'mkdir', path }                       -> { ok: true } or { code }
+//   { op: 'git', path }                         -> { branch, modifiedCount, commits } or null (moved from code-age.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { readArtifactFile } from './bot-artifact-file.mjs';
+
+// A project folder's save state for a bot's hand-over note. Each git call has its own short limit and gives up
+// quietly (null), so a slow git stays inside the helper's limit.
+function gitState(cwd) {
+  const git = (args) => execFileSync('git', ['-C', cwd, ...args], { cwd: '/', encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    const lines = git(['status', '--porcelain=v1', '-b']).trimEnd().split('\n');
+    const branchLine = lines[0]?.startsWith('## ') ? lines[0].slice(3).split('...')[0].trim() : '';
+    const modifiedCount = lines.slice(1).filter(Boolean).length;
+    let commits = [];
+    try { commits = git(['log', '-n', '2', '--format=%h %s']).trim().split('\n').filter(Boolean).map((l) => l.slice(0, 100)); } catch { /* empty repo or no commits */ }
+    if (!branchLine && !commits.length) return null;
+    return { branch: branchLine || 'HEAD', modifiedCount, commits };
+  } catch { return null; }
+}
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const SKIP_SEARCH_DIRS = new Set(['node_modules', 'target', 'dist', 'build', '__pycache__', '.git', '.worktrees']);
@@ -92,6 +109,7 @@ process.stdin.on('end', () => {
       case 'search': return search(op.path, op.query, op.maxDepth, op.limit);
       case 'mkdir': return mkdir(op.path);
       case 'walk': return walk(op.path, op.limit);
+      case 'git': return gitState(op.path);
       default: return null;
     }
   });
