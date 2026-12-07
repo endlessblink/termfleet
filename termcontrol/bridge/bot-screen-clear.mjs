@@ -21,6 +21,14 @@ export function setScreenCleared(folder, at) {
   return clearedAt;
 }
 
+/**
+ * The screen's copy of a chat view, with this chat's mark (GET /api/bot only). The mark is added here, where the
+ * chat is prepared for a screen, never in the core chat read: what the bot is given as history never sees it.
+ */
+export function withScreenMark(view, folder) {
+  return view ? { ...view, screenClearedAt: screenClearedAt(folder) } : view;
+}
+
 /** POST /api/bot/screen { id, cleared: true | false }: sets the mark to now, or removes it. */
 export function screenRoute(bots, body) {
   const id = String(body?.id || '');

@@ -15,7 +15,7 @@ import { validIds, clearEvents } from './request-clear.mjs';
 import { parseLines } from './chat-store.mjs';
 import { readBotArtifact } from './bot-artifacts.mjs';
 import { projectBotViewLinks } from './bot-view-links.mjs';
-import { screenRoute } from './bot-screen-clear.mjs';
+import { screenRoute, withScreenMark } from './bot-screen-clear.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1522,6 +1522,8 @@ const handle = async (req, res) => {
     let view = null;
     // read=1: the chat is on screen, so what it shows counts as read (unread badge in the list).
     try { if (url.searchParams.get('read') === '1') bots.markRead(url.searchParams.get('id')); view = bots.view(url.searchParams.get('id')); } catch { view = null; }
+    // S2.161 design D: the screen's clear mark joins only this screen copy, never the core chat read.
+    try { if (view) view = withScreenMark(view, bots.folder(view.bot.id)); } catch { /* no mark: the screen shows everything */ }
     if (view && (view.bot.helpers?.length || view.messages.some(m => m.role === 'terminal-ask'))) {
       const promptRound = beginPromptObservation(bots);
       const { panes, daemon } = await currentPanes({ fresh: true });

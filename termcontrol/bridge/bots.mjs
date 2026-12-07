@@ -38,9 +38,7 @@ import { recordPrompt, readPrompts } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, readbackQuestion, isConfirm, isChange, orderBlock, proposeInstruction, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { botPreflight, learnBotFolders, foldersAnswer } from './bot-preflight.mjs';
-import { screenClearedAt } from './bot-screen-clear.mjs';
-import { learnReplyPaths } from './question-view.mjs';
+import { botPreflight, learnBotFolders, foldersAnswer } from './bot-preflight.mjs';import { learnReplyPaths } from './question-view.mjs';
 import { replyHint, ANSWER_SHAPE, stripCockpitLines } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
@@ -1988,7 +1986,7 @@ export class Bots {
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>
       !m.repeated && ((m.role === 'terminal-ask' && !m.settled) || (m.role === 'bot' && m.question && !m.questionResolution))));
     const busy = this.running.has(id) || (this.queues.get(id) || []).length > 0 || Boolean(bot.retry);
-    return { questionDismissal: true, screenClearedAt: screenClearedAt(this.folder(id)), bot: { ...this.summary(id), rules: bot.rules }, messages: markReceipts(markRepeatedTerminalAsks(chat), { busy }) };
+    return { questionDismissal: true, bot: { ...this.summary(id), rules: bot.rules }, messages: markReceipts(markRepeatedTerminalAsks(chat), { busy }) };
   }
 
   /** Management resolves a historical card, without sending work or
