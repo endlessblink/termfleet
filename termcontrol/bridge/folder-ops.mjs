@@ -7,7 +7,7 @@
 //   { op: 'search', path, query, maxDepth, limit } -> [{ name, cwd }]
 //   { op: 'mkdir', path }                       -> { ok: true } or { code }
 //   { op: 'walk', path, limit }                 -> [relative file paths]
-//   { op: 'git', path }                         -> { branch, modifiedCount, commits } or null
+//   { op: 'git', path }                         -> { branch, modifiedCount, commits, lastCommitAt } or null
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -21,10 +21,16 @@ function gitState(cwd) {
     const lines = git(['status', '--porcelain=v1', '-b']).trimEnd().split('\n');
     const branchLine = lines[0]?.startsWith('## ') ? lines[0].slice(3).split('...')[0].trim() : '';
     const modifiedCount = lines.slice(1).filter(Boolean).length;
-    let commits = [];
-    try { commits = git(['log', '-n', '2', '--format=%h %s']).trim().split('\n').filter(Boolean).map((l) => l.slice(0, 100)); } catch { /* empty repo or no commits */ }
+    let commits = [], lastCommitAt = null;
+    try {
+      // One git log gives both the last two commits and the newest one's time (code-age.mjs reads that time from here,
+      // so the bridge's thread never runs git itself).
+      const rows = git(['log', '-n', '2', '--format=%ct %h %s']).trim().split('\n').filter(Boolean);
+      lastCommitAt = Number(rows[0]?.split(' ')[0]) * 1000 || null;
+      commits = rows.map((l) => l.replace(/^\d+ /, '').slice(0, 100));
+    } catch { /* empty repo or no commits */ }
     if (!branchLine && !commits.length) return null;
-    return { branch: branchLine || 'HEAD', modifiedCount, commits };
+    return { branch: branchLine || 'HEAD', modifiedCount, commits, lastCommitAt };
   } catch { return null; }
 }
 

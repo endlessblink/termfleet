@@ -15,6 +15,7 @@ import { validIds, clearEvents } from './request-clear.mjs';
 import { parseLines } from './chat-store.mjs';
 import { readBotArtifact } from './bot-artifacts.mjs';
 import { projectBotViewLinks } from './bot-view-links.mjs';
+import { tellWhenFoldersHang } from './bot-preflight.mjs';
 import { screenRoute, withScreenMark } from './bot-screen-clear.mjs';
 import { heldAllRoute } from './held-all.mjs';
 import fs from 'node:fs';
@@ -597,6 +598,7 @@ if (bots.notify.durableVersion !== 1) throw Error('Durable notification adapter 
 automaticInterval(() => push.dispatchPending(), 5000, 'push-notification-recovery');
 
 bots.recordKeeper = new RecordKeeper(); // keeps the record's single writer running for a bot whose chat is on the record
+tellWhenFoldersHang(bots); // S2.164: a drive that stops answering tells every bot using it at once, working or not (bot-preflight.mjs)
 
 // Dormant until the explicitly authorized, durable one-shot preparation call.
 // This uses a fresh private host; it never changes the normal bot launcher.

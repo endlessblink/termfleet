@@ -398,7 +398,10 @@ export const JOURNEYS = [
       const book = world.bots.find((b) => b.id === BOOK);
       const folder = book?.extraRoots?.[0];
       if (!folder) return j.cannot('The book bot has no extra folder in this copy, so its folder could not be made to hang.');
-      world.setEngine({ default: ok(ANSWER), 'no-childerns-story': ok(BOOK_ANSWER) });
+      // The money bot's stand-in answer carries a token of this run: the chat shows the same reply twice in a row only once
+      // (Noam 2026-10), so with the same answer as an earlier journey a real, quick reply was judged "never came" (7 Dec).
+      const token = `תקציב ${stamp()}`;
+      world.setEngine({ default: ok(`${ANSWER} (${token})`), 'no-childerns-story': ok(BOOK_ANSWER) });
       const release = await world.hangFolder(folder);
       try {
         // He opens the book bot on the computer, as he would on a normal day.
@@ -409,7 +412,14 @@ export const JOURNEYS = [
         const words = `כמה נשאר בתקציב? (${stamp()})`;
         let t = Date.now();
         try { t = await j.send(phone, words); } catch {}
-        const answered = await j.until(() => j.feedHas(phone, '15,550'), 60000);
+        // "Frozen" is measured, not guessed: the bridge is asked every second while the folder hangs.
+        const probes = [];
+        let probing = true;
+        const probeLoop = (async () => { while (probing) { const a = Date.now(); let ok = false; try { ok = (await fetch(world.url + '/login', { signal: AbortSignal.timeout(4000) })).ok; } catch {} probes.push({ ms: Date.now() - a, ok }); await new Promise((r) => setTimeout(r, 1000)); } })();
+        const answered = await j.until(() => j.feedHas(phone, token), 60000);
+        probing = false; await probeLoop;
+        const slowest = Math.max(0, ...probes.map((p) => (p.ok ? p.ms : 4000)));
+        j.expect(slowest < 2000, `The bridge kept answering while the folder hung (slowest ${slowest} ms over ${probes.length} checks).`, `The bridge stopped answering while one bot's folder hung (slowest ${slowest} ms over ${probes.length} checks).`);
         j.expect(answered && world.engineGot(words.slice(0, 15), t), 'The other bots keep working: the money bot answers within a minute.', "While one bot's folder does not answer, the other bots freeze too: the money bot did not answer within a minute.");
         await j.see(phone, 'other-bot-while-folder-hangs', { bot: INCOME, phoneChat: true }).catch(() => j.shotNow(phone, 'other-bot-while-folder-hangs'));
         const deskScreen = await j.see(desk, 'book-bot-folder-hangs', { bot: BOOK }).catch(() => null);
