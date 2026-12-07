@@ -23,11 +23,12 @@ const ENGLISH = { 'Checking something': 'Checking details', 'Reading a terminal 
 /** One activity step, in the chat's language. "Running <x>" names a script file; any other command is just "a command". */
 export function activityWords(text, he = true) {
   const s = plain(text).replace(/[….]+$/, '');
-  if (!he) return ENGLISH[s] || s;
+  // A line that is not one of the known kinds (a bot's own progress sentence) is shown exactly as written.
+  if (!he) return ENGLISH[s] || plain(text);
   if (ACTIVITY[s]) return ACTIVITY[s];
   const run = /^Running (.+)$/.exec(s);
   if (run) { const what = run[1].trim(); return /^[\w.-]+\.[a-z0-9]{1,4}$/i.test(what) ? `מריץ ${what}` : 'מריץ פקודה'; }
-  return s;
+  return plain(text);
 }
 
 /** A failure the chat no longer needs to show: the bot answered after it, or a newer failure says it again. */

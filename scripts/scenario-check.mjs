@@ -79,6 +79,10 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
     await page.reload();
     const row = page.locator(`[data-bot="${BOT}"]`).first();
     if (await row.isVisible()) await row.click();
+    // S2.161 decision A: an open question waits in the one sheet above the message box; open it to reach the card.
+    const waitingLine = page.locator('.wait-home:not([hidden]) .wm-rest').first();
+    await waitingLine.waitFor({ timeout: 15000 });
+    await waitingLine.click();
     const allow = page.getByRole('button', { name: 'Allow', exact: true }).last();
     await allow.waitFor({ timeout: 15000 });
     if (!(await page.getByRole('button', { name: 'Not now', exact: true }).last().isVisible())) throw new Error('second choice not visible');
