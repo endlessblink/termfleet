@@ -1,0 +1,11 @@
+folder-freeze-holes.test.mjs with the shipped f3a53e8ef bridge, 2026-12-07 15:07
+not ok 1 - the time of the last commit comes from the folder helper: the bridge thread never runs git in a bot folder
+  error: 'no git started on the bridge thread'
+not ok 2 - a git look that does not answer looks at the folder again and marks a drive that stopped answering
+  error: |-
+not ok 3 - before a turn the bot's folders are looked at again, even when they answered a moment ago
+  error: |-
+not ok 4 - a drive that stops answering tells every bot with a folder on it at once, in Hebrew, working or not, once
+  error: |-
+# pass 0
+# fail 4
