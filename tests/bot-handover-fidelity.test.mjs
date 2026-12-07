@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Bots, freshAtForProvider } from '../termcontrol/bridge/bots.mjs';
-import { learnBotFolders } from '../termcontrol/bridge/bot-preflight.mjs';
 
 function initRepo(dir) {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
@@ -44,7 +43,7 @@ test('Codex does not prematurely reset at 15% (~30k tokens); resets at >= 45%', 
   }
 });
 
-test('5 consecutive freshStartIfFull resets preserve 100% of ground truth under 6000 chars', async () => {
+test('5 consecutive freshStartIfFull resets preserve 100% of ground truth under 6000 chars', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-5resets-'));
   const repoDir = path.join(dir, 'repo');
   const extraDir = path.join(dir, 'extra');
@@ -66,9 +65,6 @@ test('5 consecutive freshStartIfFull resets preserve 100% of ground truth under 
         checks: [{ text: 'Login button works on mobile', met: false }],
       };
       bots.write(b);
-      // S2.164: the git save state comes from the folder helper's look at the bot's folders (each turn and chat
-      // open does this in the background); the resets below read what it saw, as a real turn does.
-      await learnBotFolders(bots.read(bot.id), { waitForGit: true });
 
       bots.openWork = () => [
         { id: 'R-101', status: 'open', words: 'UNRESOLVED BUG: login button crashes on tap' },

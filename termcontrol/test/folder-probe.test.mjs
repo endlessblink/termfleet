@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createFolderProbe, mountOf, SlowStart } from '../bridge/folder-probe.mjs';
+import { createLookNow } from '../bridge/folder-look-now.mjs';
 
 test('the real helper answers what is there: real path, kind, size, free space for folders; missing is missing', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-probe-'));
@@ -19,14 +21,56 @@ test('the real helper answers what is there: real path, kind, size, free space f
   assert.deepEqual([folders.fact(path.join(dir, 'a.txt')).kind, folders.fact(path.join(dir, 'a.txt')).size], ['file', 5]);
   assert.equal(folders.fact(path.join(dir, 'link.txt')).real, fs.realpathSync(path.join(dir, 'a.txt')));
   assert.equal(folders.fact(path.join(dir, 'gone')).state, 'missing');
-  assert.equal(folders.fact(path.join(dir, 'never-asked')).state, 'unknown', 'nothing is looked at on the caller thread');
+  fs.mkdirSync(path.join(dir, 'made-later'));
+  assert.equal(folders.fact(path.join(dir, 'made-later')).kind, 'dir', 'a path nobody looked at yet is answered at once (first-touch thread), never "not known"');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('first touch: a check on the bridge thread gets a real answer at once, and never waits longer than the limit', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-probe-'));
+  const folders = createFolderProbe({ run: () => new Promise(() => {}) }); // the helper process is never used here
+  assert.equal(folders.fact(dir).kind, 'dir');
+  assert.equal(folders.fact(path.join(dir, 'gone')).state, 'missing');
+  fs.rmSync(dir, { recursive: true, force: true });
+  // A first-touch thread that does not answer in time: that drive counts as not answering, and is not asked again.
+  let calls = 0;
+  const stuck = createFolderProbe({ timeoutMs: 100, lookNow: () => { calls++; return { timedOut: true }; }, mounts: () => ['/stuck', '/'] });
+  assert.equal(stuck.fact('/stuck/book').state, 'hung');
+  assert.equal(stuck.fact('/stuck/other').state, 'hung');
+  assert.equal(calls, 1, 'a drive known as not answering is not asked again');
+  // A thread that could not even start (busy computer): nothing known, nothing marked.
+  const busy = createFolderProbe({ lookNow: () => ({ slowStart: true }), mounts: () => ['/data', '/'] });
+  assert.equal(busy.fact('/data/x').state, 'unknown');
+  assert.equal(busy.isHung('/data/x'), false);
+});
+
+test('first touch with a real thread that never answers: the caller is back after the limit, and a fresh thread answers next time', () => {
+  // A stand-in thread that waits forever on every question, like a thread stuck on a hung drive.
+  const stuck = createLookNow({ worker: new URL('./fixtures/stuck-look-worker.mjs', import.meta.url) });
+  const t0 = Date.now();
+  assert.equal(stuck([{ op: 'fact', path: '/' }], 300).timedOut, true);
+  assert.ok(Date.now() - t0 < 3000, `the caller waited ${Date.now() - t0} ms`);
+  const real = createLookNow();
+  assert.equal(real([{ op: 'fact', path: '/' }], 1500).answers[0].kind, 'dir');
+});
+
+test('a git folder\'s save state is answered on first touch (hand-over note on a first reset)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-probe-git-'));
+  const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
+  git('init', '-b', 'main'); git('config', 'user.email', 't@e.st'); git('config', 'user.name', 'T');
+  fs.writeFileSync(path.join(dir, 'a'), '1'); git('add', 'a'); git('commit', '-m', 'First one');
+  const folders = createFolderProbe({ run: () => new Promise(() => {}) });
+  const g = folders.git(dir);
+  assert.equal(g.branch, 'main');
+  assert.match(g.commits[0], /First one/);
+  assert.equal(createFolderProbe({ lookNow: () => ({ slowStart: true }) }).git(dir), null, 'not known stays null, never a guess');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('a drive whose helper does not answer is marked for a while; other drives are not; it is asked again later', async () => {
   let clock = 1000, calls = 0;
   const run = (ops) => { calls++; return ops[0].path.startsWith('/stuck') ? new Promise(() => {}) : Promise.resolve(ops.map((op) => ({ real: op.path, kind: 'dir', size: 0 }))); };
-  const folders = createFolderProbe({ timeoutMs: 100, startMs: 0, hungMs: 30000, now: () => clock, run, mounts: () => ['/stuck', '/'] });
+  const folders = createFolderProbe({ timeoutMs: 100, startMs: 0, hungMs: 30000, now: () => clock, run, mounts: () => ['/stuck', '/'], lookNow: null });
   const t0 = Date.now();
   await folders.learn(['/stuck/book', '/home/me/calm']);
   assert.ok(Date.now() - t0 < 1500, 'never waits longer than the time limit');
@@ -42,7 +86,7 @@ test('a drive whose helper does not answer is marked for a while; other drives a
 
 test('a helper that cannot even start in time (a busy computer) marks nothing: the drive is not blamed', async () => {
   const run = () => Promise.reject(new SlowStart('busy'));
-  const folders = createFolderProbe({ timeoutMs: 100, run, mounts: () => ['/data', '/'] });
+  const folders = createFolderProbe({ timeoutMs: 100, run, mounts: () => ['/data', '/'], lookNow: null });
   await folders.learn(['/data/bots/calm']);
   assert.equal(folders.fact('/data/bots/calm').state, 'unknown');
   assert.equal(folders.isHung('/data/bots/calm'), false);
@@ -60,7 +104,7 @@ test('the real helper is timed from its ready line: a busy start is not a hung d
 test('answers are kept for a short while; contents, listings and searches are never kept', async () => {
   let clock = 0, calls = 0;
   const run = (ops) => { calls++; return Promise.resolve(ops.map((op) => (op.op === 'list' ? { path: op.path, dirs: [] } : { real: op.path, kind: 'file', size: 1 }))); };
-  const folders = createFolderProbe({ freshMs: 15000, now: () => clock, run, mounts: () => ['/'] });
+  const folders = createFolderProbe({ freshMs: 15000, now: () => clock, run, mounts: () => ['/'], lookNow: null });
   await folders.learn(['/a']); await folders.learn(['/a']);
   assert.equal(calls, 1);
   await folders.ask([{ op: 'list', path: '/a' }]); await folders.ask([{ op: 'list', path: '/a' }]);

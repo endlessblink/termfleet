@@ -12,14 +12,12 @@ const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const botFolders = (bot) => [bot?.cwd, ...(Array.isArray(bot?.extraRoots) ? bot.extraRoots : [])].filter((p) => typeof p === 'string' && path.isAbsolute(p));
 
 /** Lets the helper look at the bot's folders (never waits more than its time limit per drive). */
-export async function learnBotFolders(bot, { folders = sharedFolders, waitForGit = false } = {}) {
+export async function learnBotFolders(bot, { folders = sharedFolders } = {}) {
   await folders.learn(botFolders(bot));
-  // The project folder's git save state for the hand-over note, after the looks and in the background, so a slow
-  // git never delays opening a chat or starting a turn.
+  // The project folder's git save state for the hand-over note is warmed in the background after the looks, so a
+  // hand-over usually finds it ready (otherwise it is looked at on first touch).
   const f = folders.fact(bot?.cwd);
-  if (f.state !== 'ok' || f.kind !== 'dir') return;
-  const git = folders.learnGit(bot.cwd).catch(() => {});
-  if (waitForGit) await git;
+  if (f.state === 'ok' && f.kind === 'dir') folders.learnGit(bot.cwd).catch(() => {});
 }
 
 /** The plain Hebrew line for a bot whose folder does not answer (no path, no codes: just which bot and which folder). */

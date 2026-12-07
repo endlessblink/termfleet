@@ -4,12 +4,15 @@
 //
 // Rule now: the bridge's thread never asks a bot's folder anything. A short-lived helper process
 // (folder-probe-child.mjs) asks, with a time limit, and the answers are kept for a short while. Code on the
-// bridge's thread only reads the kept answers. A drive whose helper did not answer in time is "not answering"
-// for a while: nothing under it is asked again until then, and only the bots that use it are marked.
+// bridge's thread reads the kept answers; a question nobody has answered yet (first touch) is answered at once by
+// a thread of its own (folder-look-now.mjs), and the bridge waits for it at most the same time limit. A drive that
+// did not answer in time is "not answering" for a while: nothing under it is asked again until then, and only the
+// bots that use it are marked.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createLookNow } from './folder-look-now.mjs';
 
 const CHILD = fileURLToPath(new URL('./folder-probe-child.mjs', import.meta.url));
 
@@ -59,7 +62,11 @@ const keyOf = (op) => JSON.stringify([op.op, op.path || '', op.cwd || '', op.raw
 // Answers that are used once and never kept: file contents, folder listings, searches, a new folder.
 const once = (op) => !!op.bytes || op.op === 'list' || op.op === 'search' || op.op === 'mkdir' || op.op === 'walk';
 
-export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs = 15000, hungMs = 30000, gitKeepMs = 10 * 60_000, now = () => Date.now(), run = runChild, mounts = readMounts } = {}) {
+export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs = 15000, hungMs = 30000, gitKeepMs = 10 * 60_000, now = () => Date.now(), run = runChild, mounts = readMounts, lookNow } = {}) {
+  // lookNow: undefined = the real first-touch thread (started on first use); null = no first-touch looks (tests of
+  // the helper alone).
+  let looker = lookNow;
+  const firstTouch = (ops, limit) => { if (looker === undefined) looker = createLookNow(); return looker ? looker(ops, limit) : { slowStart: true }; };
   const kept = new Map();        // question -> { at, value } (value null = not there / not allowed)
   const hungUntil = new Map();   // mount point -> time until which it counts as not answering
   const asking = new Map();      // mount point -> the helper running for it now (one at a time per drive)
@@ -100,30 +107,59 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
     return ops.map((op) => (!op ? null : once(op) ? op.answer ?? null : keptValue(op)?.value ?? null));
   }
 
-  /** What is known about a path, read without touching any drive: ok (with real path, kind, size) / missing / hung / unknown. */
+  /**
+   * Asks the first-touch thread now and keeps the answers. Waits at most the time limit; a question it did not
+   * answer in time marks that drive (unless markOnTimeout is false); a thread that could not start marks nothing.
+   */
+  function lookFirst(ops, { limit = timeoutMs, markOnTimeout = true } = {}) {
+    mountList = mounts(); mountsAt = now();
+    const todo = ops.filter((op) => !isHung(subjectOf(op)));
+    if (!todo.length) return;
+    const r = firstTouch(todo, limit);
+    if (r.timedOut) { if (markOnTimeout) for (const op of todo) hungUntil.set(mountFor(subjectOf(op)), now() + hungMs); return; }
+    if (!r.answers) return;
+    todo.forEach((op, i) => kept.set(keyOf(op), { at: now(), value: r.answers[i] ?? null }));
+  }
+
+  /**
+   * What is known about a path: ok (with real path, kind, size) / missing / hung / unknown. Read from the kept
+   * answers; a path not looked at lately is looked at now on the first-touch thread (never longer than the limit).
+   * unknown only when that thread could not even start (a busy computer).
+   */
   function fact(p) {
     const full = path.resolve(String(p || '/'));
     if (isHung(full)) return { state: 'hung' };
-    const e = keptValue({ op: 'fact', path: full });
+    const op = { op: 'fact', path: full };
+    if (!keptValue(op)) lookFirst([op]);
+    if (isHung(full)) return { state: 'hung' };
+    const e = keptValue(op);
     if (!e) return { state: 'unknown' };
     return e.value ? { state: 'ok', ...e.value } : { state: 'missing' };
   }
 
-  /** A saved result in a bot's folder, as last checked by the helper (no bytes): { name, type } / null / undefined when not known. */
+  /** A saved result in a bot's folder (no bytes): { name, type } / null; first touch is looked at now. undefined when not known. */
   function artifact(cwd, raw) {
     if (isHung(cwd)) return null;
-    const e = keptValue({ op: 'artifact', cwd: path.resolve(String(cwd || '/')), raw: String(raw || '') });
+    const op = { op: 'artifact', cwd: path.resolve(String(cwd || '/')), raw: String(raw || '') };
+    if (!keptValue(op)) lookFirst([op]);
+    if (isHung(cwd)) return null;
+    const e = keptValue(op);
     return e ? e.value : undefined;
   }
 
   /**
-   * A project folder's git save state (branch, changed files, last commits) as the helper last saw it. Asked at most
-   * every `freshMs` (learnGit) and kept for `gitKeepMs`, so a bot's hand-over note still has it when the turn that
-   * writes the note starts before that turn's own look. null when not known or the drive is not answering.
+   * A project folder's git save state (branch, changed files, last commits). Fresh when it was looked at in the last
+   * `freshMs`; otherwise looked at now on the first-touch thread (a folder that answers first). A git that is only
+   * slow never marks the drive; then the last answer of the past `gitKeepMs` is used. null when not a git folder,
+   * not known, or the drive is not answering.
    */
   function git(cwd) {
-    if (!cwd || isHung(cwd)) return null;
-    return keptValue({ op: 'git', path: path.resolve(String(cwd)) }, gitKeepMs)?.value ?? null;
+    if (!cwd) return null;
+    const full = path.resolve(String(cwd));
+    const op = { op: 'git', path: full };
+    if (!keptValue(op)) { const f = fact(full); if (f.state === 'ok' && f.kind === 'dir') lookFirst([op], { limit: 3000, markOnTimeout: false }); }
+    if (isHung(full)) return null;
+    return keptValue(op, gitKeepMs)?.value ?? null;
   }
 
   return {

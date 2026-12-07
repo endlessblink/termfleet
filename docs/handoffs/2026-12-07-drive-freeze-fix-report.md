@@ -128,6 +128,26 @@ ship-safe's private check found 4 new failures. My earlier comparison covered on
 
 Check: the four tests plus the probe, folder, artifact and box tests pass inside the same box (37 of 37). Whole-suite stage result: see the commit message.
 
+## Round 3: first touch (manager review, 7 Dec)
+
+The manager rejected the test-side moves for 2 and 4. They hid a real class of failure: **a check on the bridge's thread that met a path nobody had looked at yet got "not known" and acted as if the folder were not there.** In real use, a pasted project folder was not bound on that message, and a first fresh-start brief had no git branch.
+
+Fix (one rule, in the probe): a question with no fresh kept answer is answered at once by a thread of its own (`folder-look-now.mjs` plus `folder-look-worker.mjs`, using the same operations as the helper process, now in `folder-ops.mjs`). The bridge waits for it at most the same 1.5 s limit (3 s for git). If the thread does not answer in time, that drive is marked as not answering and is not asked again for 30 s. A thread that cannot even start (busy computer) marks nothing. `fact()`, `artifact()` and `git()` all use it. The bridge's thread still never touches a bot's folder itself. The original `tests/bot-handover-fidelity` and `tests/termcontrol-bot-guardrails` are restored unchanged and pass on the product alone.
+
+Sweep of every synchronous reader on the bridge thread (all now get a real answer on first touch):
+
+| Reader | First-touch case | Before | Now |
+|---|---|---|---|
+| `validAccessPath` (send bind, Allow card, `[access:]` in a reply) | pasted or allowed folder never looked at | refused | real answer |
+| `gitSnapshot` (fresh-start brief) | first reset, or more than 15 s since the last look | no git line | real answer |
+| `botPreflight` / `foldersAnswer` | first turn in a new folder | passed on unknown, readmit refused | real answer |
+| `bot-run` approvedFolder (`--add-dir`) | new extra folder | passed on unknown | real answer |
+| `projectBotArtifacts` / `readBotArtifact` | first link to a new saved file outside a learned route | no link | real answer |
+| `question-view` viewHref, `local-image`, `files`, `bot-folders` | first link or picture to a new file | no link (background learn) | real answer |
+| `lastCommitAt` (code age) | new folder | null | real answer (git itself still runs here, bounded to 3 s, only on a folder that answered) |
+
+The cost: on a drive that has just hung and is not yet marked, the first such check waits up to 1.5 s once. After that the drive is marked for 30 s. A thread stuck on a hung drive stays stuck until the drive answers; a fresh thread is used meanwhile.
+
 ## Not done / not proven
 
 - **Not proven on the real Rust terminal service or the real D drive.** The proof uses a FUSE stand-in that never answers. A drive that answers very slowly (for example 1.2 s) passes the time limit and is still asked on the helper, never on the thread.
