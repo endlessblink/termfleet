@@ -186,7 +186,8 @@ function journeyApi(J) {
     // Only lines that were not on the page before the press, and only words that mean "your press was refused".
     const had = new Set(beforeLines);
     const fresh = afterLines.filter((l) => !had.has(l));
-    const errLine = fresh.find((l) => /was not sent|not sent|could not be (?:sent|verified)|no longer active|is unavailable|לא נשלח|לא נשלחה|לא ניתן לשלוח|התשובה לא/i.test(l)) || null;
+    // S2.161 design C's waiting sentence about his held messages ("5 הודעות ישנות שלך לא נשלחו לבוט") says what waits; it is not a refused press.
+    const errLine = fresh.find((l) => /was not sent|not sent|could not be (?:sent|verified)|no longer active|is unavailable|לא נשלח|לא נשלחה|לא ניתן לשלוח|התשובה לא/i.test(l) && !/הודעות ישנות שלך לא נשלחו לבוט|הודעה ישנה שלך לא נשלחה לבוט/.test(l)) || null;
     let problem = error || (bad ? `answered with an error: "${(bad.body.match(/"error":"([^"]+)"/) || [])[1] || bad.status}"` : null) || (errLine ? `answered with an error line: "${errLine.slice(0, 160)}"` : null);
     if (!problem && !answers.length && after === before) problem = 'did nothing (no request, no change on screen)';
     j.pressed.push({ name, ok: !problem, problem });

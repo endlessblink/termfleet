@@ -50,6 +50,9 @@ export function timelineHidden(m, rows) {
   if (m.role === 'event' && /^Your terminal agent for "[\s\S]*?" is waiting for Noam/.test(String(m.text || ''))) return true; // so does this note to the bot
   if (liveAsk(m)) return true;
   const list = Array.isArray(rows) ? rows : [];
+  // His answer to a held-message card is said by the line it leaves ("שלחת לבוט: …", "5 ההודעות הישנות בוטלו"), never again as
+  // his own bubble with the card's frozen label ("No, drop it").
+  if (m.role === 'operator' && m.answerTo && list.some((x) => x?.id === m.answerTo && x.ownerHold)) return true;
   if (m.role === 'bot' && m.question && !m.text) {
     if (openQuestion(m, list)) return true;
     if (isHeld(m) && list.some((x) => x?.role === 'note' && (x.heldOutcomeFor === m.id || x.heldAll?.cards?.includes(m.id)))) return true;
@@ -131,6 +134,8 @@ export function sheetHtml(list, index, { he = true, esc = (s) => String(s), deta
 /** The mockup's look (after-c.html / chat.css), on the app's own colours. */
 export const waitingHomeCss = `.wait-home{flex:1 0 100%;min-width:0;order:-1}.wait-home[hidden]{display:none}
 .rs-count{font-size:13px;color:var(--waiting,var(--accent));font-variant-numeric:tabular-nums}
+.bots-home .bot-row[data-waiting]::after{content:attr(data-waiting);display:block;width:auto;height:auto;border-radius:0;background:none;color:var(--waiting,var(--accent));font-size:13px;font-variant-numeric:tabular-nums}
+.wm-sheet .wm-foot{position:sticky;bottom:-14px;background:var(--surface);padding-bottom:4px}
 .wm-rest{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 10px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;text-align:start;min-height:44px}
 .wm-dia{color:var(--waiting,var(--accent));font-size:9px}.wm-chev{margin-inline-start:auto;color:var(--muted);font-size:13px}
 .wm-sheet{border-bottom:1px solid var(--line);padding:20px 10px 14px;max-height:min(62dvh,560px);overflow:auto;overscroll-behavior:contain}

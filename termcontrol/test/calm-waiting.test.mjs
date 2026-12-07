@@ -61,6 +61,9 @@ test('one home: his 6 Dec screen is 2 matters, one at a time, about 20 words and
   for (const html of [first, details, helpers]) assert.doesNotMatch(visible(html), /[A-Za-z]{3,}/, 'no English system text in the sheet');
   for (const id of ['r1', 'card0', 't1']) assert.equal(matters.timelineHidden(rows.find(m => m.id === id), rows), true, `${id} is drawn only in the one home, never in the conversation`);
   assert.equal(matters.timelineHidden(rows.find(m => m.id === 'b1'), rows), false, 'the bot answer stays');
+  const answer = { id: 'a0', role: 'operator', text: 'No, drop it', answerTo: 'card0', questionAnswer: { kind: 'choice', optionId: 'card0:1' } };
+  assert.equal(matters.timelineHidden(answer, [...rows, answer]), true, 'his answer to a held card is not drawn again as his English bubble');
+  assert.equal(matters.timelineHidden(rows.find(m => m.id === 'own0'), rows), false, 'his own message stays');
 });
 
 test('system text in a Hebrew chat is Hebrew, worded by kind when drawn: activity steps, reminders, the held card, failures', () => {

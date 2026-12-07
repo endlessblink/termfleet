@@ -2,6 +2,7 @@
 // become ONE quiet line "Housekeeping · N notes" that opens to the list, repeats merged with a count. Pure: messages in, messages/html out.
 import { isTaskCardRow } from './task-card.mjs';
 import { agentLabel, handoffLabel } from './handoff-view.mjs';
+import { activityWords } from './system-words.mjs';
 export { agentLabel } from './handoff-view.mjs';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
@@ -99,6 +100,8 @@ export function foldWork(messages) {
 function stepLine(x, ui) {
   if (x.role === 'handoff') return handoffLabel(x, ui);
   if (isHeldNotice(x)) return ui('A reply was held back to be rewritten', 'תשובה נעצרה כדי שתיכתב מחדש');
+  // S2.161: an activity step is worded by its kind in the chat's language (system-words.mjs), here as in the live working line.
+  if (x.role === 'activity') return activityWords(String(x.text ?? ''), ui('en', 'he') === 'he');
   return plainNote(String(x.text ?? '').replace(/^[↳\s]+/, '').trim(), ui);
 }
 

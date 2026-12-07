@@ -456,54 +456,58 @@ export const JOURNEYS = [
   },
   {
     id: 'C23', core: false, size: 'phone', title: 'Everything that waits for me is one quiet line above the message box, one thing at a time',
-    // S2.161 design C (his button, 7 Dec 10:35; docs/design/system-notices-2026-12-06/after-c.html). His 6 Dec Income-Zen state is put
-    // into the private copy: five of his messages held for his judgement and two helpers stuck on the same start question.
+    // S2.161 design C (his button, 7 Dec 10:35; docs/design/system-notices-2026-12-06/after-c.html). The copy of his Income-Zen chat
+    // still holds his real held messages of 6 Dec; the two stand-in helpers stuck on "Trust this folder?" are put into that chat
+    // as the bridge itself would, with their live prompt ids, so nothing here is closed as stale.
     async run(j, { world, phone, desk }) {
       if (world.paneIds.length < 2) return j.cannot('No two stand-in stuck helpers in this run.');
+      await j.open(phone, '/#bot:' + INCOME);
+      const asks = await phone.evaluate(async () => { try { return (await (await fetch('/api/inbox')).json()).items.map((i) => ({ pane: i.pane?.id, ask: i.ask })); } catch { return []; } });
       const file = path.join(world.dirs.cfg, 'bots', INCOME, 'chat.jsonl'), now = Date.now();
-      const his = ['איפה הם? אני רוצה לראות את אישור העיצוב', 'עיצוב מזעזע', 'בוא נמשיך', 'עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור', 'תחקור אונליין אם צריך'];
-      const rows = [];
-      his.forEach((words, n) => {
-        rows.push({ id: `c23-own${n}`, role: 'operator', origin: 'owner', text: words, at: now - 9 * 3600_000 + n });
-        rows.push({ id: `c23-e${n}`, role: 'start-request', entry: 'waiting', text: '', state: 'open', words, rank: 900 + n, of: `c23-own${n}`, cause: { kind: 'message', of: `c23-own${n}` }, owes: 'reply', ownerAdmissionHold: 'Owner request identity changed after it was saved.', ownerHoldKind: 'judgement', ownerHeldAt: now - 6 * 3600_000, at: now - 9 * 3600_000 + n });
-        rows.push({ id: `c23-card${n}`, role: 'bot', text: '', at: now - 6 * 3600_000 + n, ownerHold: { version: 1, entryId: `c23-e${n}`, messageId: `c23-own${n}`, reason: 'Owner request identity changed after it was saved.', words },
-          question: { text: `I could not start this message of yours: "${words}". The reason: it changed after it was saved, so it no longer matches what you sent. Nothing runs until you choose.`, options: ['Yes, send it anyway', 'No, drop it'], system: true } });
+      const names = ['עותק תצוגה עם יותר ריווח', 'סגנון אחר לתצוגה'];
+      const rows = world.paneIds.slice(0, 2).map((pane, n) => {
+        const ask = asks.find((a) => a.pane === pane)?.ask || {};
+        const options = (ask.options || []).map((o, i) => (typeof o === 'string' ? { key: String(i + 1), label: o } : { key: String(o.key ?? i + 1), label: String(o.label ?? o) }));
+        return { id: 'c23-t' + n, role: 'terminal-ask', pane, label: 'נועם: ' + names[n], cardName: names[n], askId: ask.id || 'c23-ask' + n, kind: ask.kind || 'permission', promptState: 'active', at: now - 129 * 60_000 + n,
+          text: ask.title || 'Trust this folder?', options: options.length ? options : [{ key: '1', label: 'Trust and continue' }, { key: '2', label: 'Back to Agent Command Center' }] };
       });
-      const asks = [['נועם: יותר ריווח. Own ONLY a NEW spaced preview copy', 'עותק תצוגה עם יותר ריווח'], ['נועם: לא, הסגנון עדיין לא מתאים', 'סגנון אחר לתצוגה']];
-      world.paneIds.slice(0, 2).forEach((pane, n) => rows.push({ id: `c23-t${n}`, role: 'terminal-ask', pane, label: asks[n][0], cardName: asks[n][1], askId: `c23-ask${n}`, kind: 'permission', promptState: 'active', at: now - 129 * 60_000 + n,
-        text: 'Trust this folder?', detail: 'Folder: the project folder.', options: [{ key: '1', label: 'Trust and continue' }, { key: '2', label: 'Back to Agent Command Center' }, { key: 'stop', label: 'Stop this helper' }] }));
-      rows.push({ id: 'c23-r1', role: 'reminder', pane: world.paneIds[0], card: 'c23-t0', at: now - 93 * 60_000, text: `Still waiting for your answer after 36 minutes: terminal "${asks[0][0]}" asks "Trust this folder?"` });
+      j.expect(asks.filter((a) => world.paneIds.includes(a.pane) && a.ask?.id).length === 2, 'The two stuck helpers report their live start question.', 'The stand-in helpers did not report a live start question.');
       fs.appendFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-      await j.open(phone, `/#bot:${INCOME}`);
+      const held = world.chatRows(INCOME).filter((r) => r.ownerHold && r.question && !world.chatRows(INCOME).some((x) => x.answerTo === r.id)).length;
+      await j.open(phone, '/#bot:' + INCOME);
       const rest = phone.locator('.wait-home .wm-rest');
-      j.expect(await j.until(() => rest.count().then((n) => n > 0), 8000) && (await rest.innerText()).includes('2 מחכים לך'), 'At rest one quiet line above the message box says "2 מחכים לך".', 'There is no single "2 מחכים לך" line above the message box.');
+      const matters = 1 + (held ? 1 : 0);
+      j.expect(await j.until(() => rest.innerText().then((t) => t.includes(matters + ' מחכים לך'), () => false), 10000), 'At rest one quiet line above the message box says "' + matters + ' מחכים לך" (helpers as one, his ' + held + ' held messages as one).', 'There is no single "' + matters + ' מחכים לך" line above the message box.');
       j.expect(!(await phone.locator('.bot-feed .bot-question:not(.answered), .bot-feed .bot-term-ask:not(.ended), .bot-feed .bot-reminder').count()), 'Nothing that waits for him sits in the conversation.', 'Waiting cards or reminders still sit in the conversation.');
       await j.see(phone, 'calm-rest', { bot: INCOME, phoneChat: true });
-      await j.press(phone, rest, '"2 מחכים לך"');
-      const say = phone.locator('.wm-say');
-      j.expect((await say.innerText().catch(() => '')).includes('2 עוזרים מחכים לאישור שלך כדי להתחיל'), 'Opened, it shows one matter: "2 עוזרים מחכים לאישור שלך כדי להתחיל".', 'Opened, it does not show the two helpers as one matter.');
-      j.expect((await phone.locator('.wm-two button').count()) === 2, 'Two buttons.', 'The matter does not show exactly two buttons.');
+      await j.press(phone, rest, '"' + matters + ' מחכים לך"');
+      const say = phone.locator('.wait-home .wm-say');
+      j.expect(/2 עוזרים מחכים לאישור שלך כדי להתחיל/.test(await say.innerText().catch(() => '')), 'Opened, it shows one matter: "2 עוזרים מחכים לאישור שלך כדי להתחיל".', 'Opened, it does not show the two helpers as one matter.');
+      j.expect((await phone.locator('.wait-home .wm-two button').count()) === 2, 'Two buttons.', 'The matter does not show exactly two buttons.');
       await j.see(phone, 'calm-open', { bot: INCOME, phoneChat: true });
-      await j.press(phone, phone.locator('[data-wm-nav]').first(), '"הבא"');
-      j.expect((await say.innerText().catch(() => '')).includes('5 הודעות ישנות שלך לא נשלחו לבוט'), 'The next matter: "5 הודעות ישנות שלך לא נשלחו לבוט".', 'The next matter is not his five held messages as one.');
-      await j.see(phone, 'calm-open2', { bot: INCOME, phoneChat: true });
-      await j.press(phone, phone.locator('[data-wm-details]').first(), '"פרטים"');
-      await j.see(phone, 'calm-details', { bot: INCOME, phoneChat: true });
-      await j.open(desk, `/#bot:${INCOME}`);
+      if (held) {
+        await j.press(phone, phone.locator('.wait-home [data-wm-nav]').first(), '"הבא"');
+        j.expect(/\d+ הודעות ישנות שלך לא נשלחו לבוט|הודעה ישנה שלך לא נשלחה לבוט/.test(await say.innerText().catch(() => '')), 'The next matter is his held messages as one.', 'The next matter is not his held messages as one.');
+        await j.see(phone, 'calm-open2', { bot: INCOME, phoneChat: true });
+        await j.press(phone, phone.locator('.wait-home [data-wm-details]').first(), '"פרטים"');
+        await j.see(phone, 'calm-details', { bot: INCOME, phoneChat: true });
+      }
+      await j.open(desk, '/#bot:' + INCOME);
       const deskRest = desk.locator('.wait-home .wm-rest');
       j.expect(await j.until(() => deskRest.count().then((n) => n > 0), 8000), 'The computer shows the same line.', 'The computer does not show the line.');
       await j.see(desk, 'calm-rest-computer', { bot: INCOME });
-      await j.press(desk, deskRest, '"2 מחכים לך" on the computer');
+      await j.press(desk, deskRest, 'the line on the computer');
       await j.see(desk, 'calm-open-computer', { bot: INCOME });
-      await j.press(phone, phone.locator('[data-wm-held="drop"]').first(), '"לבטל את כולן"');
-      const trace = await j.until(() => j.feedHas(phone, '5 ההודעות הישנות בוטלו'), 8000);
-      j.expect(trace, 'His answer leaves one line in the chat: "5 ההודעות הישנות בוטלו".', 'After "לבטל את כולן" no line says what became of his messages.');
-      j.expect(await j.until(() => rest.innerText().then((t) => t.includes('1 מחכה לך'), () => false), 8000), 'The line now says "1 מחכה לך".', 'The count did not go down after his answer.');
-      await j.see(phone, 'calm-after-drop', { bot: INCOME, phoneChat: true });
+      if (held) {
+        await j.press(phone, phone.locator('.wait-home [data-wm-held="drop"]').first(), '"לבטל את כולן"');
+        j.expect(await j.until(() => j.feedHas(phone, 'ההודעות הישנות בוטלו').then((ok) => ok || j.feedHas(phone, 'בוטלה ולא תישלח')), 10000), 'His answer leaves one line in the chat.', 'After "לבטל את כולן" no line says what became of his messages.');
+        j.expect(await j.until(async () => (await rest.innerText().catch(() => '')).includes('1 מחכה לך') || ((await phone.locator('.wait-home .wm-sheet').count()) > 0 && !(await phone.locator('.wait-home .wm-pos').count())), 10000), 'One matter is left (the line says "1 מחכה לך", or the open sheet has no "מתוך").', 'The count did not go down after his answer.');
+        await j.see(phone, 'calm-after-drop', { bot: INCOME, phoneChat: true });
+      }
       const before = world.daemonRequests().length;
-      await j.press(phone, rest, '"1 מחכה לך"');
-      await j.press(phone, phone.locator('[data-wm-go]').first(), '"לאשר לשניהם"');
-      const sent = await j.until(() => world.daemonRequests().slice(before).filter((r) => r?.type === 'writeStartupMenuInput' || r?.type === 'writeInput' || r?.type === 'input').length >= 2, 10000);
+      if (!(await phone.locator('.wait-home [data-wm-go]').count())) await j.press(phone, rest, 'the line');
+      await j.press(phone, phone.locator('.wait-home [data-wm-go]').first(), '"לאשר לשניהם"');
+      const sent = await j.until(() => world.daemonRequests().slice(before).filter((r) => r && /input/i.test(String(r.type))).length >= 2, 10000);
       j.expect(sent, 'One tap on "לאשר לשניהם" reaches both helpers.', 'He tapped "לאשר לשניהם" and it did not reach both helpers.');
       await phone.waitForTimeout(1500);
       await j.see(phone, 'calm-after-approve', { bot: INCOME, phoneChat: true });
@@ -512,48 +516,52 @@ export const JOURNEYS = [
   },
   {
     id: 'C24', core: false, size: 'phone', title: 'A question the two buttons cannot express opens as its own card inside the one sheet',
-    // S2.161 decision A (manager, 7 Dec): a bot question with its own-answer box, a terminal's pick-several question and the
-    // TF-220 terminal card open unchanged inside the sheet, one matter at a time; the message box stays reachable.
+    // S2.161 decision A (manager, 7 Dec): a bot question with its own-answer box, a terminal's pick-several question and the TF-220
+    // terminal card open unchanged inside the sheet, one at a time; the message box stays in view. The three cards are added to the
+    // chat on this screen only (pictures and counts; no bridge action is taken on them).
     async run(j, { world, phone }) {
-      if (world.paneIds.length < 2) return j.cannot('No two stand-in helpers in this run.');
-      const file = path.join(world.dirs.cfg, 'bots', INCOME, 'chat.jsonl'), now = Date.now(), [p1, p2] = world.paneIds;
-      const rows = [
+      const now = Date.now();
+      const trust = (n) => ({ id: 'c24-t' + n, role: 'terminal-ask', pane: 'terminal-c24-trust' + n, label: 'נועם: עוזר ' + n, cardName: ['עותק תצוגה עם יותר ריווח', 'סגנון אחר לתצוגה'][n], askId: 'c24-trust' + n, kind: 'permission', promptState: 'active', at: now - 9000 + n,
+        text: 'Trust this folder?', options: [{ key: '1', label: 'Trust and continue' }, { key: '2', label: 'Back to Agent Command Center' }, { key: 'stop', label: 'Stop this helper' }] });
+      const extra = [trust(0), trust(1),
         { id: 'c24-q', role: 'bot', text: '', at: now - 3000, question: { text: 'איזה כיוון עיצוב להמשיך?', options: ['הכהה המרווח', 'הבהיר', 'אחר'], recommended: 0 } },
-        { id: 'c24-multi', role: 'terminal-ask', pane: p1, label: 'נועם: תבדוק את דף ההכנסות', cardName: 'בדיקת דף ההכנסות', askId: 'c24-ask-multi', kind: 'question', promptState: 'active', at: now - 2000,
+        { id: 'c24-multi', role: 'terminal-ask', pane: 'terminal-c24-multi', label: 'נועם: תבדוק את דף ההכנסות', cardName: 'בדיקת דף ההכנסות', askId: 'c24-ask-multi', kind: 'question', promptState: 'active', at: now - 2000,
           text: 'Which checks should run?', multiSelect: true, options: [{ key: '1', label: 'Phone layout' }, { key: '2', label: 'Desktop layout' }, { key: '3', label: 'Hebrew text' }],
           rewrite: { text: 'אילו בדיקות להריץ?', options: [{ key: '1', label: 'תצוגת טלפון' }, { key: '2', label: 'תצוגת מחשב' }, { key: '3', label: 'טקסט בעברית' }] } },
-        { id: 'c24-tf220', role: 'terminal-ask', pane: p2, label: 'נועם: תעדכן את הגרף', cardName: 'עדכון הגרף', askId: 'c24-ask-perm', kind: 'permission', promptState: 'active', at: now - 1000,
+        { id: 'c24-tf220', role: 'terminal-ask', pane: 'terminal-c24-perm', label: 'נועם: תעדכן את הגרף', cardName: 'עדכון הגרף', askId: 'c24-ask-perm', kind: 'permission', promptState: 'active', at: now - 1000,
           text: 'Allow edit of chart.js?', detail: 'Edits the chart file in the project.', options: [{ key: 'yes', label: 'Yes, proceed' }, { key: 'no', label: 'No' }],
           rewrite: { text: 'לאשר לעוזר לערוך את קובץ הגרף?', options: [{ key: 'yes', label: 'כן, להמשיך' }, { key: 'no', label: 'לא' }] } },
       ];
-      fs.appendFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-      await j.open(phone, `/#bot:${INCOME}`);
-      const rest = phone.locator('.wait-home .wm-rest');
-      j.expect(await j.until(() => rest.count().then((n) => n > 0), 8000), 'One line above the message box.', 'There is no waiting line above the message box.');
-      await j.press(phone, rest, 'the waiting line');
-      const measure = () => phone.evaluate(() => {
-        const s = document.querySelector('.wait-home .wm-sheet'); if (!s) return null;
-        const words = (s.innerText || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-        const buttons = [...s.querySelectorAll('button, a[href]')].filter((b) => b.getClientRects().length).length;
-        const r = s.getBoundingClientRect(), box = document.querySelector('.composer textarea')?.getBoundingClientRect();
-        return { words, buttons, sheetHeight: Math.round(r.height), viewport: innerHeight, boxVisible: !!box && box.bottom <= innerHeight + 1 && box.top >= r.bottom - 1 };
-      });
-      const counts = {};
-      for (const [want, label] of [['.wm-two', 'two-buttons'], ['[data-qid="c24-q"]', 'question-own-answer'], ['[data-term-ask="c24-multi"]', 'pick-several'], ['[data-term-ask="c24-tf220"]', 'tf220']]) {
-        for (let i = 0; i < 10 && !(await phone.locator(`.wait-home ${want}`).count()); i++) {
-          const next = phone.locator('.wait-home [data-wm-nav]').first();
-          const pos = await phone.locator('.wait-home .wm-pos').innerText().catch(() => '');
-          const [, at, of] = /(\d+)\D+(\d+)/.exec(pos) || [];
-          if (Number(at) < Number(of)) await next.click().catch(() => {}); else { await phone.locator('.wait-home [data-wm-close]').click().catch(() => {}); await rest.click().catch(() => {}); }
-          await phone.waitForTimeout(400);
+      await phone.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const data = await r.json(); if (data?.bot?.id === INCOME) data.messages = [...(data.messages || []), ...extra]; await route.fulfill({ response: r, json: data }); } catch { await route.continue().catch(() => {}); } });
+      try {
+        await j.open(phone, '/#bot:' + INCOME);
+        const rest = phone.locator('.wait-home .wm-rest');
+        j.expect(await j.until(() => rest.count().then((n) => n > 0), 8000), 'One line above the message box.', 'There is no waiting line above the message box.');
+        await rest.click();
+        const measure = () => phone.evaluate(() => {
+          const s = document.querySelector('.wait-home .wm-sheet'); if (!s) return null;
+          const words = (s.innerText || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+          const buttons = [...s.querySelectorAll('button, a[href]')].filter((b) => b.getClientRects().length).length;
+          const r = s.getBoundingClientRect(), box = document.querySelector('.bot-composer .stack textarea')?.getBoundingClientRect();
+          return { words, buttons, sheetHeight: Math.round(r.height), viewport: innerHeight, boxVisible: !!box && box.bottom <= innerHeight + 1 && box.top >= r.bottom - 1 };
+        });
+        const counts = {};
+        for (const [want, label] of [['.wm-two', 'two-buttons'], ['[data-qid="c24-q"]', 'question-own-answer'], ['[data-term-ask="c24-multi"]', 'pick-several'], ['[data-term-ask="c24-tf220"]', 'tf220']]) {
+          for (let i = 0; i < 12 && !(await phone.locator('.wait-home ' + want).count()); i++) {
+            const pos = await phone.locator('.wait-home .wm-pos').innerText().catch(() => '');
+            const [, at, of] = /(\d+)\D+(\d+)/.exec(pos) || [];
+            if (Number(at) < Number(of)) await phone.locator('.wait-home [data-wm-nav]').first().click().catch(() => {});
+            else { await phone.locator('.wait-home [data-wm-close]').click().catch(() => {}); await rest.click().catch(() => {}); }
+            await phone.waitForTimeout(500);
+          }
+          const found = (await phone.locator('.wait-home ' + want).count()) > 0;
+          j.expect(found, 'The sheet shows ' + label + '.', 'The sheet never showed ' + label + '.');
+          counts[label] = await measure();
+          j.expect(counts[label]?.boxVisible, label + ': the message box stays in view below the sheet (sheet ' + counts[label]?.sheetHeight + 'px of ' + counts[label]?.viewport + 'px).', label + ': the sheet pushes the message box out of view.');
+          await j.shotNow(phone, 'sheet-' + label);
         }
-        const found = (await phone.locator(`.wait-home ${want}`).count()) > 0;
-        j.expect(found, `The sheet shows ${label}.`, `The sheet never showed ${label}.`);
-        counts[label] = await measure();
-        j.expect(counts[label]?.boxVisible, `${label}: the message box stays in view below the sheet (sheet ${counts[label]?.sheetHeight}px of ${counts[label]?.viewport}px).`, `${label}: the sheet pushes the message box out of view.`);
-        await j.see(phone, `sheet-${label}`, { bot: INCOME, phoneChat: true });
-      }
-      j.expect(true, `Counts: ${JSON.stringify(counts)}`, '');
+        j.expect(true, 'Counts per sheet: ' + JSON.stringify(counts), '');
+      } finally { await phone.unroute('**/api/bot?*').catch(() => {}); }
       j.decisive('sheet-question-own-answer');
     },
   },
