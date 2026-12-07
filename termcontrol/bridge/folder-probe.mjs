@@ -74,6 +74,13 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
   const mountsNow = () => { if (!mountList || now() - mountsAt > 5000) { mountList = mounts(); mountsAt = now(); } return mountList; };
   const mountFor = (p) => mountOf(p, mountsNow());
   const isHung = (p) => { const until = hungUntil.get(mountFor(p)); return !!until && until > now(); };
+  // A drive that starts not answering is told once to whoever listens (bot-preflight.mjs: every bot using it gets one line).
+  const listeners = new Set();
+  const markHung = (mount) => {
+    const was = (hungUntil.get(mount) || 0) > now();
+    hungUntil.set(mount, now() + hungMs);
+    if (!was) for (const fn of listeners) { try { fn(mount); } catch { /* a listener never stops the marking */ } }
+  };
   const keptValue = (op, life = freshMs) => { const e = kept.get(keyOf(op)); return e && now() - e.at < life ? e : undefined; };
 
   /** Asks the helper for whatever is not known yet; never waits longer than the time limit per drive. */
@@ -100,7 +107,7 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
       const job = limited.finally(() => clearTimeout(timer)).then((answers) => {
         still.forEach((op, i) => { if (!once(op)) kept.set(keyOf(op), { at: now(), value: answers?.[i] ?? null }); else op.answer = answers?.[i] ?? null; });
         hungUntil.delete(mount);
-      }, (error) => { if (!(error instanceof SlowStart)) hungUntil.set(mount, now() + hungMs); });
+      }, (error) => { if (!(error instanceof SlowStart)) markHung(mount); });
       asking.set(mount, job);
       try { await job; } finally { if (asking.get(mount) === job) asking.delete(mount); }
     }));
@@ -114,11 +121,12 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
   function lookFirst(ops, { limit = timeoutMs, markOnTimeout = true } = {}) {
     mountList = mounts(); mountsAt = now();
     const todo = ops.filter((op) => !isHung(subjectOf(op)));
-    if (!todo.length) return;
+    if (!todo.length) return null;
     const r = firstTouch(todo, limit);
-    if (r.timedOut) { if (markOnTimeout) for (const op of todo) hungUntil.set(mountFor(subjectOf(op)), now() + hungMs); return; }
-    if (!r.answers) return;
+    if (r.timedOut) { if (markOnTimeout) for (const op of todo) markHung(mountFor(subjectOf(op))); return r; }
+    if (!r.answers) return r;
     todo.forEach((op, i) => kept.set(keyOf(op), { at: now(), value: r.answers[i] ?? null }));
+    return r;
   }
 
   /**
@@ -157,7 +165,16 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
     if (!cwd) return null;
     const full = path.resolve(String(cwd));
     const op = { op: 'git', path: full };
-    if (!keptValue(op)) { const f = fact(full); if (f.state === 'ok' && f.kind === 'dir') lookFirst([op], { limit: 3000, markOnTimeout: false }); }
+    if (!keptValue(op)) {
+      const f = fact(full);
+      // A git that did not answer is either slow or on a drive that stopped answering since the folder was last seen
+      // (a kept "answering" can be up to `freshMs` old). The folder itself is looked at again now: a drive that does not
+      // answer is marked, so no caller waits on it again; a merely slow git marks nothing.
+      if (f.state === 'ok' && f.kind === 'dir' && lookFirst([op], { limit: 3000, markOnTimeout: false })?.timedOut) {
+        kept.delete(keyOf({ op: 'fact', path: full }));
+        lookFirst([{ op: 'fact', path: full }]);
+      }
+    }
     if (isHung(full)) return null;
     return keptValue(op, gitKeepMs)?.value ?? null;
   }
@@ -167,7 +184,14 @@ export function createFolderProbe({ timeoutMs = 1500, startMs = 20000, freshMs =
     // git can take longer than a look at a folder, so it has its own, longer limit: a slow git on a busy computer
     // never marks the drive; a drive that truly stops answering is found by the folder looks (learn) first.
     learnGit: (cwd) => (cwd ? ask([{ op: 'git', path: path.resolve(String(cwd)) }], { timeoutMs: 5000 }) : Promise.resolve([])),
-    learn: (paths, opts) => ask([...new Set(paths.filter(Boolean).map((p) => path.resolve(String(p))))].map((p) => ({ op: 'fact', path: p })), opts),
+    // `fresh`: look again even at a folder seen answering a moment ago (before a turn starts: a drive may have stopped since).
+    learn: (paths, { fresh = false, ...opts } = {}) => {
+      const ops = [...new Set(paths.filter(Boolean).map((p) => path.resolve(String(p))))].map((p) => ({ op: 'fact', path: p }));
+      if (fresh) for (const op of ops) kept.delete(keyOf(op));
+      return ask(ops, opts);
+    },
+    /** fn(mount) is called once each time a drive starts not answering. Returns a function that stops it. */
+    onHung: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** Folders (of the given ones) whose drive is not answering right now. */
     hungOf: (paths) => paths.filter(Boolean).filter((p) => isHung(p)),
     forget: () => { kept.clear(); hungUntil.clear(); },

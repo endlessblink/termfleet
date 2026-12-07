@@ -13,7 +13,8 @@ const botFolders = (bot) => [bot?.cwd, ...(Array.isArray(bot?.extraRoots) ? bot.
 
 /** Lets the helper look at the bot's folders (never waits more than its time limit per drive). */
 export async function learnBotFolders(bot, { folders = sharedFolders } = {}) {
-  await folders.learn(botFolders(bot));
+  // Always a fresh look (S2.164 hole, 7 Dec): a folder seen answering a moment ago may sit on a drive that stopped since.
+  await folders.learn(botFolders(bot), { fresh: true });
   // The project folder's git save state for the hand-over note is warmed in the background after the looks, so a
   // hand-over usually finds it ready (otherwise it is looked at on first touch).
   const f = folders.fact(bot?.cwd);
@@ -23,6 +24,25 @@ export async function learnBotFolders(bot, { folders = sharedFolders } = {}) {
 /** The plain Hebrew line for a bot whose folder does not answer (no path, no codes: just which bot and which folder). */
 export function folderNotAnsweringLine(bot, folder) {
   return `התיקייה "${path.basename(folder) || folder}" של הבוט ${bot.name} לא עונה כרגע, כנראה שהכונן שלה תקוע. הבוט הזה מחכה עד שהתיקייה תחזור לענות; שאר הבוטים ממשיכים לעבוד כרגיל.`;
+}
+
+/**
+ * S2.164 hole (full usable run, 7 Dec): the Hebrew line above was written only by the check before a turn starts, so a bot
+ * that was already working when its folder's drive stopped answering said nothing about it ("נראה שהבוט נתקע" only).
+ * Now the moment a drive starts not answering, every bot with a folder on it gets that one line, working or not; once per
+ * bot and folder until the drive answers again. Returns a function that stops it.
+ */
+export function tellWhenFoldersHang(bots, { folders = sharedFolders } = {}) {
+  const told = new Set();
+  return folders.onHung(() => {
+    for (const key of [...told]) { const [, folder] = key.split('\u0000'); if (!folders.isHung(folder)) told.delete(key); }
+    for (const bot of bots.list()) {
+      const hung = hungBotFolder(bot, { folders });
+      if (!hung || told.has(`${bot.id}\u0000${hung}`)) continue;
+      told.add(`${bot.id}\u0000${hung}`);
+      try { bots.append(bot.id, { role: 'note', text: folderNotAnsweringLine(bot, hung), folderNotAnswering: true }); } catch { /* the line is a courtesy; the bot's own checks still stop it */ }
+    }
+  });
 }
 
 /** True when the probe has seen the bot's project folder there (a folder, answering). */
