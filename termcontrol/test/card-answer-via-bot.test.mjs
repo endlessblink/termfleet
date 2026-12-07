@@ -8,11 +8,12 @@ const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf
 
 test('an option-less terminal question card carries an answer box, not only a terminal link', () => {
   assert.match(html, /m\.kind==='question'\?`<form class="term-ask-via-bot">/);
-  assert.match(html, /querySelectorAll\('\.term-ask-via-bot'\)/);
+  // S2.161 decision A: the card can sit in the conversation or in the waiting sheet, so it is wired through inCards (both).
+  assert.match(html, /inCards\('\.term-ask-via-bot'\)/);
 });
 
 test('the answer goes to the bot as a normal message naming the terminal and its question', () => {
-  const wired = html.slice(html.indexOf("querySelectorAll('.term-ask-via-bot')"));
+  const wired = html.slice(html.indexOf("inCards('.term-ask-via-bot')"));
   assert.match(wired.slice(0, 1400), /fetch\('\/api\/bot\/send'/);
   assert.match(wired.slice(0, 1400), /m\.label/);
 });
