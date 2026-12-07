@@ -417,4 +417,36 @@ export const JOURNEYS = [
       }
     },
   },
+  {
+    id: 'C22', core: false, size: 'phone', title: 'Clear a long chat from the screen, and bring it back (the bot keeps everything)',
+    // S2.161 design D (his button, 7 Dec): "לנקות את המסך" is the first row of the ⋯ menu.
+    async run(j, { world, phone, desk }) {
+      const recordBefore = world.chatRows(INCOME).length;
+      await j.open(phone, `/#bot:${INCOME}`);
+      const oldLines = await phone.locator('.bot-feed .msg').count();
+      // On the phone the ⋯ in the top bar opens a short list; its "הגדרות הבוט" opens the bot menu (TF-229).
+      await j.press(phone, phone.locator('button.head-more').first(), 'the ⋯ menu');
+      await j.press(phone, phone.locator('.fm-item[data-more="settings"]').first(), '"הגדרות הבוט"');
+      const first = phone.locator('.bot-menu-sheet .menu-item').first();
+      j.expect((await first.innerText().catch(() => '')).includes('לנקות את המסך'), 'The first row of the ⋯ menu is "לנקות את המסך".', 'The ⋯ menu has no "לנקות את המסך" row at the top.');
+      await j.see(phone, 'clear-menu', { bot: INCOME });
+      await j.press(phone, first, '"לנקות את המסך"');
+      const line = phone.locator('.screen-cleared');
+      const cleared = await j.until(() => line.count().then((n) => n > 0), 8000);
+      j.expect(cleared && (await line.innerText()).includes('המסך נוקה · הבוט זוכר הכול'), 'One quiet line says the screen was cleared and the bot remembers everything.', 'After the tap no line says the screen was cleared.');
+      j.expect((await phone.locator('.bot-feed .msg').count()) < Math.max(1, oldLines), 'The old messages leave the screen.', 'The old messages are still on the screen after the tap.');
+      await j.see(phone, 'cleared-phone', { bot: INCOME, phoneChat: true });
+      j.expect(world.chatRows(INCOME).length === recordBefore, 'Nothing is deleted: the conversation record is unchanged.', 'Clearing the screen changed the conversation record.');
+      await phone.reload(); await phone.waitForTimeout(3000);
+      j.expect(await j.until(() => line.count().then((n) => n > 0), 8000), 'After a reload the screen is still clear.', 'A reload brought all the old messages back.');
+      await j.open(desk, `/#bot:${INCOME}`);
+      j.expect(await j.until(() => desk.locator('.screen-cleared').count().then((n) => n > 0), 8000), 'The computer shows the same cleared chat.', 'On the computer the old messages are still there.');
+      await j.see(desk, 'cleared-computer', { bot: INCOME });
+      await j.press(phone, phone.locator('.screen-show-again').first(), '"להציג שוב"');
+      const back = await j.until(() => phone.locator('.bot-feed .msg').count().then((n) => n >= oldLines && n > 0), 8000);
+      j.expect(back && !(await line.count()), '"להציג שוב" brings every message back.', '"להציג שוב" did not bring the messages back.');
+      await j.see(phone, 'shown-again', { bot: INCOME, phoneChat: true });
+      j.decisive('cleared-phone');
+    },
+  },
 ];

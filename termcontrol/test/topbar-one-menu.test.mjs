@@ -73,7 +73,8 @@ test('the chat keeps one "⋯": this bot\'s menu of seven rows, and nothing he c
   assert.equal(head.filter((c) => c === 'bot-menu-button').length, 1);
   await p.locator('.bot-menu-button').click();
   const rows = await visibleText(p, '.bot-menu-sheet .menu-item .menu-label');
-  assert.deepEqual(rows, ['פעילות ואבחון', 'תזמונים', 'זיכרון', 'הגדרות הבוט', 'התראות', 'הצמדה והסתרה'], 'seven rows as drawn (terminal agents shows only when it started some)');
+  // S2.161 design D (his button, 7 Dec): "לנקות את המסך" is the first row, alone above a hairline.
+  assert.deepEqual(rows, ['לנקות את המסך', 'פעילות ואבחון', 'תזמונים', 'זיכרון', 'הגדרות הבוט', 'התראות', 'הצמדה והסתרה'], 'seven rows as drawn (terminal agents shows only when it started some)');
   assert.match(await p.locator('.bot-menu-sheet').innerText(), /הבוט הזה/);
   // Bot settings holds model, name and delete; delete keeps its tap-again confirmation.
   await p.locator('.bot-menu-sheet [data-act=settings]').click();

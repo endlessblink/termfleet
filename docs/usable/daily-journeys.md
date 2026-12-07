@@ -38,6 +38,7 @@ Nothing here is invented. It comes from four sources, all read without changing 
 | C19 | A helper finishes and its result reaches me in the chat | core | The helper's result shows in the chat it was started from. Not automated yet (see below). |
 | C20 | I open a picture or link the bot made (design drafts, book pages) | core | The picture opens on the phone. Not automated yet (see below). |
 | C21 | A project folder's drive stops answering | core | The other bots keep working (their chats open and answer within the usual times), and he is told plainly, in Hebrew, which bot is affected and that its folder is not answering. Added 7 Dec after it happened for real: the D: drive hung and froze every bot and every screen. The run makes only the book bot's stand-in folder hang (a private mount inside the run; no real drive is ever touched). |
+| C22 | Clear a long chat from the screen, and bring it back | extra | "לנקות את המסך" is the first row of the ⋯ menu. After the tap, the old messages leave the screen and one quiet line says "המסך נוקה · הבוט זוכר הכול · להציג שוב". Nothing is deleted from the conversation record. The screen stays clear after a reload and on the computer, and "להציג שוב" brings every message back. Added 7 Dec with the approved design D. |
 
 ## Desktop app journeys
 

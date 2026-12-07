@@ -2297,8 +2297,9 @@ import { handoffHtml } from '/app/handoff-view.mjs';
 import { resolveTerminalState, cleanTerminalHeadline, terminalStatusPresentation, phoneTerminalCss } from '/app/terminal-state.mjs';
 import { renderStartupQuestion, renderStartupSetting } from '/app/startup-questions.mjs';
 import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-what.mjs';
+import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss, setScreenCleared, wireShowAgain } from '/app/clear-screen.mjs';
 {const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
-{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss;document.head.append(st);}
+{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss+clearScreenCss;document.head.append(st);}
 window.__termcontrolApprovedScreens={renderStartupQuestion,renderStartupSetting,renderWhoWorksOnWhatHtml};
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
@@ -4257,7 +4258,7 @@ function botMenu(id,bot,state){
   // Approved top bar and menu (rows.html "סרגל ותפריט", his button yes): this bot only, 7 rows in the drawn order. Every option
   // of the old 13 rows keeps a door: diagnostics behind "activity and diagnostics", model, name and delete behind "bot settings",
   // pin and hide behind their row; light/dark and the browser moved to general settings and the bots list.
-  const menu=()=>`<div class="sheet-grab" aria-hidden="true"></div><div class="sheet-section">${esc(ui('This bot','הבוט הזה'))}</div>`
+  const menu=()=>`<div class="sheet-grab" aria-hidden="true"></div>${clearScreenRowHtml()}<div class="sheet-section">${esc(ui('This bot','הבוט הזה'))}</div>`
     +item('activity',ui('Activity and diagnostics','פעילות ואבחון'))
     +(helpers.length?item('agents',ui('Terminals it started','טרמינלים שהפעיל'),String(helpers.length)):'')
     +item('schedule',ui('Schedules','תזמונים'),state.schedules?.length?String(state.schedules.length):'')
@@ -4281,6 +4282,7 @@ function botMenu(id,bot,state){
     if(e.target.closest('.sheet-list a'))return close();
     const act=e.target.closest('[data-act]')?.dataset.act;if(!act)return;
     if(act==='back')return show('menu');
+    if(act==='clear-screen'){close();return state.clearScreen?.();}   // S2.161 design D (clear-screen.mjs)
     if(act==='agents' || act==='settings' || act==='pinhide')return show(act);
     if(act==='activity' && state.diagnostic)return show(act);   // with nothing to diagnose, the row opens the activity itself
     if(act==='activity' || act==='activity-log'){close();return botActivityDialog(id,bot?.name || '');}
@@ -5334,7 +5336,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     // Owner removed Requests from bot chats; keep ledger data and reply Details.
     clearSideAsks();
     const asksMarkup=helpersMarkup+schedulesMarkup;if(routinesLine.dataset.asks!==asksMarkup){routinesLine.dataset.asks=asksMarkup;routinesLine.innerHTML=asksMarkup;}
-    Object.assign(headState,{asks:visibleAsks(data.asks,schedules.map(r=>r.text)),helpers,schedules});
+    Object.assign(headState,{asks:visibleAsks(data.asks,schedules.map(r=>r.text)),helpers,schedules,clearScreen:async()=>{try{await setScreenCleared(id,true);}catch(e){note(e.message,true);}render();}});
     showUnanswered(data.messages,data.questionDismissal===true);
     showAttention(bot,data.messages);
     headState.diagnostic=currentDiagnostic;
@@ -5357,7 +5359,9 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     // His answer to a question card is shown inside the folded card line, so the same words are not drawn again as a message.
     const foldedAnswers=new Set(data.messages.filter(m=>m.role==='bot' && m.question && !m.repeated).map(m=>m.id));
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));
-    const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(data.messages)))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
+    // S2.161 design D: a cleared chat draws only what came after the mark; open question cards and open terminal asks always stay.
+    const openMatters=new Set([...internalQuestionIds,...data.messages.filter(m=>m.role==='terminal-ask' && !m.settled).map(m=>m.id)]);
+    const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(visibleAfterClear(data.messages,data.screenClearedAt,openMatters))))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
     const activityLabel=t=>{const s=cleanNarration(t);return s==='Thinking'?ui('Thinking','חושב'):s==='Working'?ui('Working','עובד'):s==='Reading files'?ui('Reading files','קורא קבצים'):s==='Searching the web'?ui('Searching the web','מחפש ברשת'):s==='Using the browser'?ui('Using the browser','משתמש בדפדפן'):s==='Checking something'?ui('Checking details','בודק פרטים'):s==='Checking who is working'?ui('Checking who is working','בודק מי עובד'):s==='Starting a terminal agent'?ui('Starting a terminal agent','פותח סוכן מסוף'):s==='Reading a terminal agent'?ui('Reading terminal result','קורא מסוכן מסוף'):s==='Sending to a terminal agent'?ui('Sending to terminal agent','שולח לסוכן מסוף'):s==='Checking the app in a browser'?ui('Checking the app in a browser','בודק את האפליקציה בדפדפן'):s==='Running tests'?ui('Running tests','מריץ בדיקות'):s==='Building and checking code'?ui('Building and checking code','בונה ובודק קוד'):s==='Installing packages'?ui('Installing packages','מתקין חבילות'):s==='Checking project changes'?ui('Checking project changes','בודק שינויים בפרויקט'):s==='Saving project changes'?ui('Saving project changes','שומר שינויים'):s==='Searching project files'?ui('Searching project files','מחפש בקבצי הפרויקט'):s==='Reading project files'?ui('Reading project files','קורא קבצי פרויקט'):s==='Checking a web page or service'?ui('Checking a web page or service','בודק שירות או דף אינטרנט'):s==='Running a script'?ui('Running a script','מריץ סקריפט'):s;};
     let html=folded.map(m=>{
       // Durable resolution audits feed question reconciliation, not the conversation.
@@ -5392,6 +5396,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.liveHelpers?.length)return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))} <button type="button" class="bot-stop-helpers" data-stop-helpers>${esc(ui('Stop terminals too','עצור גם טרמינלים'))}</button></div>`;
       return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))}</div>`;
     }).join('')+runningCardsHtml(bot.helpers,{ui:cui})+openQuestionsHtml+pinnedTermAsks(data.messages)+(bot.proposedProfile?`<div class="bot-suggest" role="status"><p>${esc(ui(`${bot.name} suggests its job and rules, from your chat:`,`${bot.name} מציע תפקיד וכללים, מתוך השיחה:`))}</p><p dir="auto"><b>${esc(ui('Job: ','תפקיד: '))}</b>${esc(bot.proposedProfile.job)}</p>${bot.proposedProfile.rules?`<p dir="auto" style="white-space:pre-line"><b>${esc(ui('Rules: ','כללים: '))}</b>${esc(bot.proposedProfile.rules)}</p>`:''}<span class="bot-actions"><button type="button" class="primary" data-profile="accept">${ui('Use these','להשתמש בהם')}</button><button type="button" data-profile="edit">${ui('Edit','עריכה')}</button><button type="button" data-profile="dismiss">${ui('Not now','לא עכשיו')}</button></span></div>`:'')+pendingSends.map((e,i)=>`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${e.state==='failed'?`${esc((e.uncertain?ui('Delivery not confirmed','המסירה לא אושרה'):ui('Not sent','לא נשלח'))+(e.error?` (${e.error})`:''))}<button type="button" data-resend>${ui('Resend','שליחה חוזרת')}</button>${e.uncertain || e.images?.length || e.files?.length || e.answerTo || e.listTo?'':`<button type="button" data-edit>${ui('Edit','עריכה')}</button>`}<button type="button" data-discard>${ui('Discard','ביטול')}</button>`:esc(ui('Sending…','שולח…'))}</div></div>`).join('')+`<div class="busyline${bot.state==='working' || awaitingReply?'':' idle'}" role="status"${bot.state==='working' || awaitingReply?'':' aria-hidden="true"'}><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${bot.state!=='working' && awaitingReply?esc(cui('Working…','עובד…')):bot.state==='working'?esc((bot.activity?activityLabel(bot.activity):'') || cui('Thinking','חושב'))+stepFor(bot.activitySince,cui,bot.lastEventAt):''}</span></div>`;
+    if(data.screenClearedAt){html=clearedLineHtml()+html;wireShowAgain(main,()=>id,render);}
     // Never redraw under an open message menu: it would close it (Noam: "keeps closing by itself").
     // ...nor under a card answer being written (it would wipe the words and the phone keyboard).
     const writing=Boolean(document.activeElement?.matches?.('.qform textarea')) || [...main.querySelectorAll('.bot-q-write:not([hidden]) textarea:not(:disabled)')].some(t=>t.value.trim() || document.activeElement===t) || Boolean(document.activeElement?.closest?.('.bot-list:not(.sent)') && document.activeElement.matches('textarea,input.bot-list-note'));

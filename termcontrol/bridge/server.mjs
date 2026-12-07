@@ -15,6 +15,7 @@ import { validIds, clearEvents } from './request-clear.mjs';
 import { parseLines } from './chat-store.mjs';
 import { readBotArtifact } from './bot-artifacts.mjs';
 import { projectBotViewLinks } from './bot-view-links.mjs';
+import { screenRoute } from './bot-screen-clear.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1744,6 +1745,11 @@ const handle = async (req, res) => {
     // When the hold ends: the latest reset time among the windows that reached 85% and are still running (from Claude's own report).
     const holdUntil = Math.max(0, ...Object.values(status.quota?.latch?.windows || {}).map((w) => Number(w.resetAt) || 0).filter((t) => t > Date.now())) || null;
     return json(res, 200, { allowed: Boolean(grant), until: grant?.until || null, holdUntil, usage: status.quota?.reason || null, lastRefusal: status.recent.filter(entry => entry.outcome === 'denied').at(-1) || null });
+  }
+  // S2.161 design D: "לנקות את המסך" sets or removes this chat's cleared-at mark (view state only, bot-screen-clear.mjs).
+  if (url.pathname === '/api/bot/screen' && req.method === 'POST') {
+    let body; try { body = await readJson(req, 4 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    const done = screenRoute(bots, body); return json(res, done.status, done.body);
   }
   if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/stop-helpers', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;

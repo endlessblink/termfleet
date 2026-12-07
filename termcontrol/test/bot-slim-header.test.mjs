@@ -41,7 +41,8 @@ test('a bot chat opens with a one-line header and a menu that keeps every option
     await p.waitForSelector('.bot-menu-sheet[open]');
     const items = await p.$$eval('.bot-menu-sheet .menu-item .menu-label', (els) => els.map((e) => e.textContent));
     // The approved 7-row menu (rows.html "סרגל ותפריט"); terminal agents shows only once the bot started some.
-    assert.deepEqual(items, ['Activity and diagnostics', 'Schedules', 'Memory', 'Bot settings', 'Notifications', 'Pin and hide']);
+    // S2.161 design D (his button, 7 Dec): "לנקות את המסך" is the first row, drawn in Hebrew only.
+    assert.deepEqual(items, ['לנקות את המסך', 'Activity and diagnostics', 'Schedules', 'Memory', 'Bot settings', 'Notifications', 'Pin and hide']);
     // Light or dark moved to general settings, opened from the bots list; it still works.
     // Edit bot opens the same editor the old button opened, from bot settings.
     await p.click('.bot-menu-sheet [data-act=settings]'); await p.click('.bot-menu-sheet [data-act=edit]');
