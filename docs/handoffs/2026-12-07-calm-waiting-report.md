@@ -60,10 +60,10 @@ Built counts:
 
 | Sheet | Picture | Words | Buttons and links | Sheet height (screen 915 px) | Message box in view |
 |---|---|---|---|---|---|
-| Two-button matter | [built](2026-12-07-calm-waiting/built-C24-sheet-two-buttons-phone.png) | 16 | 5 | 178 px | yes |
-| Bot question with own answer | [built](2026-12-07-calm-waiting/built-C24-sheet-question-own-answer-phone.png) | 19 | 9 | 290 px | yes |
+| Two-button matter | [built](2026-12-07-calm-waiting/built-C24-sheet-two-buttons-phone.png) | 16 | 5 | 182 px | yes |
+| Bot question with own answer | [built](2026-12-07-calm-waiting/built-C24-sheet-question-own-answer-phone.png) | 19 | 9 | 294 px | yes |
 | Terminal pick-several question | [built](2026-12-07-calm-waiting/built-C24-sheet-pick-several-phone.png) | 26 | 7 | 560 px | yes |
-| TF-220 terminal card | [built](2026-12-07-calm-waiting/built-C24-sheet-tf220-phone.png) | 15 | 5 | 342 px | yes |
+| TF-220 terminal card | [built](2026-12-07-calm-waiting/built-C24-sheet-tf220-phone.png) | 15 | 5 | 346 px | yes |
 
 The sheet stops at the lower of 62% of the screen and 560 px, and scrolls inside itself. Its bottom row ("מתוך", "הבא", ✕) stays pinned at the sheet's bottom.
 
@@ -85,7 +85,9 @@ The sheet stops at the lower of 62% of the screen and 560 px, and scrolls inside
   - the folder path.
 
   That screen is not a chat and is not in design C. Wording it is a separate piece.
-- **C12** (two bots working): see below.
+- **C12** (two bots working): passes.
+  - Before: a working bot that also had something waiting showed only "needs you".
+  - Now the row says it works, with its count beside it (this showed up once the count was on the row).
 
 ## What changed beyond where the older tests look
 
@@ -106,3 +108,22 @@ Product parts added so nothing approved is lost:
 - "Remove" and "Clear listed questions" (were in the old questions list).
 - Opening a chat from a notification or a "waiting for you" row opens the sheet at that question and focuses its card, as the conversation did before.
 - The question's links ("Open to compare", one per answer) stay inside the card itself.
+
+## Proof
+
+- `termcontrol/test/calm-waiting.test.mjs`, 7 tests. All 7 failed by assertion on f3a53e8ef ([proof-test-on-f3a53e8ef.txt](2026-12-07-calm-waiting/proof-test-on-f3a53e8ef.txt)) and pass here. They cover:
+  - the one line and one matter at a time, with the exact sentences, 2 buttons and the "1 מתוך 2 · הבא › · פרטים · ✕" row;
+  - Hebrew by kind;
+  - traces and stale failures;
+  - one count shared by the chat, the bots list and "מחכה לך";
+  - send all / drop all (each held message given to the bot once, in his order; one line);
+  - the bot's history: messages, the core view and the hand-over note are identical before and after the screen is drawn, and the core read never carries the count.
+- `termcontrol/test/sheet-card-styles.test.mjs`: the card styles are mirrored onto the sheet.
+- Older tests moved to the sheet (list above): in the private box, every moved file passes except two that are already on the known-failures list (internal-message-ui, which also fails on f3a53e8ef).
+- Full private check: reported separately on the final commit.
+
+## Not done here
+
+- Not shipped, not pushed.
+- The Terminals tab's helper card in Hebrew (C08's 13 screen lines) is a separate piece and needs its own design.
+- The skill-instruction block in his chat keeps its original English text by its approved design (R-35695).
