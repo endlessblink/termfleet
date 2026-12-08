@@ -1,0 +1,173 @@
+// agentd behaviour, end to end through its HTTP API, with stand-in engines (no AI, no network, no account use).
+// The real record writer, the real tool server and real child processes are used.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, chmod, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startService } from '../server.mjs';
+
+const FAKE_CLAUDE = new URL('./fake-claude.mjs', import.meta.url).pathname;
+const FAKE_CODEX = new URL('./fake-codex.mjs', import.meta.url).pathname;
+await chmod(FAKE_CLAUDE, 0o755);
+await chmod(FAKE_CODEX, 0o755);
+process.env.AGENTD_CLAUDE_BIN = FAKE_CLAUDE;
+process.env.AGENTD_CODEX_BIN = FAKE_CODEX;
+
+async function setup(agents) {
+  const root = await mkdtemp(join(tmpdir(), 'agentd-test-'));
+  const configDir = join(root, 'config'), stateDir = join(root, 'state');
+  await mkdir(configDir, { recursive: true });
+  for (const a of agents) await mkdir(a.cwd ?? join(root, a.id), { recursive: true });
+  const list = agents.map(a => ({ name: a.id, engine: 'claude', rules: 'כתוב בעברית', ...a, cwd: a.cwd ?? join(root, a.id) }));
+  await writeFile(join(configDir, 'agents.json'), JSON.stringify({ agents: list }));
+  return { root, configDir, stateDir, list };
+}
+
+async function boot(env) {
+  const service = await startService({ configDir: env.configDir, stateDir: env.stateDir, port: 0 });
+  const api = async (method, path, body, token = service.ownerToken) => {
+    const res = await fetch(service.url + path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() };
+  };
+  return { service, api };
+}
+
+async function until(check, ms = 8000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) throw new Error('timed out waiting');
+    await new Promise(r => setTimeout(r, 50));
+  }
+}
+
+const chat = async (api, id) => (await api('GET', `/api/agents/${id}/chat`)).body;
+
+test('a message gets an answer, the message closes, and the status shows life at once', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    const sent = await api('POST', '/api/agents/story/messages', { text: 'שלום' });
+    assert.equal(sent.status, 200);
+    const now = (await api('GET', '/api/agents')).body.agents[0];
+    assert.notEqual(now.status.kind, 'idle', 'he sees it was taken before any answer');
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.some(i => i.role === 'agent') && c; });
+    const mine = view.items.find(i => i.role === 'me');
+    assert.equal(mine.text, 'שלום');
+    await until(async () => (await chat(api, 'story')).items.find(i => i.role === 'me').state === 'closed');
+    assert.match(view.items.find(i => i.role === 'agent').text, /ענית: שלום/);
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].status.kind === 'idle');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('messages sent while it works go into one next turn, numbered (T1)', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'SLOW ראשון' });
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].working);
+    await api('POST', '/api/agents/story/messages', { text: 'שני' });
+    await api('POST', '/api/agents/story/messages', { text: 'שלישי' });
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.filter(i => i.role === 'agent').length >= 2 && c; });
+    const answers = view.items.filter(i => i.role === 'agent');
+    assert.equal(answers.length, 2);
+    assert.match(answers[1].text, /\(1\) שני/);
+    assert.match(answers[1].text, /\(2\) שלישי/);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('asking Noam is a defined tool: a card with options, then his answer goes back to the agent', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'ASK תכין כפולה' });
+    const question = await until(async () => (await chat(api, 'story')).items.find(i => i.role === 'question'));
+    assert.deepEqual(question.options, ['גרסה 1', 'גרסה 2']);
+    assert.equal(question.open, true);
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].status.kind === 'needs-you');
+    const answered = await api('POST', '/api/agents/story/answers', { question: question.id, text: 'גרסה 2' });
+    assert.equal(answered.status, 200);
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.filter(i => i.role === 'agent').length >= 2 && c; });
+    assert.match(view.items.filter(i => i.role === 'agent')[1].text, /גרסה 2/);
+    const q = view.items.find(i => i.role === 'question');
+    assert.equal(q.open, false);
+    assert.equal(q.answer, 'גרסה 2');
+    const twice = await api('POST', '/api/agents/story/answers', { question: question.id, text: 'גרסה 1' });
+    assert.equal(twice.status, 400, 'a question is answered once');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('an engine that stops mid-turn is run once more, told to check what was done (T7)', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'CRASH תבנה' });
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.some(i => i.role === 'agent') && c; });
+    assert.match(view.items.find(i => i.role === 'agent').text, /cut off/);
+    assert.ok(!view.items.some(i => i.role === 'notice'), 'no failure shown when the second run succeeds');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('a file the agent shows is served to the chat; other files are not', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'FILE תראה' });
+    const answer = await until(async () => (await chat(api, 'story')).items.find(i => i.role === 'agent'));
+    assert.equal(answer.files.length, 1);
+    assert.equal(answer.files[0].caption, 'כפולה 4');
+    const file = await api('GET', `/api/agents/story/file?path=${encodeURIComponent(answer.files[0].path)}`);
+    assert.equal(file.status, 200);
+    const other = await api('GET', `/api/agents/story/file?path=${encodeURIComponent('/etc/passwd')}`);
+    assert.equal(other.status, 404);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('Codex through its app server answers the same way', async () => {
+  const env = await setup([{ id: 'coder', engine: 'codex' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/coder/messages', { text: 'תסדר' });
+    const answer = await until(async () => (await chat(api, 'coder')).items.find(i => i.role === 'agent'));
+    assert.match(answer.text, /קודקס ענה: תסדר/);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('one agent that cannot start does not stop the others', async () => {
+  const env = await setup([{ id: 'broken', engine: 'nope' }, { id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    const list = (await api('GET', '/api/agents')).body;
+    assert.deepEqual(list.agents.map(a => a.id), ['story']);
+    assert.equal(list.failed[0].id, 'broken');
+    await api('POST', '/api/agents/story/messages', { text: 'עובד?' });
+    await until(async () => (await chat(api, 'story')).items.some(i => i.role === 'agent'));
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('a message in flight when the service stops is answered after it starts again', async () => {
+  const env = await setup([{ id: 'story' }]);
+  let { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'SLOW לפני הפעלה מחדש' });
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].working);
+    await service.close();
+    ({ service, api } = await boot(env));
+    const answer = await until(async () => (await chat(api, 'story')).items.find(i => i.role === 'agent'));
+    assert.match(answer.text, /cut off/);
+    assert.equal((await chat(api, 'story')).items.filter(i => i.role === 'me').length, 1, 'his message is not duplicated');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('nothing is served without the owner token', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    assert.equal((await api('GET', '/api/agents', null, 'wrong')).status, 401);
+    assert.equal((await api('GET', '/api/health', null, 'wrong')).status, 200);
+    const tool = await fetch(`${service.url}/internal/tool`, { method: 'POST', body: '{}', headers: { authorization: 'Bearer nope' } });
+    assert.equal(tool.status, 403);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
