@@ -85,6 +85,9 @@ export class Agent extends EventEmitter {
 
   progress(text) {
     if (this.status.kind === 'stalled') this.log('stall-ended', { agent: this.id });
+    // The steps shown beside the chat are only what really happened in this turn, newest last.
+    const steps = this.inFlight?.steps;
+    if (steps && text && steps.at(-1) !== text) { steps.push(text); if (steps.length > 6) steps.shift(); }
     this.setStatus('working', text);
     const now = Date.now();
     // The record keeps the steps, at most one every few seconds; the live line always shows the newest.
@@ -187,7 +190,7 @@ export class Agent extends EventEmitter {
     this.draining = true;
     try {
       const entries = this.queue.splice(0);
-      this.inFlight = { entries, files: [], attempt: 1, startedAt: Date.now() };
+      this.inFlight = { entries, files: [], steps: [], attempt: 1, startedAt: Date.now() };
       this.pendingQuestion = false;
       this.lastProgressAt = 0;
       for (const e of entries.filter(e => e.kind === 'message')) await this.mark(e.id, 'working', 'The agent is working on it');
@@ -283,7 +286,8 @@ export class Agent extends EventEmitter {
 
   summary() {
     return { id: this.id, name: this.config.name || this.id, engine: this.config.engine, engineName: ENGINE_NAMES[this.config.engine] || this.config.engine,
-      status: this.status, queued: this.queue.length, working: Boolean(this.inFlight) };
+      status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
+      startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [] };
   }
 }
 

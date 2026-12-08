@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141413">
+<title>בוטים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Design B, approved by Noam 8 Dec 2026: the chat with a fixed status panel beside it; on the phone the panel is a bar on top that opens on tap. */
+:root{--bg:#141413;--panel:#171716;--raised:#1c1c1a;--bubble:#2a2a27;--line:#262623;--edge:#33332f;--text:#f0eee6;--soft:#b3b2ab;--muted:#a3a29b;--accent:#d97757;--ok:#7fb37a;--ask-bg:#221a16;--ask-edge:#5a3a2c;--ask-text:#e8957a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Heebo,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+.app{height:100dvh;display:flex;flex-direction:row}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.top{height:56px;flex:none;padding:0 28px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.top .name{font-size:17px;font-weight:500}
+.top .engine{font-size:13px;color:var(--muted)}
+.top select{margin-inline-start:auto;background:var(--raised);border:1px solid var(--edge);color:var(--text);border-radius:8px;height:34px;padding:0 10px;font:14px Heebo,sans-serif}
+.chat{flex:1;min-height:0;overflow-y:auto;padding:28px 40px;display:flex;flex-direction:column;gap:18px;overscroll-behavior:contain}
+.me{align-self:flex-start;max-width:min(460px,85%);background:var(--bubble);border-radius:18px 18px 4px 18px;padding:12px 16px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.me-state{align-self:flex-start;margin-top:-12px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.me-state.failed{color:var(--ask-text)}
+.agent{font-size:16px;line-height:1.65;max-width:640px;white-space:pre-wrap;overflow-wrap:anywhere}
+.agent code{background:var(--raised);border-radius:4px;padding:1px 5px;font-size:14px}
+.files{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.files a{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft);text-decoration:none}
+.files img{width:200px;max-width:100%;border-radius:8px;background:var(--bubble);display:block}
+.ask{border:1px solid var(--ask-edge);background:var(--ask-bg);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:640px}
+.ask.closed{border-color:var(--edge);background:var(--raised)}
+.ask .q{font-size:16px;line-height:1.5;white-space:pre-wrap}
+.ask .opts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:44px;border-radius:10px;border:1px solid #55554f;background:none;padding:0 18px;font-weight:500;font-size:15px}
+.btn.primary{border:0;background:var(--accent);color:var(--bg)}
+.ask .answered{font-size:14px;color:var(--soft)}
+.notice{font-size:13px;color:var(--soft);text-align:center;align-self:center;max-width:520px}
+.small-btn{height:32px;border-radius:8px;border:1px solid #44443f;background:none;color:var(--soft);font-size:13px;padding:0 12px}
+.compose{flex:none;padding:12px 40px 22px;display:flex;gap:8px;align-items:flex-end}
+.compose textarea{flex:1;min-height:52px;max-height:200px;resize:none;border-radius:14px;border:1px solid var(--edge);background:var(--raised);color:var(--text);padding:14px 18px;font:16px/1.4 Heebo,sans-serif}
+.compose textarea::placeholder{color:var(--muted)}
+.send{width:52px;height:52px;flex:none;border-radius:14px;border:0;background:var(--accent);color:var(--bg);display:flex;align-items:center;justify-content:center}
+.send:disabled{opacity:.5;cursor:default}
+.side{width:330px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:22px 20px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
+.sec{display:flex;flex-direction:column;gap:10px}
+.label{font-size:13px;color:var(--muted)}
+.now{font-size:16px;font-weight:500;display:flex;align-items:flex-start;gap:8px;line-height:1.4}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--muted);flex:none;margin-top:7px}
+.dot.working{background:var(--accent)}.dot.needs-you{background:var(--ask-text)}.dot.failed,.dot.stalled{background:#c96442}.dot.idle{background:var(--ok)}
+.sub{font-size:13px;color:var(--soft)}
+.step{font-size:14px;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.step .m{width:14px;flex:none;text-align:center}
+.step.done .m{color:var(--ok)}.step.cur{font-weight:500}.step.cur .m{color:var(--accent)}
+.wait{font-size:14px;color:var(--ask-text);background:none;border:0;padding:0;text-align:right}
+.meter{height:6px;border-radius:3px;background:var(--bubble);display:flex;overflow:hidden}
+.meter span{background:var(--soft);border-radius:3px}
+.empty{margin:auto;text-align:center;color:var(--soft);font-size:15px;line-height:1.6;max-width:360px}
+.bar{display:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:899px){
+  .app{flex-direction:column}
+  .side{display:none}
+  .top{padding:0 18px;border-bottom:0}
+  .bar{display:flex;flex:none;margin:0 12px;border-radius:14px;border:1px solid var(--edge);background:var(--raised);padding:12px 14px;flex-direction:column;gap:8px;text-align:right}
+  .bar .now{font-size:14px}
+  .bar .dot{margin-top:5px}
+  .ticks{display:flex;gap:4px;width:100%}
+  .ticks span{flex:1;height:4px;border-radius:2px;background:var(--edge)}
+  .ticks .done{background:var(--ok)}.ticks .cur{background:var(--accent)}
+  .bar-panel{display:none}
+  .open .bar-panel{display:flex;flex-direction:column;gap:18px;padding-top:6px;max-height:45dvh;overflow-y:auto}
+  .app{overflow:hidden}
+  .chat{padding:16px;gap:14px}
+  .me{font-size:15px;max-width:85%}
+  .agent{font-size:15px;line-height:1.6}
+  .compose{padding:8px 14px max(18px,env(safe-area-inset-bottom))}
+  .compose textarea{border-radius:23px;min-height:46px;padding:11px 16px;font-size:16px}
+  .send{width:46px;height:46px;border-radius:23px}
+}
+@media (prefers-reduced-motion:no-preference){.dot.working{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <main class="main">
+    <header class="top">
+      <span class="name" id="name">בוטים</span>
+      <span class="engine" id="engine"></span>
+      <label class="sr" for="pick">בוט</label>
+      <select id="pick" hidden></select>
+    </header>
+    <button class="bar" id="bar" aria-expanded="false" aria-controls="barPanel"></button>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <form class="compose" id="compose">
+      <label class="sr" for="text">הודעה</label>
+      <textarea id="text" rows="1" placeholder="כתוב לבוט…" autocomplete="off"></textarea>
+      <button class="send" id="send" aria-label="שלח"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M7 4L2.5 9 7 14" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
+    </form>
+  </main>
+  <aside class="side" id="side" aria-label="מצב הבוט"></aside>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const S = { agents: [], id: null, items: [], online: true, notices: [], signedOut: false };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+async function api(path, options = {}) {
+  const res = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'content-type': 'application/json', ...(options.headers || {}) } });
+  if (res.status === 401) { S.signedOut = true; render(); throw new Error('signed out'); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || body.message || 'שגיאה');
+  return body;
+}
+const agent = () => S.agents.find(a => a.id === S.id);
+const minutes = since => { const m = Math.max(0, Math.round((Date.now() - since) / 60000)); return m < 1 ? 'פחות מדקה' : m === 1 ? 'דקה' : `${m} דק'`; };
+const clock = at => new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+
+// Plain text with **bold**, `code` and links; everything else stays text (never HTML from the agent).
+function rich(node, text) {
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+)/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) node.append(text.slice(last, m.index));
+    const t = m[0];
+    if (t.startsWith('**')) node.append(el('strong', null, t.slice(2, -2)));
+    else if (t.startsWith('`')) node.append(el('code', null, t.slice(1, -1)));
+    else { const a = el('a', null, t); a.href = t; a.target = '_blank'; a.rel = 'noopener noreferrer'; node.append(a); }
+    last = m.index + t.length;
+  }
+  node.append(text.slice(last));
+  return node;
+}
+
+const STATE_WORDS = { received: 'נשלח', waiting: 'בתור', working: 'עובד על זה', failed: 'לא הצליח' };
+function renderChat() {
+  const box = $('chat'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.replaceChildren();
+  if (S.signedOut) { box.append(el('div', 'empty', 'צריך להיכנס פעם אחת עם הקישור האישי שלך. אחרי זה הדפדפן זוכר.')); return; }
+  if (!S.items.length) { box.append(el('div', 'empty', agent() ? 'אין עדיין הודעות. כתוב לבוט מה לעשות.' : 'טוען…')); return; }
+  for (const item of S.items) {
+    if (item.role === 'me') {
+      box.append(el('div', 'me', item.text));
+      const words = STATE_WORDS[item.state];
+      if (words) {
+        const line = el('div', 'me-state' + (item.state === 'failed' ? ' failed' : ''), words + (item.state === 'failed' && item.reason ? `: ${item.reason}` : ''));
+        if (item.state === 'failed') { const b = el('button', 'small-btn', 'נסה שוב'); b.onclick = () => act('retry', { entry: item.id }); line.append(b); }
+        box.append(line);
+      }
+    } else if (item.role === 'agent') {
+      const div = rich(el('div', 'agent'), item.text || '');
+      if (item.files?.length) {
+        const files = el('div', 'files');
+        for (const f of item.files) {
+          const a = el('a'); a.href = `/api/agents/${encodeURIComponent(S.id)}/file?path=${encodeURIComponent(f.path)}`; a.target = '_blank'; a.rel = 'noopener';
+          if (/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name)) { const img = el('img'); img.src = a.href; img.alt = f.caption || f.name; img.loading = 'lazy'; a.append(img); }
+          a.append(el('span', null, f.caption || f.name)); files.append(a);
+        }
+        div.append(files);
+      }
+      box.append(div);
+    } else if (item.role === 'question') {
+      const card = el('div', 'ask' + (item.open ? '' : ' closed')); card.id = `q-${item.id}`;
+      card.append(el('div', 'q', item.text));
+      if (item.open && item.options?.length) {
+        const opts = el('div', 'opts');
+        item.options.forEach((o, i) => { const b = el('button', 'btn' + (i === 0 ? ' primary' : ''), o); b.onclick = () => act('answers', { question: item.id, text: o }); opts.append(b); });
+        card.append(opts);
+      } else if (item.open) card.append(el('div', 'answered', 'כתוב את התשובה למטה'));
+      if (item.answer) card.append(el('div', 'answered', `ענית: ${item.answer}`));
+      box.append(card);
+    } else if (item.role === 'notice') box.append(el('div', 'notice', item.text));
+  }
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+function nowBlock(a, compact) {
+  const frag = document.createDocumentFragment();
+  const st = a?.status || { kind: 'idle' };
+  const words = { idle: 'פנוי', working: 'עובד', 'needs-you': 'מחכה לך', failed: 'נעצר בשגיאה', stalled: 'אין סימן חיים כבר זמן מה' };
+  const line = el('span', 'now'); line.append(el('span', 'dot ' + st.kind), el('span', null, st.line || words[st.kind] || ''));
+  frag.append(line);
+  if (!compact && a?.working && a.startedAt) frag.append(el('span', 'sub', `התחיל לפני ${minutes(a.startedAt)}`));
+  if (st.kind === 'stalled') frag.append(el('span', 'sub', 'המנוע לא דיווח כלום 10 דקות. אפשר לעצור ולשלוח שוב.'));
+  return frag;
+}
+function stepsBlock(a) {
+  const sec = el('div', 'sec'); sec.append(el('span', 'label', 'שלבים'));
+  a.steps.forEach((s, i) => { const cur = i === a.steps.length - 1; const row = el('span', 'step' + (cur ? ' cur' : ' done')); row.append(el('span', 'm', cur ? '●' : '✓'), el('span', null, s)); sec.append(row); });
+  return sec;
+}
+const openQuestions = () => S.items.filter(i => i.role === 'question' && i.open);
+function waitingBlock() {
+  const qs = openQuestions(); if (!qs.length) return null;
+  const sec = el('div', 'sec'); sec.append(el('span', 'label', 'מחכה לך'));
+  for (const q of qs) { const b = el('button', 'wait', q.text.length > 60 ? q.text.slice(0, 60) + '…' : q.text); b.onclick = () => document.getElementById(`q-${q.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); sec.append(b); }
+  return sec;
+}
+function limitBlock(a) {
+  const info = a?.status?.limit; if (!info) return null;
+  const used = Number(info.utilization ?? info.used_percent ?? info.usedPercent);
+  const sec = el('div', 'sec'); sec.append(el('span', 'label', `מכסת ${a.engineName}`));
+  if (Number.isFinite(used)) { const pct = Math.round(used <= 1 ? used * 100 : used); const m = el('span', 'meter'); const f = el('span'); f.style.width = `${Math.max(0, 100 - pct)}%`; m.append(f); sec.append(m, el('span', 'sub', `${Math.max(0, 100 - pct)}% נשאר` + (info.resetsAt || info.resets_at ? ` · מתחדשת ב-${clock((info.resetsAt || info.resets_at) * (String(info.resetsAt || info.resets_at).length <= 10 ? 1000 : 1))}` : ''))); }
+  else sec.append(el('span', 'sub', info.status === 'allowed' ? 'בסדר' : 'קרוב למכסה'));
+  return sec;
+}
+function noticesBlock() {
+  const list = [...S.notices, ...S.items.filter(i => i.role === 'notice').slice(-3).map(n => ({ at: n.at, text: n.text }))].slice(-3);
+  if (!list.length) return null;
+  const sec = el('div', 'sec'); sec.append(el('span', 'label', 'הודעות מערכת'));
+  for (const n of list) sec.append(el('span', 'sub', `${clock(n.at)} ${n.text}`));
+  return sec;
+}
+
+function renderSide() {
+  const a = agent(), side = $('side');
+  side.replaceChildren();
+  if (!a) return;
+  const now = el('div', 'sec'); now.append(el('span', 'label', 'עכשיו'), nowBlock(a));
+  if (a.working) { const b = el('button', 'small-btn', 'עצור'); b.style.alignSelf = 'flex-start'; b.onclick = () => act('stop', {}); now.append(b); }
+  side.append(now);
+  if (a.steps?.length) side.append(stepsBlock(a));
+  const w = waitingBlock(); if (w) side.append(w);
+  side.append(el('div', null)); side.lastChild.style.flex = '1';
+  for (const b of [limitBlock(a), noticesBlock()]) if (b) side.append(b);
+}
+
+function renderBar() {
+  const a = agent(), bar = $('bar');
+  bar.replaceChildren();
+  if (!a) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.append(nowBlock(a, true));
+  if (a.steps?.length) { const t = el('span', 'ticks'); a.steps.forEach((_, i) => t.append(el('span', i === a.steps.length - 1 ? 'cur' : 'done'))); bar.append(t); }
+  const bits = [];
+  if (a.working && a.startedAt) bits.push(`התחיל לפני ${minutes(a.startedAt)}`);
+  if (a.steps?.length) bits.push(`${a.steps.length} שלבים`);
+  const qs = openQuestions().length; if (qs) bits.push(`${qs} מחכה לך`);
+  if (bits.length) bar.append(el('span', 'sub', bits.join(' · ')));
+  const panel = el('span', 'bar-panel'); panel.id = 'barPanel';
+  if (a.steps?.length) panel.append(stepsBlock(a));
+  for (const b of [waitingBlock(), limitBlock(a), noticesBlock()]) if (b) panel.append(b);
+  if (a.working) { const s = el('span', 'small-btn', 'עצור'); s.setAttribute('role', 'button'); s.tabIndex = 0; s.style.alignSelf = 'flex-start'; s.style.display = 'inline-flex'; s.style.alignItems = 'center'; s.onclick = e => { e.stopPropagation(); act('stop', {}); }; panel.append(s); }
+  bar.append(panel);
+}
+
+function renderTop() {
+  const a = agent();
+  $('name').textContent = a ? a.name : 'בוטים';
+  $('engine').textContent = a ? `${a.engineName} · מנוי` : '';
+  document.title = a ? a.name : 'בוטים';
+  const pick = $('pick');
+  pick.hidden = S.agents.length < 2;
+  if (!pick.hidden && pick.options.length !== S.agents.length) { pick.replaceChildren(...S.agents.map(x => { const o = el('option', null, x.name); o.value = x.id; return o; })); }
+  pick.value = S.id || '';
+  const q = openQuestions().find(x => !x.options?.length);
+  $('text').placeholder = q ? 'התשובה שלך…' : 'כתוב לבוט…';
+}
+function render() { renderTop(); renderChat(); renderSide(); renderBar(); }
+
+async function loadAgents() {
+  const body = await api('/api/agents');
+  S.agents = body.agents;
+  if (!S.agents.some(a => a.id === S.id)) S.id = decodeURIComponent(location.hash.slice(1)) || S.agents[0]?.id || null;
+  if (!S.agents.some(a => a.id === S.id)) S.id = S.agents[0]?.id || null;
+}
+let chatToken = 0;
+async function loadChat() {
+  if (!S.id) return;
+  const mine = ++chatToken;
+  const body = await api(`/api/agents/${encodeURIComponent(S.id)}/chat?limit=200`);
+  if (mine !== chatToken) return;
+  S.items = body.items;
+  const i = S.agents.findIndex(a => a.id === body.agent.id); if (i >= 0) S.agents[i] = body.agent;
+  render();
+}
+
+async function act(action, payload) {
+  try { await api(`/api/agents/${encodeURIComponent(S.id)}/${action}`, { method: 'POST', body: JSON.stringify(payload) }); }
+  catch (e) { if (!S.signedOut) S.notices.push({ at: Date.now(), text: `לא נשלח: ${e.message}` }); }
+  await loadChat().catch(() => {});
+}
+
+$('compose').addEventListener('submit', async e => {
+  e.preventDefault();
+  const box = $('text'), text = box.value.trim();
+  if (!text || !S.id) return;
+  box.value = ''; grow();
+  const q = openQuestions().find(x => !x.options?.length);
+  // Shown at once, before the service answers (T15).
+  S.items.push({ id: 'pending', role: 'me', text, state: 'received' }); renderChat(); $('chat').scrollTop = $('chat').scrollHeight;
+  await act(q ? 'answers' : 'messages', q ? { question: q.id, text } : { text });
+});
+function grow() { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(200, t.scrollHeight) + 'px'; }
+$('text').addEventListener('input', grow);
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(min-width:900px)').matches) { e.preventDefault(); $('compose').requestSubmit(); } });
+$('bar').addEventListener('click', () => { const open = $('app').classList.toggle('open'); $('bar').setAttribute('aria-expanded', String(open)); });
+$('pick').addEventListener('change', e => { S.id = e.target.value; location.hash = S.id; S.items = []; render(); loadChat().catch(() => {}); });
+
+function listen() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('hello', () => { if (!S.online) { S.online = true; S.notices.push({ at: Date.now(), text: 'החיבור חזר' }); loadAgents().then(loadChat).catch(() => {}); } });
+  es.addEventListener('status', ev => {
+    const d = JSON.parse(ev.data), a = S.agents.find(x => x.id === d.agent);
+    if (a) { a.status = d.status; }
+    if (d.agent === S.id) loadChat().catch(() => {});
+  });
+  es.addEventListener('chat', ev => { if (JSON.parse(ev.data).agent === S.id) loadChat().catch(() => {}); });
+  es.onerror = () => { if (S.online) { S.online = false; S.notices.push({ at: Date.now(), text: 'החיבור נותק, מתחבר מחדש' }); render(); } };
+}
+
+setInterval(() => { renderSide(); renderBar(); }, 15000);
+(async () => {
+  try { await loadAgents(); render(); await loadChat(); listen(); }
+  catch { render(); }
+})();
+</script>
+</body>
+</html>

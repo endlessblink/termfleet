@@ -35,7 +35,10 @@ createInterface({ input: process.stdin }).on('line', line => {
       if (!existsSync(marker)) { writeFileSync(marker, '1'); out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'make', description: 'בונה' } }] } }); process.exit(1); }
     }
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/x/page-1.png' } }] } });
-    if (text.includes('SLOW')) await sleep(1500);
+    if (text.includes('SLOW')) {
+      out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { description: 'משווה את האיור לעמוד 1' } }] } });
+      await sleep(1500);
+    }
     let answer = `ענית: ${text}`;
     if (text.includes('ASK')) {
       await rpc('initialize', { protocolVersion: '2025-06-18' });
@@ -44,7 +47,8 @@ createInterface({ input: process.stdin }).on('line', line => {
     }
     if (text.includes('FILE')) {
       const file = join(process.cwd(), 'spread-4.png');
-      writeFileSync(file, 'png-bytes');
+      // A real (1x1) picture, so the chat screen can show it.
+      writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
       const r = await rpc('tools/call', { name: 'send_file', arguments: { path: file, caption: 'כפולה 4' } });
       if (r.result.isError) answer = `file failed: ${r.result.content[0].text}`;
     }

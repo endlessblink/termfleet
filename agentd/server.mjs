@@ -10,6 +10,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Agent } from './agent.mjs';
 
+const APP_PAGE = new URL('./app/index.html', import.meta.url);
+
 const CONFIG_DIR = process.env.AGENTD_CONFIG_DIR || join(homedir(), '.config', 'termfleet-agentd');
 const STATE_DIR = process.env.AGENTD_STATE_DIR || join(homedir(), '.local', 'share', 'termfleet-agentd');
 const TOOLS_SERVER = new URL('./tools-mcp.mjs', import.meta.url).pathname;
@@ -84,6 +86,17 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
       return send(res, result.ok ? 200 : 400, { message: result.message });
     }
 
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      // A link with ?token= signs this browser in once; the token then lives only in an HttpOnly cookie.
+      const token = url.searchParams.get('token');
+      if (token && same(token, ownerToken)) {
+        res.writeHead(302, { location: '/', 'set-cookie': `agentd=${ownerToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
+        return res.end();
+      }
+      const page = await readFile(APP_PAGE);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data:" });
+      return res.end(page);
+    }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, agents: agents.size, failed: failed.size, at: new Date().toISOString() });
     if (!owner(req, url)) return send(res, 401, { error: 'sign in required' });
 

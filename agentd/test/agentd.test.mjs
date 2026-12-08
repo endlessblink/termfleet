@@ -161,6 +161,24 @@ test('a message in flight when the service stops is answered after it starts aga
   } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
 });
 
+test('the chat page signs a browser in once with the personal link, then works by cookie', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service } = await boot(env);
+  try {
+    const page = await fetch(service.url + '/');
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /כתוב לבוט/);
+    const wrong = await fetch(`${service.url}/?token=nope`, { redirect: 'manual' });
+    assert.equal(wrong.status, 200, 'a wrong link just shows the page, signed out');
+    const signIn = await fetch(`${service.url}/?token=${service.ownerToken}`, { redirect: 'manual' });
+    assert.equal(signIn.status, 302);
+    const cookie = signIn.headers.get('set-cookie');
+    assert.match(cookie, /HttpOnly/);
+    const list = await fetch(service.url + '/api/agents', { headers: { cookie: cookie.split(';')[0] } });
+    assert.equal(list.status, 200);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
 test('nothing is served without the owner token', async () => {
   const env = await setup([{ id: 'story' }]);
   const { service, api } = await boot(env);
