@@ -16,7 +16,7 @@
   margin: 0;
   color: var(--text-primary);
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 500;
 }
 .factory-floor-header span {
   color: var(--text-secondary);
@@ -27,4 +27,13 @@
   min-height: 0;
   width: 100%;
   border: 0;
+}
+.factory-floor-header .factory-floor-note {
+  margin-inline-start: auto;
+  color: var(--accent-warning);
+}
+.factory-floor-loading {
+  margin: 22px;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
