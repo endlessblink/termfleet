@@ -6,7 +6,7 @@ import vm from 'node:vm';
 test('search finds terminal content and activates the exact chat through the existing fleet UI', async () => {
   const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
   const start=html.indexOf('function wireFleetSearch(');
-  const end=html.indexOf('\nfunction roomsPanelHtml(',start);
+  const end=html.indexOf('\n// A group of bots: a name and its members',start);
   const input={dataset:{},value:'טקסט ייחודי',isConnected:true,addEventListener(){}};
   const opened=[];
   const terminal={dataset:{terminalHit:'pane-fixture'}};

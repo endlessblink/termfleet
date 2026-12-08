@@ -2286,6 +2286,8 @@ import { taskCardCss, chatColumnCss, plainOldUpdate, runningCardsHtml, clockText
 import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
 import { reportRows, reportHtml, instructionHtml, routineHtml, reportRowsCss } from '/app/report-rows.mjs';
 import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
+import { roomsPanelHtml } from '/app/rooms-panel.mjs';
+import { mountFactoryView, factoryRowHtml, factorySummarySoon } from '/app/factory-view.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
 try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-style-a',a);try{localStorage.setItem('termcontrol-msg-style',a?'a':'b');}catch{}};applyMsgStyle(localStorage.getItem('termcontrol-msg-style')||'b');window.setMsgStyle=applyMsgStyle;}catch{}
@@ -3792,6 +3794,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   }
   let r;
   const kept=fromCache?lastFleetData:null;
+  const factoryData=await factorySummarySoon();
   const roomsRequest=kept?Promise.resolve(kept.rooms):fetch('/api/rooms',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const botsRequest=kept?Promise.resolve(kept.bots):fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const waitingRequest=kept?Promise.resolve(kept.waiting):fetch('/api/waiting',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
@@ -3915,14 +3918,14 @@ async function fleet(background=false,{fromCache=false}={}) {
   const mobileRecentPanes=inbox && tab==='terminals'?inbox.recent.filter(p=>!archivedIds.has(p.id)&&(!filed(p)||paneUnread(p))):[];
   const localRecentIds=new Set([...mobileRecentPanes.map(p=>p.id),...(inbox?.pendingIds||[])]);
   const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+mobileRecentPanes.map(card).join('')+'</section>'
-    +roomsPanelHtml(roomsData)+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
+    +roomsPanelHtml(roomsData,{ui,esc})+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
   container.classList.toggle('mobile-inbox',mobileInboxMode);
   const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
-    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
-    :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)))+createDock);
+    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+factoryRowHtml(factoryData,{ui,esc})+botsHomeHtml(botsData,inbox)
+    :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData,{ui,esc})+none+listParts+content+listEnd+footer)))+createDock);
   if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
   container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
   const usageLine=container.querySelector('.usage-line');if(usageLine)usageLine.ontoggle=()=>sessionStorage.setItem('termcontrol-usage-open',usageLine.open?'open':'closed');
@@ -3934,6 +3937,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.querySelectorAll('.fleetbar select').forEach(el=>{el.onchange=()=>{localStorage.setItem(`termcontrol-${el.dataset.pref}`,el.value);fleet(Boolean(focusedPane));};});
   container.querySelectorAll('.attention-review,.pane').forEach(el=>{el.classList.toggle('selected',el.classList.contains('pane') && el.dataset.id===selected);el.onclick=()=>openFleetPane(el);});
   container.querySelectorAll('[data-room]').forEach(el=>{el.onclick=()=>{history.pushState({room:el.dataset.room},'','#room:'+el.dataset.room);openRoom(el.dataset.room);};});
+  container.querySelectorAll('[data-factory]').forEach(el=>{el.onclick=()=>{history.pushState({factory:true},'','#factory');openFactory();};});
   container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{
     const go=el.dataset.go, questionId=el.dataset.questionId || null, onInbox=el.classList.contains('mobile-inbox-question');
     if(go.startsWith('#bot:')){
@@ -5826,14 +5830,6 @@ function wireFleetSearch(container){
   applyFleetFilter(container);
 }
 
-function roomsPanelHtml(data){
-  if(!data)return '';
-  const rooms=data.rooms || [];
-  const open=sessionStorage.getItem('termcontrol-rooms-open')!=='closed';
-  const list=rooms.map(room=>`<button type="button" class="room-row" data-room="${esc(room.id)}" data-key="room:${esc(room.id)}"><span class="room-icon" aria-hidden="true">#</span><span class="room-copy"><span class="room-name" dir="auto">${esc(room.name)}</span><span class="room-last" dir="auto">${room.last?`${esc(room.last.author==='You'?ui('You','אני'):room.last.author)}: ${esc(room.last.text)}`:esc(room.members.map(m=>'@'+m.handle).join(' '))}</span></span>${room.waiting?`<span class="room-busy" aria-label="${ui('Agents are answering','סוכנים עונים')}"><i></i><i></i><i></i></span>`:''}</button>`).join('');
-  if(!rooms.length)return '';
-  return `<details class="rooms-panel" data-key="rooms"${open?' open':''}><summary><span>${ui('Rooms','חדרים')}</span>${rooms.length?`<span class="attention-count">${rooms.length}</span>`:''}</summary><div class="rooms-list">${list || `<p class="rooms-empty">${ui('Put several agents in one chat. Mention one with @ to ask it directly.','שימו כמה סוכנים בשיחה אחת. כתבו @ ושם כדי לפנות לאחד מהם.')}</p>`}</div></details>`;
-}
 
 // A group of bots: a name and its members, changeable later.
 async function groupDialog(existing){
@@ -6026,6 +6022,21 @@ async function openRoom(id){
   };
   await render();
   if(mine===view)timer=setInterval(render,3000);
+}
+
+// The factory's decisions (freeze exception, Noam 8 Dec 2026): drawn by factory-view.mjs with the same question card.
+async function openFactory(){
+  rememberCurrentChat();saveChatView=null;clearChatGesture();otherView='factory';
+  document.querySelector('.composer')?.releaseDraft?.();document.querySelector('.composer')?.remove();document.querySelector('.askbox')?.remove();
+  const cached=main.querySelector('.fleet-content');if(cached)sideContent.replaceChildren(cached);
+  focusedPane=null;const mine=++view;
+  clearInterval(timer);clearInterval(fleetTimer);releaseChatScroll?.();releaseChatWake?.();
+  document.body.classList.add('chat');
+  nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
+  nav.querySelector('.back').onclick=()=>{history.pushState({},'',location.pathname);fleet();};
+  routinesLine.innerHTML='';
+  const render=await mountFactoryView({main,title,sub,chatStatus,ui,esc,botQuestionHtml,note,isCurrent:()=>mine===view});
+  if(mine===view)timer=setInterval(render,5000);
 }
 
 // What a chat is about: its own name if it has one, else its task, else its project.
@@ -7637,6 +7648,7 @@ window.addEventListener('popstate', (e) => {
   if(editor && !editor.hidden && !e.state?.answerEditor){ask.closeAnswerEditor(false);return;}
   if(ask && e.state?.answerEditor===ask.dataset.askId){ask.openAnswerEditor(false);return;}
   if(e.state?.inbox || location.hash==='#inbox'){openInbox();return;}
+  if(e.state?.factory || location.hash==='#factory'){openFactory();return;}
   const botId = e.state?.bot ?? (location.hash.startsWith('#bot:') ? location.hash.slice(5) : null);
   if(botId){openBot(botId);return;}
   const groupId = e.state?.group ?? (location.hash.startsWith('#group:') ? location.hash.slice(7) : null);
@@ -7652,6 +7664,7 @@ window.addEventListener('popstate', (e) => {
 window.addEventListener('hashchange', () => {
   if(location.hash.startsWith('#cleanup')){history.replaceState({},'',location.pathname);fleet();openCleanup();return;}
   if(location.hash==='#inbox'){openInbox();return;}
+  if(location.hash==='#factory'){openFactory();return;}
   if(location.hash.startsWith('#room:')){openRoom(location.hash.slice(6));return;}
   if(location.hash.startsWith('#bot:')){openBot(location.hash.slice(5));return;}
   if(location.hash.startsWith('#group:')){openGroup(location.hash.slice(7));return;}
@@ -7676,14 +7689,15 @@ const AUTO_OPEN_ON=true;
 const autoOpenTopBot=(tries=0)=>{try{if(!AUTO_OPEN_ON || ownerActed || location.hash || history.state?.bot || !matchMedia('(min-width:1000px)').matches)return;const list=(lastFleetData?.bots?.bots || []).filter(b=>!b.hidden && !b.trial);if(!lastFleetData){if(tries<20)setTimeout(()=>autoOpenTopBot(tries+1),300);return;}if(!list.length || fleetTab(list.length)!=='bots')return;const need=b=>b.state==='needs-you' || b.helpersAsking || b.state==='failed'?1:0;const top=[...list].sort((a,b)=>need(b)-need(a) || Number(new Date(b.lastAt || 0))-Number(new Date(a.lastAt || 0)))[0];history.replaceState({bot:top.id},'','#bot:'+top.id);openBot(top.id);}catch{}};
 // The PC map's "Clean up idle terminals" opens this page at #cleanup.
 const cleanupOnOpen=location.hash.startsWith('#cleanup');if(cleanupOnOpen)history.replaceState({},'',location.pathname);
-const opening = location.hash.startsWith('#room:') || location.hash.startsWith('#bot:') || location.hash.startsWith('#group:') || location.hash==='#inbox' ? '' : location.hash.slice(1);
+const opening = location.hash.startsWith('#room:') || location.hash.startsWith('#bot:') || location.hash.startsWith('#group:') || location.hash==='#inbox' || location.hash==='#factory' ? '' : location.hash.slice(1);
 if(location.hash==='#inbox'){history.replaceState({inbox:true},'',location.hash);openInbox();}
+else if(location.hash==='#factory'){history.replaceState({factory:true},'',location.hash);openFactory();}
 else if(location.hash.startsWith('#room:')){history.replaceState({room:location.hash.slice(6)},'',location.hash);openRoom(location.hash.slice(6));}
 else if(location.hash.startsWith('#bot:')){history.replaceState({bot:location.hash.slice(5)},'',location.hash);openBot(location.hash.slice(5));}
 else if(location.hash.startsWith('#group:')){history.replaceState({group:location.hash.slice(7)},'',location.hash);openGroup(location.hash.slice(7));}
 else if(opening && performance.getEntriesByType('navigation')[0]?.type==='navigate')recordVisit(opening);
 if (opening) { history.replaceState({ pane: opening }, '', location.hash); chat(opening); }
-else if(!location.hash.startsWith('#room:') && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#group:') && location.hash!=='#inbox') fleet().then(()=>{if(!cleanupOnOpen)autoOpenTopBot();});
+else if(!location.hash.startsWith('#room:') && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#group:') && location.hash!=='#inbox' && location.hash!=='#factory') fleet().then(()=>{if(!cleanupOnOpen)autoOpenTopBot();});
 if(cleanupOnOpen)openCleanup();
 </script>
 <script type="module" src="/browser-consent.js">

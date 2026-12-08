@@ -107,6 +107,9 @@ import { safeUrl, crossSiteWrite } from './guard.mjs';
 import { readBody, firstFile, saveImage, saveFile } from './uploads.mjs';
 import { handlePriority } from './priority.mjs';
 import { Rooms } from './rooms.mjs';
+import { createRoomsHttp, AGENT_PROVIDERS } from './rooms-http.mjs';
+import { FactoryDecisions, ensureFactoryKey } from './factory-decisions.mjs';
+import { createFactoryDecisionsHttp } from './factory-decisions-http.mjs';
 import { createSendOnce } from './send-once.mjs';
 import { contextFill } from './context-fill.mjs';
 import { Routines, describeDays } from './routines.mjs';
@@ -989,46 +992,11 @@ async function readJson(req, max = 64 * 1024) {
   try { return JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('Invalid request.'), { code: 400 }); }
 }
 
-const AGENT_PROVIDERS = new Set(['claude', 'codex', 'opencode']);
-
-async function handleRooms(req, res, url) {
-  if (url.pathname === '/api/rooms' && req.method === 'GET') {
-    const { panes } = await currentPanes();
-    const agents = [...botMembers().map((b) => ({ id: b.id, label: b.name, project: 'bot', provider: 'bot' })), ...panes.filter((p) => AGENT_PROVIDERS.has(p.provider))
-      .map((p) => ({ id: p.id, label: p.title || p.name || p.project, project: p.project, provider: p.provider, color: p.color }))];
-    return json(res, 200, { rooms: rooms.list(), agents });
-  }
-  let body;
-  try { body = req.method === 'POST' ? await readJson(req) : {}; } catch (error) { return json(res, error.code || 400, { error: error.message }); }
-  if (url.pathname === '/api/rooms' && req.method === 'POST') {
-    const panes = await roomPanes();
-    const ids = Array.isArray(body.panes) ? body.panes : [];
-    const chosen = ids.map((id) => panes.find((p) => p.id === id && (AGENT_PROVIDERS.has(p.provider) || p.provider === 'bot'))).filter(Boolean);
-    if (chosen.length !== ids.length) return json(res, 409, { error: 'One of those agents is no longer running. Refresh and pick again.' });
-    const result = rooms.create(body.name, chosen);
-    return json(res, result.error ? 400 : 200, result.error ? result : { ok: true, room: result.room });
-  }
-  if (url.pathname === '/api/rooms/delete' && req.method === 'POST') {
-    const result = rooms.remove(body.id);
-    return json(res, result.error ? 404 : 200, result);
-  }
-  if (url.pathname === '/api/room' && req.method === 'GET') {
-    const room = rooms.get(url.searchParams.get('id'));
-    if (!room) return json(res, 404, { error: 'That room no longer exists.' });
-    const { panes } = await currentPanes();
-    const members = room.members.map((m) => {
-      const pane = panes.find((p) => p.id === m.pane);
-      return { ...m, alive: Boolean(pane), working: Boolean(pane && (pane.producing || pane.turn === 'working')), waiting: room.pending.some((p) => p.pane === m.pane) };
-    });
-    return json(res, 200, { room: { id: room.id, name: room.name, members, messages: room.messages.slice(-200) } });
-  }
-  if (url.pathname === '/api/room/post' && req.method === 'POST') {
-    const panes = await roomPanes();
-    const result = await rooms.post(body.id, body.text, panes);
-    return json(res, result.error ? 400 : 200, result);
-  }
-  return json(res, 404, { error: 'not found' });
-}
+const handleRooms = createRoomsHttp({ rooms, currentPanes, roomPanes, botMembers, readJson, json });
+const factoryDecisions = new FactoryDecisions({ notify: (note) => push.notify(note) });
+const factoryKey = () => ensureFactoryKey();
+try { ensureFactoryKey(); } catch (error) { console.error('[factory key]', error.message); }
+const handleFactoryDecisions = createFactoryDecisionsHttp({ store: factoryDecisions, key: factoryKey, readJson, json, currentUser });
 
 const handle = async (req, res) => {
   const url = safeUrl(req);
@@ -1074,6 +1042,9 @@ const handle = async (req, res) => {
   const isLocalhost = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname);
   const remoteAddr = String(req.socket.remoteAddress || '');
   const isLocalConnection = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
+
+  // Factory decision cards (freeze exception, Noam 8 Dec 2026): runner routes check this machine + factory key here, phone routes check sign-in.
+  if (url.pathname.startsWith('/api/factory/') && await handleFactoryDecisions(req, res, url)) return;
 
   // Agent preparation is not an owner answer. Signed scope permits exactly one
   // request; no callback can be answered through this loopback-only endpoint.
