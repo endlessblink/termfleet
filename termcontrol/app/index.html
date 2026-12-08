@@ -2287,7 +2287,7 @@ import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
 import { reportRows, reportHtml, instructionHtml, routineHtml, reportRowsCss } from '/app/report-rows.mjs';
 import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
 import { roomsPanelHtml } from '/app/rooms-panel.mjs';
-import { mountFactoryView, factoryRowHtml, factorySummarySoon } from '/app/factory-view.mjs';
+import { mountFactoryView, factoryRowHtml, factorySummaryNow } from '/app/factory-view.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
 try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-style-a',a);try{localStorage.setItem('termcontrol-msg-style',a?'a':'b');}catch{}};applyMsgStyle(localStorage.getItem('termcontrol-msg-style')||'b');window.setMsgStyle=applyMsgStyle;}catch{}
@@ -3794,7 +3794,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   }
   let r;
   const kept=fromCache?lastFleetData:null;
-  const factoryData=await factorySummarySoon();
+  const factoryData=factorySummaryNow(liveRefresh);
   const roomsRequest=kept?Promise.resolve(kept.rooms):fetch('/api/rooms',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const botsRequest=kept?Promise.resolve(kept.bots):fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const waitingRequest=kept?Promise.resolve(kept.waiting):fetch('/api/waiting',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);

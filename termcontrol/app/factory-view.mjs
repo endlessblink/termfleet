@@ -34,10 +34,15 @@ export async function factorySummary(fetchImpl = fetch) {
   } catch { /* keep the last summary */ }
   return summaryCache;
 }
-/** For the list: the kept summary at once (refreshed in the background); only the very first read waits, at most 1.5 s. */
-export function factorySummarySoon(fetchImpl = fetch) {
-  const fresh = factorySummary(fetchImpl);
-  return summaryCache ? Promise.resolve(summaryCache) : Promise.race([fresh, new Promise((resolve) => setTimeout(() => resolve(null), 1500))]);
+/**
+ * For the list: never waits. Returns the kept summary at once (null before the first read) and refreshes it in the
+ * background; when the counts change, onChange redraws the list. The list must not draw later because of the factory.
+ */
+let refreshing = null;
+export function factorySummaryNow(onChange = () => {}, fetchImpl = fetch) {
+  const before = JSON.stringify(summaryCache);
+  refreshing ||= factorySummary(fetchImpl).finally(() => { refreshing = null; if (JSON.stringify(summaryCache) !== before) onChange(); });
+  return summaryCache;
 }
 
 async function answer(body, fetchImpl) {
