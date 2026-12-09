@@ -7,15 +7,23 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 async function withApp(run) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-share-'));
   const configDir = path.join(tmp, 'cfg'), botsHome = path.join(tmp, 'home');
   for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
   const port = 7400 + Math.floor(Math.random() * 90);
-  const child = spawn(process.execPath, [path.join(path.resolve('.'), 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1', TC_DESK_STT: '0' }, stdio: 'ignore' });
+  // The bridge is found from this file, not from the folder the tests were started in:
+  // started from termcontrol/ the old cwd path named a file that does not exist, the
+  // bridge never came up, and all four share flows failed with "fetch failed".
+  const server = fileURLToPath(new URL('../bridge/server.mjs', import.meta.url));
+  const child = spawn(process.execPath, [server], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1', TC_DESK_STT: '0' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = ''; child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
+  let up = false;
+  for (let i = 0; i < 80 && !up; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); up = true; } catch { if (child.exitCode !== null) break; await wait(150); } }
+  if (!up) { child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); throw new Error(`the bridge did not start on port ${port}${stderr ? `:\n${stderr}` : ''}`); }
   const browser = await chromium.launch();
   try { await run({ browser, port, base: `http://localhost:${port}` }); }
   finally { await browser.close(); child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); }
