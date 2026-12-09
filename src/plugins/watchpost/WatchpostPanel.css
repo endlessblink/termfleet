@@ -61,7 +61,7 @@
 .wp-ticket-stack { position: relative; }
 .wp-ticket {
   position: relative; z-index: 2; background: var(--surface-panel); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--border-strong);
-  -webkit-mask: radial-gradient(circle 14px at 0 var(--perf, 210px), #0000 98%, #000), radial-gradient(circle 14px at 100% var(--perf, 210px), #0000 98%, #000);
+  -webkit-mask: radial-gradient(circle 14px at 0 210px, #0000 98%, #000), radial-gradient(circle 14px at 100% 210px, #0000 98%, #000);
   -webkit-mask-composite: source-in; mask-composite: intersect;
   transition: transform 0.35s ease, opacity 0.35s ease;
 }
