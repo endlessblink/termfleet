@@ -28,6 +28,7 @@ test("TermFleet app shell owns first paint and package metadata", async () => {
   expect(indexHtml).toContain('<div id="root" inert aria-hidden="true"></div>');
   expect(indexHtml).toContain('src="/src/main.tsx"');
   // Approved startup B3 "fleet comes online" (Noam 2026-12-09) and the fleet icon family.
+  expect(indexHtml).toContain('rel="icon" type="image/svg+xml" href="/brand/boat-glyph.svg"');
   expect(indexHtml).toContain('href="/brand/favicon-32.png"');
   expect(indexHtml).toContain('href="/brand/favicon-16.png"');
   expect(indexHtml).toContain('rel="apple-touch-icon" href="/brand/apple-touch-icon.png"');
@@ -37,7 +38,11 @@ test("TermFleet app shell owns first paint and package metadata", async () => {
   // The desktop app's CSP adds nonces to style-src, so style="" attributes are blocked
   // there (boats vanished in the installed app while every browser showed them).
   expect(indexHtml.split("<body>")[1]).not.toContain('style="');
-  expect(indexHtml.match(/\/brand\/fleet\/boat-base\.webp/g)).toHaveLength(3);
+  // Boats are vector layers so they stay sharp at any screen scale (raster ones looked pixelated).
+  for (const layer of ["base", "accent", "cursor"]) {
+    expect(indexHtml.match(new RegExp(`/brand/fleet/boat-${layer}\\.svg`, "g"))).toHaveLength(3);
+  }
+  expect(indexHtml).not.toContain(".webp");
   expect(indexHtml).toContain("@keyframes tf-glide");
   expect(indexHtml).toContain("@keyframes tf-power");
   expect(indexHtml).not.toContain("srcset=");
