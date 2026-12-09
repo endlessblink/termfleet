@@ -270,7 +270,7 @@ function TasksScreen({ onSettings }: { onSettings: () => void }) {
 
 // ---------- Settings ----------
 
-function SettingsScreen({ base, source, onBack }: { base: string; source: string; onBack: () => void }) {
+function SettingsScreen({ base, source, keyState, onBack }: { base: string; source: string; keyState?: string; onBack: () => void }) {
   const { settings, update } = useWatchpostSettings();
   const [draft, setDraft] = useState(settings.url);
   const valid = draft.trim() === "" || cleanBase(draft) !== null;
@@ -283,6 +283,11 @@ function SettingsScreen({ base, source, onBack }: { base: string; source: string
         <input id="wp-url" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="WATCHPOST_URL" aria-invalid={!valid} data-testid="wp-url" />
       </div>
       <p className="wp-hint">{base ? `מחובר ל-${base} ${where}` : "ריק = הכתובת מ-WATCHPOST_URL במחשב"}</p>
+      {keyState && (
+        <p className={`wp-hint${keyState === "ok" ? "" : " wp-red"}`} data-testid="wp-key-state">
+          {keyState === "ok" ? "מפתח כתיבה: נמצא" : keyState === "unsafe" ? "מפתח הכתיבה פתוח לאחרים במחשב ולכן לא בשימוש (צריך chmod 600)" : "אין מפתח כתיבה, אז אפשר רק לצפות"}
+        </p>
+      )}
       <div className="wp-lbl">מה להציג</div>
       <div className="wp-toggles">
         {ALL_SCREENS.map((s) => {
@@ -342,7 +347,7 @@ export function WatchpostPanel({ onClose, decisionsRes, reloadDecisions }: {
           {view === "today" && <TodayScreen pending={pending} onDecisions={() => go(show.decisions ? "decisions" : "today")} onSettings={toSettings} />}
           {view === "decisions" && <DecisionsScreen res={decisionsRes} reload={reloadDecisions} onSettings={toSettings} />}
           {view === "tasks" && <TasksScreen onSettings={toSettings} />}
-          {view === "settings" && <SettingsScreen base={decisionsRes.base} source={decisionsRes.base ? "env" : ""} onBack={() => setView(screens[0] ?? "settings")} />}
+          {view === "settings" && <SettingsScreen base={decisionsRes.base} source={decisionsRes.base ? "env" : ""} keyState={decisionsRes.key} onBack={() => setView(screens[0] ?? "settings")} />}
         </div>
         {screens.length > 0 && (
           <nav className="wp-tabs" aria-label="מסכי Watchpost">

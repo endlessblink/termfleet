@@ -3,6 +3,9 @@
 //! `WATCHPOST_URL` from the process environment, else `WATCHPOST_URL` in
 //! `~/.config/watchpost/agent.env`. No address = the plugin says "not set up" and calls nothing.
 //! Calls go through the system curl (no new crate) so the webview's CSP stays closed to http.
+//! The write key lives only in `~/.config/termfleet/watchpost-key` (Noam, 9 Dec 2026), never in the
+//! shared agent.env that every local agent reads. It is used only when that file is private to its owner
+//! (no group/other permission bits, i.e. chmod 600), and it reaches curl through stdin, never argv.
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -16,6 +19,40 @@ pub struct WatchpostReply {
     pub base: String,
     /// "plugin" | "env" | "agent.env" | "" (not set up).
     pub source: String,
+    /// "ok" | "missing" | "unsafe" (the key file is readable by others, so it is not used).
+    pub key: String,
+}
+
+pub const KEY_FILE: &str = ".config/termfleet/watchpost-key";
+
+/// The key from the file's text, if it is a plausible bearer token.
+pub fn key_from_text(text: &str) -> Option<String> {
+    let k = text.trim();
+    let ok = !k.is_empty() && k.len() <= 512 && k.chars().all(|c| c.is_ascii_graphic() && c != '"' && c != '\\');
+    ok.then(|| k.to_string())
+}
+
+/// True when only the owner may read the file (mode & 0o077 == 0).
+pub fn private_mode(mode: u32) -> bool {
+    mode & 0o077 == 0
+}
+
+fn read_key(home: &std::path::Path) -> (Option<String>, &'static str) {
+    let path = home.join(KEY_FILE);
+    let Ok(meta) = std::fs::metadata(&path) else { return (None, "missing") };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if !private_mode(meta.permissions().mode()) {
+            return (None, "unsafe");
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = meta;
+    match std::fs::read_to_string(&path).ok().as_deref().and_then(key_from_text) {
+        Some(k) => (Some(k), "ok"),
+        None => (None, "missing"),
+    }
 }
 
 fn clean(value: &str) -> Option<String> {
@@ -59,24 +96,24 @@ fn call(base: &str, method: &str, path: &str, body: Option<&str>, key: Option<&s
     let url = format!("{base}{path}");
     let mut args: Vec<String> = vec!["-s".into(), "-m".into(), "8".into(), "-X".into(), method.into(),
         "-H".into(), "Accept: application/json".into(), "-w".into(), "\n%{http_code}".into()];
-    if let Some(k) = key.filter(|k| !k.is_empty() && !k.chars().any(|c| c.is_control())) {
-        args.push("-H".into());
-        args.push(format!("Authorization: Bearer {k}"));
+    // The key goes in through stdin as curl config, so it never shows in the process list.
+    if key.is_some() {
+        args.extend(["-K".into(), "-".into()]);
     }
-    if body.is_some() {
-        args.extend(["-H".into(), "Content-Type: application/json".into(), "--data-binary".into(), "@-".into()]);
+    if let Some(b) = body {
+        args.extend(["-H".into(), "Content-Type: application/json".into(), "--data-binary".into(), b.into()]);
     }
     args.push("--".into());
     args.push(url);
     let child = Command::new("curl")
         .args(&args)
-        .stdin(if body.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdin(if key.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn();
     let Ok(mut child) = child else { return (0, String::new()) };
-    if let (Some(b), Some(mut stdin)) = (body, child.stdin.take()) {
-        let _ = stdin.write_all(b.as_bytes());
+    if let (Some(k), Some(mut stdin)) = (key, child.stdin.take()) {
+        let _ = stdin.write_all(format!("header = \"Authorization: Bearer {k}\"\n").as_bytes());
     }
     let Ok(out) = child.wait_with_output() else { return (0, String::new()) };
     let text = String::from_utf8_lossy(&out.stdout).to_string();
@@ -96,16 +133,17 @@ pub async fn watchpost_request(method: String, path: String, body: Option<String
         return Err("Too long.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let agent_env = dirs::home_dir()
+        let home = dirs::home_dir();
+        let agent_env = home.as_ref()
             .and_then(|h| std::fs::read_to_string(h.join(".config/watchpost/agent.env")).ok())
             .unwrap_or_default();
         let env_url = std::env::var("WATCHPOST_URL").ok();
         let Some((base, source)) = resolve_base(plugin_url.as_deref(), env_url.as_deref(), &agent_env) else {
-            return WatchpostReply { status: 0, body: String::new(), base: String::new(), source: String::new() };
+            return WatchpostReply { status: 0, body: String::new(), base: String::new(), source: String::new(), key: String::new() };
         };
-        let key = std::env::var("WATCHPOST_KEY").ok().or_else(|| env_file_value(&agent_env, "WATCHPOST_KEY"));
+        let (key, key_state) = home.as_deref().map(read_key).unwrap_or((None, "missing"));
         let (status, body) = call(&base, &method, &path, body.as_deref(), key.as_deref());
-        WatchpostReply { status, body, base, source: source.into() }
+        WatchpostReply { status, body, base, source: source.into(), key: key_state.into() }
     })
     .await
     .map_err(|e| e.to_string())
@@ -131,6 +169,41 @@ mod tests {
     fn no_address_means_not_set_up() {
         assert_eq!(resolve_base(None, None, "# nothing\nWATCHPOST_FLOOR_URL=http://floor:1"), None);
         assert_eq!(resolve_base(Some("ftp://x"), None, ""), None);
+    }
+
+    #[test]
+    fn key_file_must_be_private() {
+        assert!(private_mode(0o100600));
+        assert!(private_mode(0o100400));
+        assert!(!private_mode(0o100640));
+        assert!(!private_mode(0o100644));
+        assert!(!private_mode(0o100604));
+    }
+
+    #[test]
+    fn key_text_is_trimmed_and_checked() {
+        assert_eq!(key_from_text("  wpk_abc123\n"), Some("wpk_abc123".into()));
+        assert_eq!(key_from_text(""), None);
+        assert_eq!(key_from_text("a b"), None);
+        assert_eq!(key_from_text("a\"b"), None);
+    }
+
+    #[test]
+    fn key_never_comes_from_agent_env() {
+        let dir = std::env::temp_dir().join(format!("wp-key-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".config/termfleet")).unwrap();
+        assert_eq!(read_key(&dir).1, "missing");
+        let file = dir.join(KEY_FILE);
+        std::fs::write(&file, "wpk_secret\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert_eq!(read_key(&dir), (None, "unsafe"));
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        assert_eq!(read_key(&dir), (Some("wpk_secret".into()), "ok"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -60,7 +60,7 @@ export const useWatchpostSettings = create<SettingsStore>((set, get) => ({
 
 // ---------- transport ----------
 
-export interface WatchpostReply { status: number; body: string; base: string; source: string }
+export interface WatchpostReply { status: number; body: string; base: string; source: string; key?: string }
 
 type Invoke = (cmd: string, args: Record<string, unknown>) => Promise<WatchpostReply>;
 
@@ -101,16 +101,18 @@ export async function watchpostRequest(method: "GET" | "POST", path: string, bod
 /** What a screen shows when its data is not there. */
 export type LoadState = "loading" | "ok" | "not-set-up" | "offline" | "not-ready" | "error";
 
-export interface Loaded<T> { state: LoadState; data: T | null; base: string }
+/** key: the write key file ~/.config/termfleet/watchpost-key is "ok", "missing" or "unsafe" (readable by others). */
+export interface Loaded<T> { state: LoadState; data: T | null; base: string; key?: string }
 
 export async function getJson<T>(path: string): Promise<Loaded<T>> {
   try {
     const r = await watchpostRequest("GET", path);
     if (!r.base) return { state: "not-set-up", data: null, base: "" };
-    if (r.status === 0) return { state: "offline", data: null, base: r.base };
-    if (r.status === 404) return { state: "not-ready", data: null, base: r.base };
-    if (r.status < 200 || r.status >= 300) return { state: "error", data: null, base: r.base };
-    return { state: "ok", data: JSON.parse(r.body) as T, base: r.base };
+    const key = r.key;
+    if (r.status === 0) return { state: "offline", data: null, base: r.base, key };
+    if (r.status === 404) return { state: "not-ready", data: null, base: r.base, key };
+    if (r.status < 200 || r.status >= 300) return { state: "error", data: null, base: r.base, key };
+    return { state: "ok", data: JSON.parse(r.body) as T, base: r.base, key };
   } catch {
     return { state: "error", data: null, base: "" };
   }

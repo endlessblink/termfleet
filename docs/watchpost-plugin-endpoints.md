@@ -54,7 +54,7 @@ CORS is already open (`app.use(cors())`).
 
 ## Auth for writes (phone via Tailscale, later the VPS)
 
-Writes (3, 4, the status change, question answer) accept `Authorization: Bearer <key>` when the caller is not localhost. Key made with the existing `watchpost-factory key add NAME`. TermFleet reads it as `WATCHPOST_KEY` from its environment or from `~/.config/watchpost/agent.env`, next to `WATCHPOST_URL`, and sends it on every call. Reads stay open on localhost/Tailscale as today.
+Writes (3, 4, the status change, question answer) accept `Authorization: Bearer <key>` when the caller is not localhost. Key made with the existing `watchpost-factory key add NAME`. TermFleet reads it only from its own file `~/.config/termfleet/watchpost-key`, and only when that file is `chmod 600`. It is never read from the shared `agent.env`, and it is passed to curl through stdin, never on the command line. Reads stay open on localhost/Tailscale as today.
 
 ## How TermFleet calls these
 
