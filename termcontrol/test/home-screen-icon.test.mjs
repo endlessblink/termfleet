@@ -24,3 +24,16 @@ test('every listed icon exists and is served before the sign-in check', () => {
   assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'), 'Android gets a maskable icon');
   assert.ok(server.indexOf('PUBLIC_APP_FILES.has(url.pathname)') < server.indexOf('if (!currentUser(req))'), 'icons load before the sign-in check');
 });
+
+// Android draws the notification badge as a one-colour silhouette, so the full
+// colour app icon shows as a blank square. Notifications use a dedicated badge.
+test('notifications use a dedicated badge that exists and loads before sign-in', () => {
+  const sw = fs.readFileSync(path.join(root, 'app/sw.js'), 'utf8');
+  const badges = [...sw.matchAll(/badge:\s*'([^']+)'/g)].map(m => m[1]);
+  assert.ok(badges.length > 0, 'the service worker names a badge');
+  for (const badge of badges) {
+    assert.notEqual(badge, '/app/icon-192.png', 'the badge is not the full colour app icon');
+    assert.ok(fs.existsSync(path.join(root, 'app', badge.slice(5))), `${badge} exists`);
+    assert.ok(server.includes(`'${badge}'`), `${badge} is public`);
+  }
+});
