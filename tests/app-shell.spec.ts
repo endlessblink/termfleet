@@ -33,7 +33,10 @@ test("TermFleet app shell owns first paint and package metadata", async () => {
   expect(indexHtml).toContain('rel="apple-touch-icon" href="/brand/apple-touch-icon.png"');
   expect(indexHtml).not.toContain("termfleet-vessel-master.svg");
   expect(indexHtml).toContain('class="tf-sea"');
-  expect(indexHtml.match(/class="tf-b"/g)).toHaveLength(3);
+  expect(indexHtml.match(/class="tf-b tf-b\d"/g)).toHaveLength(3);
+  // The desktop app's CSP adds nonces to style-src, so style="" attributes are blocked
+  // there (boats vanished in the installed app while every browser showed them).
+  expect(indexHtml.split("<body>")[1]).not.toContain('style="');
   expect(indexHtml.match(/\/brand\/fleet\/boat-base\.webp/g)).toHaveLength(3);
   expect(indexHtml).toContain("@keyframes tf-glide");
   expect(indexHtml).toContain("@keyframes tf-power");
