@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
-const source = "public/brand/termfleet-vessel-master.svg";
+const source = "public/brand/termfleet-fleet-master.svg";
 const out = process.argv[2] ?? "/tmp/termfleet-icon-1024.png";
 const size = Number.parseInt(process.argv[3] ?? "1024", 10);
 

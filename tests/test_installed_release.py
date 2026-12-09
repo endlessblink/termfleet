@@ -40,11 +40,11 @@ class InstalledReleaseTests(unittest.TestCase):
         binary.write_bytes(b"checked desktop fixture, never executed")
         binary.chmod(0o755)
         (app / "src-tauri" / "tauri.conf.json").write_text(
-            '{"bundle":{"resources":{"../public/brand/termfleet-vessel-master.svg":"brand/icon.svg"}}}'
+            '{"bundle":{"resources":{"../public/brand/termfleet-fleet-master.svg":"brand/icon.svg"}}}'
         )
         brand = app / "public" / "brand"
         brand.mkdir(parents=True)
-        (brand / "termfleet-vessel-master.svg").write_text("<svg/>")
+        (brand / "termfleet-fleet-master.svg").write_text("<svg/>")
         (app / "systemd").mkdir()
         (app / "systemd" / "termfleet-pane-screen-monitor.service").write_text("[Unit]\n")
         (app / ".gitignore").write_text("dist/\nsrc-tauri/target/\n")
@@ -485,7 +485,7 @@ class InstalledReleaseTests(unittest.TestCase):
         installer = INSTALLER.read_text()
         launcher = DESKTOP_LAUNCHER.read_text()
         self.assertIn("termfleet-desktop-launcher.sh", installer)
-        self.assertIn("termfleet-vessel-master.svg", installer)
+        self.assertIn("termfleet-fleet-master.svg", installer)
         self.assertIn("Icon=termfleet", installer)
         self.assertIn("Exec=%s --dock", installer)
         self.assertIn("StartupWMClass=Termfleet", installer)
@@ -639,7 +639,7 @@ class InstalledReleaseTests(unittest.TestCase):
             installer.chmod(0o755)
             shutil.copy2(RESOURCE_TOOL, scripts / RESOURCE_TOOL.name)
             (app / "src-tauri" / "tauri.conf.json").write_text(
-                '{"bundle":{"resources":{"../public/brand/termfleet-vessel-master.svg":"brand/icon.svg"}}}'
+                '{"bundle":{"resources":{"../public/brand/termfleet-fleet-master.svg":"brand/icon.svg"}}}'
             )
             desktop_launcher = scripts / "termfleet-desktop-launcher.sh"
             desktop_launcher.write_text("#!/usr/bin/env bash\nexit 0\n")
@@ -660,7 +660,7 @@ class InstalledReleaseTests(unittest.TestCase):
             (app / "systemd" / "termfleet-pane-screen-monitor.service").write_text("[Unit]\n")
             brand_dir = app / "public" / "brand"
             brand_dir.mkdir(parents=True)
-            (brand_dir / "termfleet-vessel-master.svg").write_text("<svg/>")
+            (brand_dir / "termfleet-fleet-master.svg").write_text("<svg/>")
             (release_target / "terminal-workspace").write_bytes(b"new-release")
             (release_target / "terminal-workspace").chmod(0o755)
             verifier = scripts / "verify-installed-release.sh"
