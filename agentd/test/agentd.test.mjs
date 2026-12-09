@@ -120,9 +120,30 @@ test('a file the agent shows is served to the chat; other files are not', async 
     assert.equal(answer.files[0].caption, 'כפולה 4');
     const file = await api('GET', `/api/agents/story/file?path=${encodeURIComponent(answer.files[0].path)}`);
     assert.equal(file.status, 200);
+    assert.ok(!answer.files[0].path.startsWith(join(env.root, 'story')), 'the chat serves the service\'s own copy, not the bot folder');
     const other = await api('GET', `/api/agents/story/file?path=${encodeURIComponent('/etc/passwd')}`);
     assert.equal(other.status, 404);
   } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('a shown file on a stuck drive never freezes the service: the bot is told, the chat keeps answering', async () => {
+  const env = await setup([{ id: 'story' }]);
+  process.env.AGENTD_COPY_BIN = new URL('./fake-stuck-cp.mjs', import.meta.url).pathname;
+  process.env.AGENTD_FILE_COPY_MS = '1500';
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'FILE תראה' });
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].working);
+    const started = Date.now();
+    const list = await api('GET', '/api/agents');
+    assert.equal(list.status, 200);
+    assert.ok(Date.now() - started < 500, 'the service answers at once while the drive is stuck');
+    const answer = await until(async () => (await chat(api, 'story')).items.find(i => i.role === 'agent'), 10000);
+    assert.equal(answer.files.length, 0, 'no broken file is put in the chat');
+  } finally {
+    delete process.env.AGENTD_COPY_BIN; delete process.env.AGENTD_FILE_COPY_MS;
+    await service.close(); await rm(env.root, { recursive: true, force: true });
+  }
 });
 
 test('Codex through its app server answers the same way', async () => {

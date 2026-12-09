@@ -9,7 +9,8 @@
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, resolve, isAbsolute } from 'node:path';
+import { join, resolve, isAbsolute, basename } from 'node:path';
+import { execFile } from 'node:child_process';
 import { Record } from './record.mjs';
 import { Helpers } from './helpers.mjs';
 
@@ -184,9 +185,12 @@ export class Agent extends EventEmitter {
       if (!isAbsolute(path)) return { ok: false, message: 'Give an absolute path.' };
       const roots = [this.config.cwd, ...(this.config.extraDirs || [])].map(p => resolve(p));
       if (!roots.some(root => resolve(path) === root || resolve(path).startsWith(root + '/'))) return { ok: false, message: 'That file is outside your working folders.' };
-      if (!existsSync(path)) return { ok: false, message: 'No file at that path.' };
       if (!this.inFlight) return { ok: false, message: 'No turn is running.' };
-      this.inFlight.files.push({ path: resolve(path), caption: input.caption ? String(input.caption) : '' });
+      // The file may sit on a slow or stuck drive (drive D froze the old service on 7 Dec). It is copied into the
+      // service's own folder by a separate process with a time limit, so no disk call here can freeze the bots.
+      const copied = await this.copyShown(resolve(path));
+      if (!copied.ok) return { ok: false, message: copied.message };
+      this.inFlight.files.push({ path: copied.path, from: resolve(path), caption: input.caption ? String(input.caption) : '' });
       return { ok: true, message: 'The file will be shown with your answer.' };
     }
     if (name === 'start_helper') {
@@ -307,6 +311,22 @@ export class Agent extends EventEmitter {
   phone(kind, body) {
     const name = this.config.displayName || this.config.name || this.id;
     this.emit('phone', { agent: this.id, kind, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
+  }
+
+  /** Copies a shown file by a child process with a time limit; a stuck drive is reported, never waited on. */
+  async copyShown(path) {
+    const dir = join(this.stateDir, 'files');
+    await mkdir(dir, { recursive: true });
+    const dest = join(dir, `${Date.now()}-${basename(path)}`);
+    const limit = Number(process.env.AGENTD_FILE_COPY_MS || 20_000);
+    return new Promise(done => {
+      execFile(process.env.AGENTD_COPY_BIN || 'cp', ['--', path, dest], { timeout: limit, killSignal: 'SIGKILL' }, (error, _out, stderr) => {
+        if (!error) return done({ ok: true, path: dest });
+        this.log('file-copy-failed', { agent: this.id, path, timedOut: Boolean(error.killed), error: String(stderr || error.message).slice(0, 200) });
+        if (error.killed) return done({ ok: false, message: `The drive holding that file did not answer within ${Math.round(limit / 1000)} s. Tell Noam the file could not be shown because the drive is not responding.` });
+        return done({ ok: false, message: /No such file/i.test(String(stderr)) ? 'No file at that path.' : 'The file could not be read.' });
+      });
+    });
   }
 
   /** Noam picks the model in the chat; it applies from the next turn and survives restarts. */
