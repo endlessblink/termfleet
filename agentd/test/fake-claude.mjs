@@ -35,6 +35,7 @@ createInterface({ input: process.stdin }).on('line', line => {
       if (!existsSync(marker)) { writeFileSync(marker, '1'); out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'make', description: 'בונה' } }] } }); process.exit(1); }
     }
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/x/page-1.png' } }] } });
+    if (text.includes('HANG')) await sleep(60_000); // an engine that goes silent mid-turn
     if (text.includes('SLOW')) {
       out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { description: 'משווה את האיור לעמוד 1' } }] } });
       await sleep(1500);

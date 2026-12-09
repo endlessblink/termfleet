@@ -26,7 +26,7 @@ export class Agent extends EventEmitter {
    * config: { id, name, engine: 'claude'|'codex', cwd, rules, model?, extraDirs?, allowedTools?, permissionMode? }
    * stateDir: this agent's private folder; tools: how engines start the tool server (filled per agent by the service).
    */
-  constructor({ config, stateDir, tools, log = () => {}, stallMs = 10 * 60_000, progressEveryMs = 15_000, engineFactory = null }) {
+  constructor({ config, stateDir, tools, log = () => {}, stallMs = Number(process.env.AGENTD_STALL_MS || 10 * 60_000), progressEveryMs = 15_000, engineFactory = null }) {
     super();
     Object.assign(this, { config, stateDir, tools, log, stallMs, progressEveryMs, engineFactory });
     this.id = config.id;
@@ -55,7 +55,7 @@ export class Agent extends EventEmitter {
       : new Engine({ agent, tools: this.tools, sessionId, log: (event, data) => this.log(event, { agent: this.id, ...data }) });
     this.engine.on('event', event => this.onEngineEvent(event));
     await this.recover();
-    this.watchdog = setInterval(() => this.checkStall(), 30_000);
+    this.watchdog = setInterval(() => this.checkStall(), Math.min(30_000, Math.max(50, Math.floor(this.stallMs / 3))));
     this.watchdog.unref();
   }
 
@@ -115,6 +115,8 @@ export class Agent extends EventEmitter {
     if (Date.now() - last > this.stallMs) {
       const minutes = Math.round((Date.now() - last) / 60_000);
       this.setStatus('stalled', `אין סימן חיים מ-${ENGINE_NAMES[this.config.engine] || 'המנוע'} כבר ${minutes} דקות`);
+      // A stuck bot needs Noam (stop or try again), so it wakes the phone once, like a question does.
+      this.phone('stalled', `אין סימן חיים כבר ${minutes} דקות. אפשר לעצור ולנסות שוב.`);
     }
   }
 
@@ -307,10 +309,10 @@ export class Agent extends EventEmitter {
     return { agent: this.summary(), items, nextBefore: view.nextBefore, viewVersion: view.viewVersion };
   }
 
-  /** A phone notice (design E): only when the bot waits for Noam or finished. The service decides whether to send. */
+  /** A phone notice (design E): only when the bot waits for Noam, got stuck, or finished. The service decides whether to send. */
   phone(kind, body) {
     const name = this.config.displayName || this.config.name || this.id;
-    this.emit('phone', { agent: this.id, kind, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
+    this.emit('phone', { agent: this.id, kind, title: kind === 'waits' ? `${name} מחכה לך` : kind === 'stalled' ? `${name} נתקע` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
   }
 
   /** Copies a shown file by a child process with a time limit; a stuck drive is reported, never waited on. */

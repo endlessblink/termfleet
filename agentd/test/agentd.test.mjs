@@ -306,6 +306,29 @@ test('the phone is woken when a bot waits for Noam or finishes, and not while hi
   }
 });
 
+test('a bot that goes silent mid-turn shows as stuck and wakes the phone once', async () => {
+  const { createServer } = await import('node:http');
+  const hits = [];
+  const fakePush = createServer((req, res) => { hits.push(1); res.writeHead(201); res.end(); });
+  await new Promise(ok => fakePush.listen(0, '127.0.0.1', ok));
+  Object.assign(process.env, { AGENTD_PUSH_ALLOW_LOCAL: '1', AGENTD_STALL_MS: '600' });
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/push/subscribe', { endpoint: `http://127.0.0.1:${fakePush.address().port}/sub` });
+    await api('POST', '/api/agents/story/messages', { text: 'HANG' });
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].status?.kind === 'stalled', 5000);
+    const notice = await until(async () => (await api('GET', '/api/notices/latest')).body.notice);
+    assert.match(notice.title, /story נתקע/);
+    await until(() => hits.length >= 1);
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal(hits.length, 1, 'woken once, not again on every check');
+  } finally {
+    await service.close(); fakePush.close(); await rm(env.root, { recursive: true, force: true });
+    for (const k of ['AGENTD_PUSH_ALLOW_LOCAL', 'AGENTD_STALL_MS']) delete process.env[k];
+  }
+});
+
 test('Noam switches the bot model in the chat: the next turn uses it, the conversation continues, and it survives a restart', async () => {
   const env = await setup([{ id: 'story' }]);
   let { service, api } = await boot(env);
