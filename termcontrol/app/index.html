@@ -799,6 +799,9 @@ body.chat main .askbox.slim .opts button:hover:not(:disabled){border-color:var(-
 .askbox.slim .answer-tools:has(.typeinstead:disabled){display:flex}
 .askbox.slim .typeinstead:disabled,.askbox.slim .answer-explanation{display:none}
 body.chat main .askbox.slim .typeinstead{flex:none;width:auto;min-height:0;padding:0;font-size:13px;font-weight:400;color:var(--muted);background:none;border:0}
+/* Noam 9 Dec: the slim card's "other answer" link is a full 44px tap target with no visible change: it has no fill or border, and the
+   added top and bottom padding is cancelled exactly by an equal negative margin, so the text and the card keep their place. */
+body.chat main .askbox.slim .typeinstead{padding-block:14.5px;margin-block:-14.5px}
 .ask-why{font-size:13px;color:var(--muted);flex:0 1 auto;max-width:100%}
 .ask-why[open]{flex-basis:100%;order:2}
 .ask-why summary{cursor:pointer;list-style:none;display:inline}
@@ -1898,6 +1901,9 @@ section.term-ask-pinned{max-height:70vh;padding:8px 0 4px}
 .fleet-tabs .tab-need,.fleet-tabs .tab-need-term{inset-inline-start:25px}
 .fleet-content :is(.fleet-search-open,.new-folder-row,.waiting-panel>summary,.usage-line>summary){width:40px;min-width:40px;padding:0}
 .fleet-content>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=bots]>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=health]>.fleet-tools>.fleet-search-open{justify-content:center;padding:0;min-width:40px}
+/* Noam 9 Dec (approved picture search-button-after): on a phone the search button is a full 44px tap target. It has no border or fill, and
+   the 4px it gains are taken back by a 2px negative margin on each side, so the centred icon and its neighbours stay exactly where they were. */
+@media(pointer:coarse){.fleet-content>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=bots]>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=health]>.fleet-tools>.fleet-search-open{width:44px;min-width:44px;margin-inline:-2px}}
 /* v3 header A (approved R-34998, header-directions.html "א"): one row of today's icons (tabs, search, the accent plus without a box,
    one "more" that holds new group and the bell and carries the dot); under the row a divider in two halves, Claude and Codex. */
 .fleet-content>.fleet-tools,.fleet-content[data-tab=bots]>.fleet-tools,.fleet-content[data-tab=health]>.fleet-tools{grid-row:1;grid-column:2/-1;margin:0;padding-inline:0 8px}
@@ -2123,6 +2129,8 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .msg>.bubble .text-line:last-child{margin-bottom:0}
 #main .bot-feed .msg>.bubble :is(ul,ol){padding-inline-start:1.3em}
 #main .bot-feed .msg>.bubble li{margin:0 0 .4em;padding-inline-start:.2em}
+/* Noam 9 Dec (approved picture list-number-after): an English item inside a Hebrew list numbers on its own left side, so it needs that side's room inside the bubble too. */
+#main .bot-feed .msg>.bubble :is(ol,ul)[dir=rtl]>li[dir=ltr]{margin-inline-start:1.3em}
 #main .bot-feed .msg>.bubble :is(h1,h2,h3,h4,h5){margin:1.3em 0 .45em;font-size:15px;font-weight:500;line-height:1.4}
 #main .bot-feed .msg>.bubble>:is(h1,h2,h3,h4,h5):first-child{margin-top:0}
 #main .bot-feed .msg>.bubble strong,#main .bot-feed .msg>.bubble b{font-weight:500}
@@ -2130,6 +2138,8 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .msg>.bubble pre{padding:12px 14px;border:1px solid var(--q-line);border-radius:8px;background:none;overflow:auto}
 #main .bot-feed .msg>.bubble pre code{padding:0;background:none}
 #main .bot-feed .msg-link{display:inline-block;max-width:100%;min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;line-height:inherit}
+/* Noam 9 Dec (approved picture tap-target-after): an answer's Open link keeps its 44px tap height; the general link rule above flattened it to the text line. Mirrored onto the waiting sheet like every card rule. */
+#main .bot-feed .bot-question a.bot-q-optlink{display:inline-flex;align-items:center;min-height:44px}
 /* Details and machine notes are quiet mono meta lines. */
 #main .bot-feed :is(.reply-details,.internal-message)>summary{min-height:32px;padding:0;font:11.5px/1.6 var(--mono);color:var(--q-faint);list-style:none;cursor:pointer}
 #main .bot-feed :is(.reply-details,.internal-message)>summary::-webkit-details-marker{display:none}
