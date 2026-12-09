@@ -108,7 +108,11 @@ export class CodexEngine extends EventEmitter {
     } else if (method === 'thread/tokenUsage/updated') {
       current.usage = params.tokenUsage?.total || current.usage;
     } else if (method === 'account/rateLimits/updated') {
-      this.emit('event', { type: 'limit', info: params.rateLimits || params });
+      // Same shape as Claude's report, so the chat shows one meter for both: each window's used share and reset time.
+      const raw = params.rateLimits || params;
+      const unifiedWindows = Object.fromEntries(['primary', 'secondary'].filter(k => raw[k] && Number.isFinite(Number(raw[k].usedPercent)))
+        .map(k => [k, { utilization: Number(raw[k].usedPercent) / 100, resetsAt: raw[k].resetsAt ?? null }]));
+      this.emit('event', { type: 'limit', info: { ...raw, unifiedWindows } });
     } else if (method === 'error' && params.willRetry !== true) {
       current.error = params.error?.message || 'Codex reported an error';
     } else if (method === 'turn/completed') {

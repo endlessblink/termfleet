@@ -288,12 +288,11 @@ function choiceBlock(label, options, current, onPick, busy) {
   if (hint) sec.append(el('span', 'sub', hint));
   return sec;
 }
-const MODEL_HINTS = { haiku: ['Haiku', 'מהיר וחסכוני'], sonnet: ['Sonnet', 'מאוזן, לרוב העבודה'], opus: ['Opus', 'הכי חזק, המכסה נגמרת מהר'] };
 function modelBlock(a) {
   if (!a?.models?.length) return null;
-  const sec = choiceBlock('מודל', a.models.map(m => [m, ...(MODEL_HINTS[m] || [m, ''])]), a.model, async m => {
+  const sec = choiceBlock('מודל', a.models.map(m => [m.id, m.label, m.hint]), a.model, async m => {
     S.modelBusy = true; render();
-    try { await api(`/api/agents/${encodeURIComponent(a.id)}/model`, { method: 'POST', body: JSON.stringify({ model: m }) }); a.model = m; S.notices.push({ at: Date.now(), text: `המודל הוחלף ל-${MODEL_HINTS[m]?.[0] || m}. ההודעה הבאה תיענה איתו.` }); }
+    try { await api(`/api/agents/${encodeURIComponent(a.id)}/model`, { method: 'POST', body: JSON.stringify({ model: m }) }); a.model = m; S.notices.push({ at: Date.now(), text: `המודל הוחלף ל-${a.models.find(x => x.id === m)?.label || m}. ההודעה הבאה תיענה איתו.` }); }
     catch (e) { S.notices.push({ at: Date.now(), text: `המודל לא הוחלף: ${e.message}` }); }
     finally { S.modelBusy = false; render(); }
   }, S.modelBusy);

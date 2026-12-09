@@ -331,3 +331,25 @@ test('Noam chooses when the phone is woken: only when a bot waits, or never', as
     delete process.env.AGENTD_PUSH_ALLOW_LOCAL;
   }
 });
+
+test('a Codex bot gets the same model choice and quota meter as a Claude bot', async () => {
+  const env = await setup([{ id: 'coder', engine: 'codex' }]);
+  const cache = join(env.root, 'models_cache.json');
+  await writeFile(cache, JSON.stringify({ models: [
+    { slug: 'gpt-9-sol', display_name: 'GPT-9-Sol', visibility: 'list' }, { slug: 'gpt-9-hidden', visibility: 'hide' },
+    { slug: 'gpt-9-astra', display_name: 'GPT-9-Astra', visibility: 'list' }, { slug: 'codex-auto-review', visibility: 'list' },
+    { slug: 'gpt-9-luna', display_name: 'GPT-9-Luna', visibility: 'list' }, { slug: 'gpt-8-sol', visibility: 'list' }] }));
+  process.env.AGENTD_CODEX_MODELS = cache;
+  const { service, api } = await boot(env);
+  const agentNow = async () => (await api('GET', '/api/agents')).body.agents[0];
+  try {
+    assert.deepEqual((await agentNow()).models.map(m => m.id), ['gpt-9-sol', 'gpt-9-astra', 'gpt-9-luna'], 'newest three listed models, hidden and review left out');
+    assert.equal((await agentNow()).models[1].hint, 'הכי חזק, המכסה נגמרת מהר');
+    assert.equal((await api('POST', '/api/agents/coder/model', { model: 'gpt-8-sol' })).status, 400);
+    assert.equal((await api('POST', '/api/agents/coder/model', { model: 'gpt-9-astra' })).status, 200);
+    await api('POST', '/api/agents/coder/messages', { text: 'MODEL LIMIT' });
+    await until(async () => (await chat(api, 'coder')).items.some(i => i.role === 'agent' && i.text === 'model=gpt-9-astra'));
+    const windows = (await agentNow()).status.limit.unifiedWindows;
+    assert.deepEqual(windows.secondary, { utilization: 0.82, resetsAt: 1765800000 });
+  } finally { delete process.env.AGENTD_CODEX_MODELS; await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});

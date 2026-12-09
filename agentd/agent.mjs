@@ -13,8 +13,7 @@ import { join, resolve, isAbsolute } from 'node:path';
 import { Record } from './record.mjs';
 import { Helpers } from './helpers.mjs';
 
-/** Models Noam can pick in the chat. Codex lists none: it takes any name its account offers. */
-export const MODEL_CHOICES = { claude: ['opus', 'sonnet', 'haiku'] };
+import { modelChoices } from './models.mjs';
 import { ClaudeEngine } from './engines/claude.mjs';
 import { CodexEngine } from './engines/codex.mjs';
 
@@ -312,10 +311,8 @@ export class Agent extends EventEmitter {
 
   /** Noam picks the model in the chat; it applies from the next turn and survives restarts. */
   async setModel(model) {
-    const choices = MODEL_CHOICES[this.config.engine];
     const value = String(model || '').trim();
-    if (value && choices && !choices.includes(value)) return { ok: false, message: `unknown model ${value}` };
-    if (value && !choices && !/^[\w.-]{1,40}$/.test(value)) return { ok: false, message: 'bad model name' };
+    if (value && !modelChoices(this.config.engine).some(m => m.id === value)) return { ok: false, message: `unknown model ${value}` };
     this.config = { ...this.config, model: value || undefined };
     await writeFile(join(this.stateDir, 'settings.json'), JSON.stringify({ model: value || null }), { mode: 0o600 });
     this.engine.setModel?.(value || undefined);
@@ -325,7 +322,7 @@ export class Agent extends EventEmitter {
 
   summary() {
     return { id: this.id, name: this.config.name || this.id, engine: this.config.engine, engineName: ENGINE_NAMES[this.config.engine] || this.config.engine,
-      model: this.config.model || null, models: MODEL_CHOICES[this.config.engine] || null, status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
+      model: this.config.model || null, models: modelChoices(this.config.engine), status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
       startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [], helpers: this.helpers.recent() };
   }
 }

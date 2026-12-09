@@ -17,7 +17,9 @@ createInterface({ input: process.stdin }).on('line', line => {
     send({ id: m.id, result: { turn: { id, status: 'inProgress' } } });
     setTimeout(() => {
       send({ method: 'item/started', params: { threadId: 'thread-1', turnId: id, item: { id: 'c1', type: 'commandExecution', command: 'ls pages' } } });
-      send({ method: 'item/completed', params: { threadId: 'thread-1', turnId: id, item: { id: 'm1', type: 'agentMessage', text: `קודקס ענה: ${text}` } } });
+      if (text.includes('LIMIT')) send({ method: 'account/rateLimits/updated', params: { rateLimits: { primary: { usedPercent: 30, windowDurationMins: 300, resetsAt: 1765300000 }, secondary: { usedPercent: 82, windowDurationMins: 10080, resetsAt: 1765800000 } } } });
+      const answer = text.includes('MODEL') ? `model=${m.params.model || 'default'}` : `קודקס ענה: ${text}`;
+      send({ method: 'item/completed', params: { threadId: 'thread-1', turnId: id, item: { id: 'm1', type: 'agentMessage', text: answer } } });
       send({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id, status: 'completed' } } });
     }, 50);
     return;
