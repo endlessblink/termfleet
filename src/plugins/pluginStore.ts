@@ -10,6 +10,7 @@ export const ALL_PLUGIN_IDS: readonly BuiltInPluginId[] = [
   "git-monitor",
   "termcontrol",
   "quests",
+  "watchpost",
 ] as const;
 
 export function normalizeProjectKey(projectRoot: string): string {
@@ -27,6 +28,7 @@ export function defaultPluginSettings(isExistingUser: boolean): PluginSettingsSt
         "git-monitor": true,
         termcontrol: true,
         quests: true,
+        watchpost: false,
       },
       masterPlanProjects: {},
     };
@@ -40,6 +42,7 @@ export function defaultPluginSettings(isExistingUser: boolean): PluginSettingsSt
       "git-monitor": true,
       termcontrol: false,
       quests: false,
+      watchpost: false,
     },
     masterPlanProjects: {},
   };

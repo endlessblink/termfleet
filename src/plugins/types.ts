@@ -6,7 +6,8 @@ export type BuiltInPluginId =
   | "agent-providers"
   | "git-monitor"
   | "termcontrol"
-  | "quests";
+  | "quests"
+  | "watchpost";
 
 export type PluginSlotName =
   | "headerActions"

@@ -16,6 +16,7 @@ import {
   Smartphone,
   TerminalSquare,
   Timer,
+  Receipt,
   X,
 } from "lucide-react";
 import type { TerminalRendererMode } from "../lib/types";
@@ -49,6 +50,7 @@ const PLUGIN_ICONS: Record<BuiltInPluginId, typeof Puzzle> = {
   termcontrol: Smartphone,
   "agent-providers": Bot,
   quests: Timer,
+  watchpost: Receipt,
 };
 
 const VIEW_PLUGIN_IDS: readonly BuiltInPluginId[] = [
