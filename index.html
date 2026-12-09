@@ -3,51 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0a0a0b" />
-    <link rel="icon" type="image/svg+xml" href="/brand/termfleet-vessel-master.svg" />
-    <link rel="mask-icon" href="/brand/termfleet-vessel-master.svg" color="#0a0a0b" />
+    <meta name="theme-color" content="#141110" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <title>TermFleet</title>
     <style>
-      #termfleet-startup{position:fixed;inset:0;z-index:100;display:grid;place-items:center;min-height:100dvh;overflow:hidden;background:#0a0a0b;color:#ececee;font-family:"Rubik","Segoe UI",sans-serif;opacity:1;transition:opacity 180ms cubic-bezier(.7,0,.84,0)}
+      #termfleet-startup{position:fixed;inset:0;z-index:100;display:grid;place-items:center;min-height:100dvh;overflow:hidden;background:radial-gradient(ellipse 70% 55% at 50% 44%,#221c19 0%,#141110 45%,#0b0a0a 75%);color:#EDE6DA;font-family:"Rubik","Inter","Segoe UI",sans-serif;opacity:1;transition:opacity 220ms cubic-bezier(.7,0,.84,0)}
       #termfleet-startup[data-startup-state="ready"]{opacity:0;pointer-events:none}
-      #termfleet-startup::before{position:absolute;top:50%;left:50%;width:min(520px,76vw);aspect-ratio:1;border:1px solid rgba(133,161,197,.1);border-radius:50%;content:"";transform:translate(-50%,-50%);animation:startup-ring 3600ms cubic-bezier(.37,0,.63,1) infinite}
-      #termfleet-startup::after{position:absolute;top:50%;left:50%;width:min(420px,70vw);height:1px;background:linear-gradient(90deg,transparent,rgba(133,161,197,.22),transparent);content:"";transform:translate(-50%,-50%) scaleX(.3);animation:startup-scan 2800ms cubic-bezier(.22,1,.36,1) infinite}
-      .termfleet-startup__lockup{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:min(360px,calc(100vw - 48px));transform:translateY(-4vh)}
-      .termfleet-startup__mark{display:block;width:180px;height:180px;overflow:visible;filter:drop-shadow(0 20px 34px rgba(0,0,0,.28));animation:mark-settle 900ms cubic-bezier(.16,1,.3,1) both,mark-float 3600ms cubic-bezier(.37,0,.63,1) 900ms infinite}
-      .termfleet-loader__halo{fill:none;stroke:#85a1c5;stroke-opacity:.26;stroke-width:.8;transform-box:fill-box;transform-origin:center;animation:halo-pulse 2400ms cubic-bezier(.37,0,.63,1) infinite}
-      .termfleet-loader__hull{fill:#ececee}.termfleet-loader__stern{fill:#a1a1a8}.termfleet-loader__stack{fill:#ececee}.termfleet-loader__terminal{fill:none;stroke:#0a0a0b;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
-      .termfleet-loader__prompt{fill:none;stroke:#85a1c5;stroke-width:2;stroke-linecap:round;opacity:.9;stroke-dasharray:3 8;animation:prompt-drift 1600ms linear infinite}.termfleet-loader__cursor{display:none}
-      .termfleet-startup__copy{display:grid;justify-items:center;gap:13px;margin-top:15px;text-align:center;animation:copy-arrive 700ms cubic-bezier(.16,1,.3,1) 240ms both}
-      .termfleet-startup__name{display:block;margin:0;color:#ececee;font-size:2.25rem;font-weight:400;letter-spacing:.11em;line-height:1;text-transform:uppercase}.termfleet-startup__letter{display:inline}
-      .termfleet-startup__status{margin:0;color:#a1a1a8;font-size:.7rem;font-weight:400;letter-spacing:.22em;line-height:1.4;text-transform:uppercase}
-      .termfleet-startup__progress{position:relative;width:152px;height:2px;margin-top:14px;overflow:hidden;background:rgba(133,161,197,.16)}
-      .termfleet-startup__progress::after{position:absolute;inset:0 auto 0 -60%;width:60%;background:linear-gradient(90deg,transparent,#9db7d8,transparent);content:"";animation:progress-sweep 1800ms cubic-bezier(.22,1,.36,1) infinite}
-      @keyframes mark-settle{from{transform:translateY(12px) scale(.94)}72%{transform:translateY(-2px) scale(1.015)}to{transform:translateY(0) scale(1)}}
-      @keyframes mark-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-      @keyframes copy-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-      @keyframes halo-pulse{0%,100%{opacity:.45;transform:scale(.97)}50%{opacity:.95;transform:scale(1.03)}}
-      @keyframes startup-ring{0%,100%{opacity:.34;transform:translate(-50%,-50%) scale(.96)}50%{opacity:.8;transform:translate(-50%,-50%) scale(1.02)}}
-      @keyframes startup-scan{0%,100%{opacity:0;transform:translate(-50%,-50%) scaleX(.3)}32%,68%{opacity:1;transform:translate(-50%,-50%) scaleX(1)}}
-      @keyframes prompt-drift{to{stroke-dashoffset:-22}}@keyframes progress-sweep{to{transform:translateX(270%)}}
-      @media (max-width:520px){.termfleet-startup__mark{width:140px;height:140px}.termfleet-startup__name{font-size:1.75rem}}
+      .termfleet-startup__lockup{position:relative;width:min(560px,92vw);aspect-ratio:1;margin-top:-4vh}
+      .tf-stage{position:absolute;inset:0}
+      .tf-sea{position:absolute;left:9.25%;top:calc(55.1% - 1.85%);width:81.5%;height:3.7%;overflow:visible;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);animation:tf-reveal .85s cubic-bezier(.65,0,.35,1) both}
+      .tf-sea path{fill:none;stroke:#D97757;stroke-width:16;stroke-linecap:round;animation:tf-drift 6s linear infinite}
+      .tf-b{position:absolute;left:var(--x);top:var(--y);width:var(--s);aspect-ratio:1;animation:tf-glide 1.25s cubic-bezier(.16,1,.3,1) var(--d) both}
+      .tf-bob{position:absolute;inset:0;transform-origin:50% 85%;animation:tf-bob 2.6s cubic-bezier(.37,0,.63,1) var(--ph) infinite alternate}
+      .tf-hull{position:absolute;inset:0;filter:brightness(var(--dim)) saturate(.9);animation:tf-power .3s ease-out var(--on) both}
+      .tf-b img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+      .tf-acc{filter:drop-shadow(0 0 5px rgba(255,120,70,.7));animation:tf-glow .45s ease-out var(--on) both}
+      .tf-cur{animation:tf-blink 1.07s steps(1) calc(var(--on) + .3s) infinite both}
+      .tf-flash{position:absolute;inset:0;background:radial-gradient(circle at 55% 38%,rgba(255,120,70,.24),transparent 42%);opacity:0;animation:tf-flash .5s ease-out var(--on) both}
+      .termfleet-startup__copy{position:absolute;left:0;right:0;top:68%;display:grid;justify-items:center;gap:14px;text-align:center}
+      .termfleet-startup__name{margin:0;font-size:clamp(2rem,5.6vw,3.3rem);font-weight:500;letter-spacing:-.01em;line-height:1;color:#EDE6DA}
+      .termfleet-startup__letter{display:inline-block;animation:tf-letter .45s cubic-bezier(.16,1,.3,1) calc(2.3s + var(--i) * 50ms) both}.termfleet-startup__letter.is-fleet{color:#D97757}
+      .termfleet-startup__status{margin:0;color:#8e8680;font-size:.72rem;letter-spacing:.32em;text-transform:uppercase;animation:tf-fade .5s ease 3s both}
+      .termfleet-startup__status::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:tf-dots 1.2s steps(4) 3s infinite}
+      #termfleet-startup[data-startup-slow="true"] .termfleet-startup__status{color:#b9afa6}
+      @keyframes tf-reveal{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+      @keyframes tf-drift{from{transform:translateX(0)}to{transform:translateX(-320px)}}
+      @keyframes tf-glide{from{opacity:0;transform:translateX(calc(var(--t) * -1))}60%{opacity:1}to{opacity:1;transform:none}}
+      @keyframes tf-bob{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1.2%) rotate(-1.3deg)}}
+      @keyframes tf-power{from{filter:brightness(calc(var(--dim) * .55)) saturate(.4)}to{filter:brightness(var(--dim)) saturate(.9)}}
+      @keyframes tf-glow{from{opacity:.25;filter:none}60%{opacity:1;filter:drop-shadow(0 0 12px rgba(255,120,70,.95))}to{opacity:1}}
+      @keyframes tf-flash{0%{opacity:0}40%{opacity:1}100%{opacity:0}}
+      @keyframes tf-blink{0%{opacity:1}50%{opacity:0}}
+      @keyframes tf-letter{from{opacity:0;transform:translateY(.28em);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+      @keyframes tf-fade{from{opacity:0}to{opacity:1}}
+      @keyframes tf-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
       @media (prefers-reduced-motion:reduce){#termfleet-startup,#termfleet-startup *{animation:none!important;transition:none!important}}
     </style>
   </head>
   <body>
     <div id="termfleet-startup" data-startup-state="starting" role="status" aria-live="polite" aria-label="Starting TermFleet">
       <div class="termfleet-startup__lockup">
-        <svg class="termfleet-startup__mark" viewBox="0 0 100 100" role="presentation" aria-hidden="true">
-          <circle class="termfleet-loader__halo" cx="50" cy="50" r="42" />
-          <path class="termfleet-loader__prompt" d="M21 83h58" />
-          <path class="termfleet-loader__hull" d="M26 37h61c2.4 0 4 2.4 3 4.6L75 75.5c-.8 1.8-2.6 2.9-4.6 2.9H27c-2.8 0-5-2.2-5-5V42c0-2.8 1.2-5 4-5Z" />
-          <g class="termfleet-loader__stern"><rect x="13" y="44" width="13" height="8" rx="2"/><rect x="16" y="56" width="10" height="8" rx="2"/><rect x="19" y="68" width="7" height="8" rx="2"/></g>
-          <g class="termfleet-loader__stack"><rect x="38" y="24" width="23" height="8" rx="2"/><rect x="45" y="13" width="9" height="8" rx="2"/></g>
-          <path class="termfleet-loader__terminal" d="m57 48 13 10-13 10" />
-        </svg>
+        <div class="tf-stage" aria-hidden="true">
+          <svg class="tf-sea" viewBox="0 0 880 40" preserveAspectRatio="none"><path d="M-320 20 q80 -16 160 0 q80 16 160 0 q80 -16 160 0 q80 16 160 0 q80 -16 160 0 q80 16 160 0 q80 -16 160 0 q80 16 160 0 q80 -16 160 0 q80 16 160 0"/></svg>
+          <div class="tf-b" style="--x:12.5%;--y:36.6%;--s:21.3%;--d:0s;--t:130%;--on:1.17s;--dim:.6;--ph:-.5s"><div class="tf-bob"><div class="tf-hull"><img src="/brand/fleet/boat-base.webp" alt=""><img class="tf-acc" src="/brand/fleet/boat-accent.webp" alt=""><img class="tf-cur" src="/brand/fleet/boat-cursor.webp" alt=""></div><div class="tf-flash"></div></div></div>
+          <div class="tf-b" style="--x:25.9%;--y:31%;--s:27.8%;--d:.2s;--t:100%;--on:1.58s;--dim:.8;--ph:-1.6s"><div class="tf-bob"><div class="tf-hull"><img src="/brand/fleet/boat-base.webp" alt=""><img class="tf-acc" src="/brand/fleet/boat-accent.webp" alt=""><img class="tf-cur" src="/brand/fleet/boat-cursor.webp" alt=""></div><div class="tf-flash"></div></div></div>
+          <div class="tf-b" style="--x:48.1%;--y:21.3%;--s:38.9%;--d:.4s;--t:71%;--on:2s;--dim:1;--ph:0s"><div class="tf-bob"><div class="tf-hull"><img src="/brand/fleet/boat-base.webp" alt=""><img class="tf-acc" src="/brand/fleet/boat-accent.webp" alt=""><img class="tf-cur" src="/brand/fleet/boat-cursor.webp" alt=""></div><div class="tf-flash"></div></div></div>
+        </div>
         <div class="termfleet-startup__copy">
-          <p class="termfleet-startup__name" aria-label="TermFleet"><span class="termfleet-startup__letter" aria-hidden="true">T</span><span class="termfleet-startup__letter" aria-hidden="true">e</span><span class="termfleet-startup__letter" aria-hidden="true">r</span><span class="termfleet-startup__letter" aria-hidden="true">m</span><span class="termfleet-startup__letter" aria-hidden="true">F</span><span class="termfleet-startup__letter" aria-hidden="true">l</span><span class="termfleet-startup__letter" aria-hidden="true">e</span><span class="termfleet-startup__letter" aria-hidden="true">e</span><span class="termfleet-startup__letter" aria-hidden="true">t</span></p>
-          <p class="termfleet-startup__status">Starting TermFleet</p>
-          <div class="termfleet-startup__progress" aria-hidden="true"></div>
+          <p class="termfleet-startup__name" aria-label="TermFleet"><span class="termfleet-startup__letter" style="--i:0" aria-hidden="true">T</span><span class="termfleet-startup__letter" style="--i:1" aria-hidden="true">e</span><span class="termfleet-startup__letter" style="--i:2" aria-hidden="true">r</span><span class="termfleet-startup__letter" style="--i:3" aria-hidden="true">m</span><span class="termfleet-startup__letter is-fleet" style="--i:4" aria-hidden="true">F</span><span class="termfleet-startup__letter is-fleet" style="--i:5" aria-hidden="true">l</span><span class="termfleet-startup__letter is-fleet" style="--i:6" aria-hidden="true">e</span><span class="termfleet-startup__letter is-fleet" style="--i:7" aria-hidden="true">e</span><span class="termfleet-startup__letter is-fleet" style="--i:8" aria-hidden="true">t</span></p>
+          <p class="termfleet-startup__status">Starting</p>
         </div>
       </div>
     </div>

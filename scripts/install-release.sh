@@ -12,7 +12,7 @@ PLASMA_ICON_DIR="${TERMFLEET_PLASMA_ICON_DIR:-${XDG_DATA_HOME:-$HOME/.local/shar
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 SOURCE_BINARY="$APP_ROOT/src-tauri/target/release/terminal-workspace"
 DESKTOP_LAUNCHER_SOURCE="$APP_ROOT/scripts/termfleet-desktop-launcher.sh"
-ICON_SOURCE="$APP_ROOT/public/brand/termfleet-vessel-master.svg"
+ICON_SOURCE="$APP_ROOT/public/brand/termfleet-fleet-master.svg"
 RESOURCE_TOOL="$APP_ROOT/scripts/release-resources.py"
 
 cd "$APP_ROOT"

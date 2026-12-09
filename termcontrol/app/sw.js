@@ -45,7 +45,7 @@ async function pickUpNotifications(showPending) {
         // response after the browser accepted display. Never silently re-show it.
         await self.registration.showNotification(grant.note.title || 'TermControl', {
           body: grant.note.body, tag: identity.noticeId, data: { url: grant.note.url, ...identity },
-          icon: '/app/icon-192.png', badge: '/app/icon-192.png',
+          icon: '/app/icon-192.png', badge: '/app/badge-96.png',
         });
         await pickupPost('receipt', { endpoint, ...identity, kind: 'display-request-resolved' });
       }
@@ -56,7 +56,7 @@ async function pickUpNotifications(showPending) {
   // A content-free fallback is only for an unavailable/unsupported pickup path.
   if (showPending && !knownPickup) await self.registration.showNotification('TermControl', {
     body: 'A bot has something for you.', tag: 'termcontrol', data: { url: '/' },
-    icon: '/app/icon-192.png', badge: '/app/icon-192.png',
+    icon: '/app/icon-192.png', badge: '/app/badge-96.png',
   });
 }
 let pickupTurn = Promise.resolve();

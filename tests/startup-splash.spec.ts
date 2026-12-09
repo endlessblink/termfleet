@@ -56,36 +56,28 @@ test("startup screen holds the app until workspace restoration is painted", asyn
   await expect(root).toHaveAttribute("aria-hidden", "true");
   await expect(startup.locator(".termfleet-startup__rule")).toHaveCount(0);
 
+  // B3 "fleet comes online": three boats glide in once, then bob forever on a drifting sea.
   const motionContract = await startup.evaluate((element) => {
-    const lockup = element.querySelector(".termfleet-startup__lockup");
-    const halo = element.querySelector(".termfleet-loader__halo");
-    const prompt = element.querySelector(".termfleet-loader__prompt");
-    const mark = element.querySelector(".termfleet-startup__mark");
-    const hull = element.querySelector(".termfleet-loader__hull");
-    const wordmark = element.querySelector(".termfleet-startup__letter");
+    const anim = (selector: string) => {
+      const node = element.querySelector(selector);
+      const style = node ? getComputedStyle(node) : null;
+      return { name: style?.animationName ?? "", iterations: style?.animationIterationCount ?? "" };
+    };
     return {
-      lockupIterations: lockup ? getComputedStyle(lockup).animationIterationCount : "",
-      lockupAnimation: lockup ? getComputedStyle(lockup).animationName : "",
-      haloIterations: halo ? getComputedStyle(halo).animationIterationCount : "",
-      haloAnimation: halo ? getComputedStyle(halo).animationName : "",
-      promptIterations: prompt ? getComputedStyle(prompt).animationIterationCount : "",
-      promptAnimation: prompt ? getComputedStyle(prompt).animationName : "",
-      markIterations: mark ? getComputedStyle(mark).animationIterationCount : "",
-      markAnimation: mark ? getComputedStyle(mark).animationName : "",
-      hullAnimation: hull ? getComputedStyle(hull).animationName : "",
-      wordmarkAnimation: wordmark ? getComputedStyle(wordmark).animationName : "",
+      lockup: anim(".termfleet-startup__lockup"),
+      boat: anim(".tf-b"),
+      bob: anim(".tf-bob"),
+      sea: anim(".tf-sea path"),
+      cursor: anim(".tf-cur"),
+      letter: anim(".termfleet-startup__letter"),
     };
   });
-  expect(motionContract.lockupIterations).toBe("1");
-  expect(motionContract.lockupAnimation).toBe("none");
-  expect(motionContract.haloIterations).toBe("infinite");
-  expect(motionContract.haloAnimation).toContain("halo-pulse");
-  expect(motionContract.promptIterations).toBe("infinite");
-  expect(motionContract.promptAnimation).toContain("prompt-drift");
-  expect(motionContract.markIterations).toContain("infinite");
-  expect(motionContract.markAnimation).toContain("mark-settle");
-  expect(motionContract.hullAnimation).toBe("none");
-  expect(motionContract.wordmarkAnimation).toBe("none");
+  expect(motionContract.lockup.name).toBe("none");
+  expect(motionContract.boat).toEqual({ name: "tf-glide", iterations: "1" });
+  expect(motionContract.bob).toEqual({ name: "tf-bob", iterations: "infinite" });
+  expect(motionContract.sea).toEqual({ name: "tf-drift", iterations: "infinite" });
+  expect(motionContract.cursor).toEqual({ name: "tf-blink", iterations: "infinite" });
+  expect(motionContract.letter).toEqual({ name: "tf-letter", iterations: "1" });
 
   const startupScreenshot = "/tmp/termfleet-startup-final.png";
   await page.waitForTimeout(900);
@@ -125,97 +117,55 @@ test("reduced motion keeps the startup mark still", async ({ page }) => {
   expect(animations).toEqual([]);
 });
 
-test("startup animation reveals the command-fleet mark", async ({ page }, testInfo) => {
+test("startup animation brings the fleet online, then the wordmark", async ({ page }, testInfo) => {
   await page.goto("http://127.0.0.1:5177/", { waitUntil: "domcontentloaded" });
 
   const startup = page.locator("#termfleet-startup");
   await expect(startup).toHaveAttribute("data-startup-state", "restoring");
-  await expect(startup.locator(".termfleet-loader__hull")).toHaveCount(1);
-  await expect(startup.locator(".termfleet-loader__halo")).toHaveCount(1);
+  await expect(startup.locator(".tf-b")).toHaveCount(3);
+  await expect(startup.locator(".tf-sea")).toHaveCount(1);
 
   const letters = startup.locator(".termfleet-startup__letter");
   await expect(letters).toHaveCount(9);
   await expect(startup.locator(".termfleet-startup__name")).toHaveAttribute("aria-label", "TermFleet");
+  await expect(startup.locator(".termfleet-startup__letter.is-fleet")).toHaveCount(5);
 
-  const letterMotion = await letters.evaluateAll((elements) =>
-    elements.map((element) => {
-      const style = getComputedStyle(element);
-      return {
-        animationName: style.animationName,
-        delay: style.animationDelay,
-        weight: style.fontWeight,
-      };
-    }),
-  );
-  expect(letterMotion.every(({ animationName }) => animationName === "none")).toBe(true);
-  expect(new Set(letterMotion.map(({ delay }) => delay)).size).toBe(1);
-  expect(new Set(letterMotion.map(({ weight }) => weight)).size).toBe(1);
-
-  const capturePhase = async (name: string, time: number) => {
-    await startup.evaluate((element, currentTime) => {
+  const seek = async (time: number) =>
+    startup.evaluate((element, currentTime) => {
       element.getAnimations({ subtree: true }).forEach((animation) => {
         animation.pause();
         animation.currentTime = currentTime;
       });
     }, time);
-    const path = `/tmp/termfleet-startup-${name}.png`;
+  const visibleLetters = () =>
+    letters.evaluateAll((elements) => elements.filter((element) => Number(getComputedStyle(element).opacity) > 0.5).length);
+
+  for (const [name, time] of [["arrive", 500], ["online", 2100], ["wordmark", 3200]] as const) {
+    await seek(time);
+    const path = testInfo.outputPath(`startup-${name}.png`);
     await page.screenshot({ path });
     await testInfo.attach(`startup ${name}`, { path, contentType: "image/png" });
-  };
+  }
 
-  await capturePhase("command", 520);
-  await expect(startup.locator(".termfleet-loader__hull")).not.toHaveCSS("opacity", "0");
+  await seek(500);
+  expect(await visibleLetters()).toBe(0);
+  await seek(3200);
+  expect(await visibleLetters()).toBe(9);
 
-  await capturePhase("fleet", 960);
-  await expect(startup.locator(".termfleet-loader__terminal")).toHaveCSS("opacity", "1");
-
-  await capturePhase("wordmark", 1800);
-  expect(
-    await letters.evaluateAll((elements) =>
-      elements.filter(
-        (element) => Number(getComputedStyle(element).opacity) > 0,
-      ).length,
+  // Every boat, the sea and the wordmark stay inside the viewport (nothing cropped).
+  const viewport = page.viewportSize()!;
+  const boxes = await startup.evaluate((element) =>
+    [".tf-b", ".tf-sea", ".termfleet-startup__name", ".termfleet-startup__status"].flatMap((selector) =>
+      [...element.querySelectorAll(selector)].map((node) => {
+        const rect = node.getBoundingClientRect();
+        return { selector, top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right };
+      }),
     ),
-  ).toBeGreaterThan(4);
-
-  await capturePhase("complete", 3000);
-  await expect(startup.locator(".termfleet-loader__hull")).toHaveCSS("opacity", "1");
-  expect(
-    await letters.evaluateAll((elements) =>
-      elements.every((element) => Number(getComputedStyle(element).opacity) > 0),
-    ),
-  ).toBe(true);
-
-  for (const time of [0, 300, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000]) {
-    await startup.evaluate((element, currentTime) => {
-      element.getAnimations({ subtree: true }).forEach((animation) => {
-        animation.pause();
-        animation.currentTime = currentTime;
-      });
-    }, time);
-    await startup.locator(".termfleet-startup__lockup").screenshot({
-      path: `/tmp/termfleet-startup-frame-${String(time).padStart(4, "0")}.png`,
-    });
-
-    const frameVisibility = await startup.evaluate((element) => {
-      const selectors = [
-        ".termfleet-startup__mark",
-        ".termfleet-startup__name",
-        ".termfleet-startup__status",
-        ".termfleet-startup__progress",
-      ];
-      return selectors.map((selector) => {
-        const node = element.querySelector<HTMLElement>(selector);
-        const style = node ? getComputedStyle(node) : null;
-        const rect = node?.getBoundingClientRect();
-        return {
-          selector,
-          opacity: Number(style?.opacity ?? 0),
-          width: rect?.width ?? 0,
-          height: rect?.height ?? 0,
-        };
-      });
-    });
-    expect(frameVisibility.every(({ width, height }) => width > 0 && height > 0)).toBe(true);
+  );
+  for (const box of boxes) {
+    expect(box.top, box.selector).toBeGreaterThanOrEqual(0);
+    expect(box.left, box.selector).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, box.selector).toBeLessThanOrEqual(viewport.height);
+    expect(box.right, box.selector).toBeLessThanOrEqual(viewport.width);
   }
 });
