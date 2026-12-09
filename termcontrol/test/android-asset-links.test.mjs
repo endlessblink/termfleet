@@ -8,8 +8,7 @@ import path from 'node:path';
 // the sign-in cookie, so it must load before the sign-in check and name the app's package.
 const root = path.resolve(import.meta.dirname, '..');
 const server = fs.readFileSync(path.join(root, 'bridge/server.mjs'), 'utf8');
-const links = JSON.parse(fs.readFileSync(path.join(root, 'app/assetlinks.json'), 'utf8'));
-const gradle = fs.readFileSync(path.join(root, '../android/app/build.gradle'), 'utf8');
+const linksFile = path.join(root, 'app/assetlinks.json');
 
 test('asset links are served before the sign-in check', () => {
   const route = server.indexOf("url.pathname === '/.well-known/assetlinks.json'");
@@ -18,6 +17,10 @@ test('asset links are served before the sign-in check', () => {
 });
 
 test('asset links name the Android app and one signing fingerprint', () => {
+  // Read here, not at load, so a version without the file fails this check instead of crashing the whole test.
+  assert.ok(fs.existsSync(linksFile), 'the asset links file exists');
+  const links = JSON.parse(fs.readFileSync(linksFile, 'utf8'));
+  const gradle = fs.readFileSync(path.join(root, '../android/app/build.gradle'), 'utf8');
   const app = links.find(entry => entry.target?.namespace === 'android_app');
   assert.ok(app, 'an android_app statement exists');
   assert.deepEqual(app.relation, ['delegate_permission/common.handle_all_urls']);
