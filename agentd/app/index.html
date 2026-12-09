@@ -28,8 +28,8 @@ a{color:var(--accent)}
 .me{align-self:flex-start;max-width:min(460px,85%);background:var(--bubble);border-radius:18px 18px 4px 18px;padding:12px 16px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .me-state{align-self:flex-start;margin-top:-12px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
 .me-state.failed{color:var(--ask-text)}
-.agent{font-size:16px;line-height:1.65;max-width:640px;white-space:pre-wrap;overflow-wrap:anywhere}
-.agent code{background:var(--raised);border-radius:4px;padding:1px 5px;font-size:14px}
+.agent{font-size:16px;line-height:1.65;max-width:640px;overflow-wrap:anywhere;min-width:0}
+.agent code{background:var(--raised);border-radius:4px;padding:1px 5px;font-size:14px;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}.agent p{margin:0 0 10px;white-space:pre-wrap}.agent>:last-child{margin-bottom:0}.agent ol,.agent ul{margin:0 0 10px;padding-inline-start:24px}.agent li{margin:0 0 6px;padding-inline-start:2px}.agent pre{direction:ltr;text-align:left;margin:0 0 10px;padding:10px 12px;background:var(--raised);border-radius:8px;overflow-x:auto;white-space:pre;font-size:13.5px;line-height:1.5}.agent pre code{background:none;padding:0;overflow-wrap:normal}.agent a{direction:ltr;unicode-bidi:isolate}
 .files{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .files a{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft);text-decoration:none}
 .files img{width:200px;max-width:100%;border-radius:8px;background:var(--bubble);display:block}
@@ -141,10 +141,47 @@ function rich(node, text) {
     const t = m[0];
     if (t.startsWith('**')) node.append(el('strong', null, t.slice(2, -2)));
     else if (t.startsWith('`')) node.append(el('code', null, t.slice(1, -1)));
-    else { const a = el('a', null, t); a.href = t; a.target = '_blank'; a.rel = 'noopener noreferrer'; node.append(a); }
+    else { const a = el('a', null, shortLink(t)); a.href = t; a.title = t; a.target = '_blank'; a.rel = 'noopener noreferrer'; node.append(a); }
     last = m.index + t.length;
   }
   node.append(text.slice(last));
+  return node;
+}
+
+// A long address is shown as its site and the start of its path; the link itself stays whole.
+function shortLink(url) {
+  try { const u = new URL(url); const rest = (u.pathname + u.search).replace(/^\/$/, ''); return u.host + (rest.length > 24 ? rest.slice(0, 24) + '…' : rest); } catch { return url; }
+}
+
+// Bot text read as blocks: paragraphs, numbered or bullet lists, and ``` code blocks. Each paragraph and list item
+// takes its own direction (Hebrew right, English left); code is always left to right. Never HTML from the agent.
+function blocks(node, text) {
+  const lines = String(text).replace(/\r/g, '').split('\n');
+  let para = [], list = null;
+  const flushPara = () => { if (para.length) { const p = rich(el('p'), para.join('\n')); p.dir = 'auto'; node.append(p); } para = []; };
+  const flushList = () => { if (list) node.append(list); list = null; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      flushPara(); flushList();
+      const code = [];
+      while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i]);
+      const pre = el('pre'); pre.append(el('code', null, code.join('\n'))); node.append(pre);
+      continue;
+    }
+    const item = line.match(/^\s*(\d+[.)]|[-*•])\s+(.*)$/);
+    if (item) {
+      flushPara();
+      const kind = /\d/.test(item[1]) ? 'ol' : 'ul';
+      if (!list || list.tagName.toLowerCase() !== kind) { flushList(); list = el(kind); list.dir = 'auto'; if (kind === 'ol') list.start = parseInt(item[1], 10) || 1; }
+      const li = rich(el('li'), item[2]); li.dir = 'auto'; list.append(li);
+      continue;
+    }
+    if (!line.trim()) { flushPara(); flushList(); continue; }
+    if (list && /^\s{2,}\S/.test(line)) { rich(list.lastChild, '\n' + line.trim()); continue; }
+    flushList(); para.push(line);
+  }
+  flushPara(); flushList();
   return node;
 }
 
@@ -164,7 +201,7 @@ function renderChat() {
         box.append(line);
       }
     } else if (item.role === 'agent') {
-      const div = rich(el('div', 'agent'), item.text || '');
+      const div = blocks(el('div', 'agent'), item.text || '');
       if (item.files?.length) {
         const files = el('div', 'files');
         for (const f of item.files) {
