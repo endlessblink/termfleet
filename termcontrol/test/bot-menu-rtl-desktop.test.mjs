@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { spawnBridge } from './bridge-harness.mjs';
 
 test('desktop, Hebrew page: a bot message menu opens inside the chat, every row visible and clickable', { timeout: 180000 }, async () => {
@@ -14,7 +15,8 @@ test('desktop, Hebrew page: a bot message menu opens inside the chat, every row 
   for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
   const fake = path.join(tmp, 'fake-claude.cjs');
   fs.writeFileSync(fake, '#!/usr/bin/env node\nconsole.log(JSON.stringify({type:"system",subtype:"init",session_id:"11111111-1111-4111-8111-111111111111"}));\nconsole.log(JSON.stringify({type:"result",subtype:"success",result:"תשובה ראשונה מהבוט, "+"ארוכה מספיק כדי למלא את כל רוחב עמודת השיחה. ".repeat(8)}));\n', { mode: 0o755 });
-  const port = 7600 + Math.floor(Math.random() * 90);
+  // A free port from the system: a fixed range collides with other bridges when the whole suite runs at once.
+  const listener = net.createServer(); await new Promise((r) => listener.listen(0, '127.0.0.1', r)); const port = listener.address().port; await new Promise((r) => listener.close(r));
   const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1', TC_CLAUDE_BIN: fake, TC_DESK_STT: '0' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
