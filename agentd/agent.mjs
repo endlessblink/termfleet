@@ -42,8 +42,9 @@ export class Agent extends EventEmitter {
     const sessionFile = join(this.stateDir, 'session.json');
     const saved = existsSync(sessionFile) ? JSON.parse(await readFile(sessionFile, 'utf8')) : {};
     const sessionId = saved.engine === this.config.engine ? saved.id : null;
-    this.engine = this.engineFactory ? this.engineFactory({ agent: this.config, tools: this.tools, sessionId })
-      : new Engine({ agent: this.config, tools: this.tools, sessionId, log: (event, data) => this.log(event, { agent: this.id, ...data }) });
+    const agent = { ...this.config, rules: chatRules(this.config.rules) };
+    this.engine = this.engineFactory ? this.engineFactory({ agent, tools: this.tools, sessionId })
+      : new Engine({ agent, tools: this.tools, sessionId, log: (event, data) => this.log(event, { agent: this.id, ...data }) });
     this.engine.on('event', event => this.onEngineEvent(event));
     await this.recover();
     this.watchdog = setInterval(() => this.checkStall(), 30_000);
@@ -289,6 +290,20 @@ export class Agent extends EventEmitter {
       status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
       startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [] };
   }
+}
+
+/**
+ * How every agent talks on the chat screen, before the bot's own rules. Without it, the engine's general
+ * habits for coding sessions (English status footers and the like) reach Noam's chat.
+ */
+export function chatRules(own) {
+  const base = [
+    'You are talking with Noam in a chat screen on his phone and desktop, not in a terminal.',
+    'Write every reply to him in plain, short Hebrew. No English status lines, no "Next I\'m doing" footers, no file paths unless he asks.',
+    'To ask him to choose or decide, call the ask_owner tool with the options; his answer comes back as your next message.',
+    'To show him a picture or file, call send_file. For long work, call show_progress with one plain line at each real step.',
+  ].join('\n');
+  return own ? `${base}\n\n${own}` : base;
 }
 
 /** One short Hebrew reason for a failure; the raw text stays in the log. */

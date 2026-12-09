@@ -201,6 +201,10 @@ function waitingBlock() {
 }
 function limitBlock(a) {
   const info = a?.status?.limit; if (!info) return null;
+  // Claude reports each window under unifiedWindows; show the fullest one.
+  const windows = Object.values(info.unifiedWindows || {}).filter(w => Number.isFinite(Number(w?.utilization)));
+  const fullest = windows.sort((x, y) => y.utilization - x.utilization)[0];
+  if (fullest) { info.utilization = fullest.utilization; info.resetsAt = fullest.resetsAt; }
   const used = Number(info.utilization ?? info.used_percent ?? info.usedPercent);
   const sec = el('div', 'sec'); sec.append(el('span', 'label', `מכסת ${a.engineName}`));
   if (Number.isFinite(used)) { const pct = Math.round(used <= 1 ? used * 100 : used); const m = el('span', 'meter'); const f = el('span'); f.style.width = `${Math.max(0, 100 - pct)}%`; m.append(f); sec.append(m, el('span', 'sub', `${Math.max(0, 100 - pct)}% נשאר` + (info.resetsAt || info.resets_at ? ` · מתחדשת ב-${clock((info.resetsAt || info.resets_at) * (String(info.resetsAt || info.resets_at).length <= 10 ? 1000 : 1))}` : ''))); }
