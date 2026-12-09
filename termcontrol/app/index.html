@@ -946,6 +946,8 @@ body main .msg>.message-menu[open]>summary{position:static!important;background:
 body main .msg>.message-menu[open]>.message-menu-panel{position:absolute;z-index:40;top:48px;inset-inline-end:0;width:min(264px,78vw);display:grid;gap:2px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 14px 36px rgba(0,0,0,.4)}
 body main .msg.user>.message-menu[open]>.message-menu-panel{inset-inline-end:auto;inset-inline-start:0}
 :root:dir(rtl) body main .msg.user>.message-menu[open]>.message-menu-panel{inset-inline-start:auto;inset-inline-end:0}
+/* A bot message's "…" sits on its right edge in a Hebrew page, so its menu opens leftward into the message, not out under the side list. */
+:root:dir(rtl) body main .msg:not(.user)>.message-menu[open]>.message-menu-panel{inset-inline-end:auto;inset-inline-start:0}
 body main .message-menu-panel>button,body main .message-menu-panel .message-details>summary{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:15px var(--ui);text-align:start;cursor:pointer;list-style:none}
 body main .message-menu-panel>button:hover,body main .message-menu-panel .message-details>summary:hover{background:var(--line)}
 body main .message-menu .message-menu-panel>button{padding:0 12px;min-height:46px;margin:0}body main .message-menu-panel .message-details>summary::before{content:"";width:20px;flex:none}
