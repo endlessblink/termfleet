@@ -136,7 +136,7 @@ test.describe("on a phone screen", () => {
     await page.getByTestId("wp-header-button").click();
     const panel = page.getByTestId("wp-panel");
     await panel.getByTestId("wp-tab-tasks").tap();
-    await expect(panel.getByRole("tab", { name: "TermFleet" })).toHaveAttribute("aria-selected", "true");
+    await expect(panel.getByRole("radio", { name: "TermFleet" })).toHaveAttribute("aria-checked", "true");
     await panel.getByTestId("wp-task-R1-5").tap();
     const sheet = panel.getByTestId("wp-task-sheet");
     await expect(sheet.getByRole("radio", { name: "לבדיקה" })).toHaveAttribute("aria-checked", "true");

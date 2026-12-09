@@ -228,9 +228,9 @@ function TasksScreen({ onSettings }: { onSettings: () => void }) {
       <div className="wp-titlerow"><h1>משימות</h1></div>
       <Quiet state={projects.state} onSettings={onSettings} />
       {names.length > 0 && (
-        <div className="wp-chips" role="tablist" aria-label="פרויקט">
+        <div className="wp-choice wp-choice-scroll" role="radiogroup" aria-label="פרויקט">
           {names.map((n) => (
-            <button key={n} type="button" role="tab" aria-selected={n === project} className={`wp-chip${n === project ? " is-on" : ""}`} onClick={() => setProject(n)}>{n}</button>
+            <button key={n} type="button" role="radio" aria-checked={n === project} onClick={() => setProject(n)}>{n}</button>
           ))}
         </div>
       )}
@@ -251,9 +251,9 @@ function TasksScreen({ onSettings }: { onSettings: () => void }) {
             <div className="wp-grab" />
             <h3>{open.title}</h3>
             <div className="wp-sub"><span className="wp-mono">{open.id}</span> · {project}</div>
-            <div className="wp-seg" role="radiogroup" aria-label="סטטוס">
+            <div className="wp-choice" role="radiogroup" aria-label="סטטוס">
               {statusList.map((s) => (
-                <button key={s.value} type="button" role="radio" aria-checked={open.status === s.value} className={open.status === s.value ? "is-on" : ""} onClick={() => void setStatus(s.value)}>{s.label}</button>
+                <button key={s.value} type="button" role="radio" aria-checked={open.status === s.value} onClick={() => void setStatus(s.value)}>{s.label}</button>
               ))}
             </div>
             <form className="wp-field" onSubmit={(e) => { e.preventDefault(); void sendComment(); }}>
