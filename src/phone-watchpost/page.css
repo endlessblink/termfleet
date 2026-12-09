@@ -1,0 +1,8 @@
+/* The little the desktop's global.css gives the panel, for the phone page. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: var(--surface-base); color: var(--text-1); font-family: var(--font-ui); }
+button, input, textarea { font-family: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+.wp-backdrop { background: var(--surface-base); }
+.wp-panel { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }

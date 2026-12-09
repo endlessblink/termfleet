@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Receipt } from "@phosphor-icons/react";
+import { useWorkspaceStore } from "../../stores/workspace";
 import { api, useWatchpostSettings, type Decision, type Loaded } from "./watchpostClient";
 
 const WatchpostPanel = lazy(() => import("./WatchpostPanel").then((m) => ({ default: m.WatchpostPanel })));
@@ -7,6 +8,7 @@ const WatchpostPanel = lazy(() => import("./WatchpostPanel").then((m) => ({ defa
 /** Header button for the optional Watchpost plugin: a receipt icon with the count of decisions waiting. */
 export default function WatchpostHeaderSlot() {
   const [open, setOpen] = useState(false);
+  const setWorkspaceMode = useWorkspaceStore((s) => s.setWorkspaceMode);
   const url = useWatchpostSettings((s) => s.settings.url);
   const showDecisions = useWatchpostSettings((s) => s.settings.show.decisions);
   const [res, setRes] = useState<Loaded<{ decisions: Decision[]; pending: number }>>({ state: "loading", data: null, base: "" });
@@ -41,7 +43,7 @@ export default function WatchpostHeaderSlot() {
       </button>
       {open && (
         <Suspense fallback={null}>
-          <WatchpostPanel onClose={() => setOpen(false)} decisionsRes={res} reloadDecisions={() => void reload()} />
+          <WatchpostPanel onClose={() => setOpen(false)} onFactory={() => setWorkspaceMode("factory")} decisionsRes={res} reloadDecisions={() => void reload()} />
         </Suspense>
       )}
     </>

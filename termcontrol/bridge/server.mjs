@@ -110,6 +110,8 @@ import { Rooms } from './rooms.mjs';
 import { createRoomsHttp, AGENT_PROVIDERS } from './rooms-http.mjs';
 import { FactoryDecisions, ensureFactoryKey } from './factory-decisions.mjs';
 import { createFactoryDecisionsHttp } from './factory-decisions-http.mjs';
+import { createWatchpostHttp } from './watchpost-http.mjs';
+import { createStaticFiles } from './static-files.mjs';
 import { createSendOnce } from './send-once.mjs';
 import { contextFill } from './context-fill.mjs';
 import { Routines, describeDays } from './routines.mjs';
@@ -219,25 +221,10 @@ function speechTimingHeader(res, timings = {}) {
     .map(([name, key]) => `${name};dur=${Math.max(0, timings[key]).toFixed(1)}`).join(', '));
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json' };
-
 // Home-screen icon + manifest: the phone fetches these without the sign-in cookie.
 const PUBLIC_APP_FILES = new Set(['/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/apple-touch-icon.png', '/app/favicon-32.png', '/app/badge-96.png']);
 
-function serveStatic(res, name) {
-  const file = path.join(appDir, name);
-  if (!file.startsWith(appDir) || !fs.existsSync(file)) return json(res, 404, { error: 'not found' });
-  const body = fs.readFileSync(file);
-  res.writeHead(200, {
-    'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-    // Phones hold on to a page for a long time. Without this you keep using
-    // last week's app and every fix looks like it never shipped.
-    'cache-control': 'no-store, must-revalidate',
-    pragma: 'no-cache',
-    expires: '0',
-  });
-  res.end(body);
-}
+const serveStatic = createStaticFiles({ appDir, json });
 
 
 /**
@@ -997,6 +984,7 @@ const factoryDecisions = new FactoryDecisions({ notify: (note) => push.notify(no
 const factoryKey = () => ensureFactoryKey();
 try { ensureFactoryKey(); } catch (error) { console.error('[factory key]', error.message); }
 const handleFactoryDecisions = createFactoryDecisionsHttp({ store: factoryDecisions, key: factoryKey, readJson, json, currentUser });
+const handleWatchpost = createWatchpostHttp({ readJson, json, currentUser });
 
 const handle = async (req, res) => {
   const url = safeUrl(req);
@@ -1047,6 +1035,8 @@ const handle = async (req, res) => {
 
   // Factory decision cards (freeze exception, Noam 8 Dec 2026): runner routes check this machine + factory key here, phone routes check sign-in.
   if (url.pathname.startsWith('/api/factory/') && await handleFactoryDecisions(req, res, url)) return;
+  // Watchpost on the phone (Noam 10 Dec 2026): signed-in owner only; this server adds the write key.
+  if (url.pathname.startsWith('/api/watchpost/') && await handleWatchpost(req, res, url)) return;
 
   // Agent preparation is not an owner answer. Signed scope permits exactly one
   // request; no callback can be answered through this loopback-only endpoint.

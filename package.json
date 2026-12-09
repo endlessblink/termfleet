@@ -8,6 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "review": "vite --host 127.0.0.1 --port 5177 --strictPort true",
     "build": "tsc && vite build",
+    "build:phone-watchpost": "vite build --config vite.phone-watchpost.config.ts",
     "preview": "vite preview",
     "cockpit:capture": "node scripts/capture-cockpit.mjs --crop-header",
     "verify:cockpit-visual": "node scripts/verify-cockpit-visual.mjs",

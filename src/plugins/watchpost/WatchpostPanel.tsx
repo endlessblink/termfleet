@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChatCircle, Check, Factory, GearSix, ListChecks, Receipt, Ticket, X, PaperPlaneTilt, ArrowLeft,
 } from "@phosphor-icons/react";
-import { useWorkspaceStore } from "../../stores/workspace";
 import {
   ALL_SCREENS, api, cleanBase, hhmm, startOfToday, useWatchpostSettings,
   type Decision, type Loaded, type LoadState, type Task, type TaskStatus, type TodayData, type WatchpostScreen,
@@ -270,7 +269,7 @@ function TasksScreen({ onSettings }: { onSettings: () => void }) {
 
 // ---------- Settings ----------
 
-function SettingsScreen({ base, source, keyState, onBack }: { base: string; source: string; keyState?: string; onBack: () => void }) {
+function SettingsScreen({ base, source, keyState, screens, serverAddress, onBack }: { base: string; source: string; keyState?: string; screens: readonly WatchpostScreen[]; serverAddress: boolean; onBack: () => void }) {
   const { settings, update } = useWatchpostSettings();
   const [draft, setDraft] = useState(settings.url);
   const valid = draft.trim() === "" || cleanBase(draft) !== null;
@@ -278,11 +277,13 @@ function SettingsScreen({ base, source, keyState, onBack }: { base: string; sour
   return (
     <div className="wp-scroll">
       <div className="wp-titlerow"><h1>הגדרות</h1></div>
-      <label className="wp-lbl" htmlFor="wp-url">כתובת Watchpost</label>
-      <div className="wp-field">
-        <input id="wp-url" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="WATCHPOST_URL" aria-invalid={!valid} data-testid="wp-url" />
-      </div>
-      <p className="wp-hint">{base ? `מחובר ל-${base} ${where}` : "ריק = הכתובת מ-WATCHPOST_URL במחשב"}</p>
+      {!serverAddress && <>
+        <label className="wp-lbl" htmlFor="wp-url">כתובת Watchpost</label>
+        <div className="wp-field">
+          <input id="wp-url" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="WATCHPOST_URL" aria-invalid={!valid} data-testid="wp-url" />
+        </div>
+      </>}
+      <p className="wp-hint">{serverAddress ? (base ? "מחובר דרך המחשב שלך" : "Watchpost לא מחובר במחשב שלך") : base ? `מחובר ל-${base} ${where}` : "ריק = הכתובת מ-WATCHPOST_URL במחשב"}</p>
       {keyState && (
         <p className={`wp-hint${keyState === "ok" ? "" : " wp-red"}`} data-testid="wp-key-state">
           {keyState === "ok" ? "מפתח כתיבה: נמצא" : keyState === "unsafe" ? "מפתח הכתיבה פתוח לאחרים במחשב ולכן לא בשימוש (צריך chmod 600)" : "אין מפתח כתיבה, אז אפשר רק לצפות"}
@@ -290,7 +291,7 @@ function SettingsScreen({ base, source, keyState, onBack }: { base: string; sour
       )}
       <div className="wp-lbl">מה להציג</div>
       <div className="wp-toggles">
-        {ALL_SCREENS.map((s) => {
+        {screens.map((s) => {
           const Icon = SCREEN_ICON[s];
           const on = settings.show[s];
           return (
@@ -310,15 +311,19 @@ function SettingsScreen({ base, source, keyState, onBack }: { base: string; sour
 
 // ---------- Shell ----------
 
-export function WatchpostPanel({ onClose, decisionsRes, reloadDecisions }: {
+export function WatchpostPanel({ onClose, onFactory, serverAddress = false, decisionsRes, reloadDecisions }: {
   onClose: () => void;
+  /** Opens the app's Factory view; without it the panel has no Factory screen (the phone page). */
+  onFactory?: () => void;
+  /** The server decides where Watchpost is, so Settings has no address field (the phone page). */
+  serverAddress?: boolean;
   decisionsRes: Loaded<{ decisions: Decision[]; pending: number }>;
   reloadDecisions: () => void;
 }) {
   const show = useWatchpostSettings((s) => s.settings.show);
-  const screens = ALL_SCREENS.filter((s) => show[s]);
+  const available = onFactory ? ALL_SCREENS : ALL_SCREENS.filter((s) => s !== "factory");
+  const screens = available.filter((s) => show[s]);
   const [view, setView] = useState<View>(screens[0] ?? "settings");
-  const setWorkspaceMode = useWorkspaceStore((s) => s.setWorkspaceMode);
   const pending = decisionsRes.data?.pending ?? decisionsRes.data?.decisions.length ?? 0;
   const root = useRef<HTMLDivElement>(null);
 
@@ -330,7 +335,7 @@ export function WatchpostPanel({ onClose, decisionsRes, reloadDecisions }: {
   }, [onClose]);
 
   const go = (s: WatchpostScreen) => {
-    if (s === "factory") { setWorkspaceMode("factory"); onClose(); return; }
+    if (s === "factory") { onFactory?.(); onClose(); return; }
     setView(s);
   };
   const toSettings = () => setView("settings");
@@ -347,7 +352,7 @@ export function WatchpostPanel({ onClose, decisionsRes, reloadDecisions }: {
           {view === "today" && <TodayScreen pending={pending} onDecisions={() => go(show.decisions ? "decisions" : "today")} onSettings={toSettings} />}
           {view === "decisions" && <DecisionsScreen res={decisionsRes} reload={reloadDecisions} onSettings={toSettings} />}
           {view === "tasks" && <TasksScreen onSettings={toSettings} />}
-          {view === "settings" && <SettingsScreen base={decisionsRes.base} source={decisionsRes.base ? "env" : ""} keyState={decisionsRes.key} onBack={() => setView(screens[0] ?? "settings")} />}
+          {view === "settings" && <SettingsScreen base={decisionsRes.base} source={decisionsRes.base ? "env" : ""} keyState={decisionsRes.key} screens={available} serverAddress={serverAddress} onBack={() => setView(screens[0] ?? "settings")} />}
         </div>
         {screens.length > 0 && (
           <nav className="wp-tabs" aria-label="מסכי Watchpost">

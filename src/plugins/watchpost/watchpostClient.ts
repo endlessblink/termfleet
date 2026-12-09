@@ -77,8 +77,14 @@ async function tauriInvoke(cmd: string, args: Record<string, unknown>): Promise<
   return invokeImpl(cmd, args);
 }
 
+type Transport = (method: "GET" | "POST", path: string, body?: unknown) => Promise<WatchpostReply>;
+let transport: Transport | null = null;
+/** The phone page sends every call through its own server, which holds the write key (src/phone-watchpost). */
+export function setWatchpostTransport(fn: Transport): void { transport = fn; }
+
 /** One call to Watchpost. Desktop: through the backend (curl, CSP stays closed). Browser: direct fetch to the plugin's own address. */
 export async function watchpostRequest(method: "GET" | "POST", path: string, body?: unknown): Promise<WatchpostReply> {
+  if (transport) return transport(method, path, body);
   const pluginUrl = useWatchpostSettings.getState().settings.url;
   const json = body === undefined ? undefined : JSON.stringify(body);
   if (hasTauri()) {
