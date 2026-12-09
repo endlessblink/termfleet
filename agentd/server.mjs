@@ -4,7 +4,7 @@
 // asynchronous, so a stuck drive or a stuck engine stays with that one agent. The phone and the desktop read the same API.
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, createReadStream } from 'node:fs';
+import { existsSync, createReadStream, watch } from 'node:fs';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { execFile } from 'node:child_process';
@@ -53,15 +53,30 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
     list: () => [...[...agents.values()].map(a => a.summary()), ...[...failed.values()].map(f => ({ id: f.id, name: f.name, status: { kind: 'failed', line: 'הבוט לא עלה' } }))] });
 
   // Agents open independently: one that cannot start shows as failed and never holds up the others.
-  await Promise.all(settings.agents.map(async config => {
+  const openAgent = async config => {
     const agent = new Agent({ config, stateDir: join(stateDir, 'agents', config.id), log, engineFactory,
       tools: { command: process.execPath, args: [TOOLS_SERVER], env: { AGENTD_URL: baseUrl, AGENTD_TOKEN: toolToken, AGENTD_AGENT: config.id } } });
     agent.on('changed', data => { broadcast('status', data); cards.touch(); });
     agent.on('phone', note => { push.notify(note).then(r => log('phone-notice', { agent: note.agent, sent: r.sent, reason: r.reason ?? null }), error => log('phone-notice-failed', { error: error.message })); });
     try { await agent.open(); agents.set(config.id, agent); }
     catch (error) { await agent.close(); failed.set(config.id, { id: config.id, name: config.name || config.id, error: error.message }); log('agent-open-failed', { agent: config.id, error: error.message }); }
-  }));
+  };
+  await Promise.all(settings.agents.map(openAgent));
   cards.touch();
+
+  // A bot added to agents.json starts on its own, while the bots already running keep working untouched.
+  // (Changing or removing a running bot still takes a service restart, so no conversation is cut mid-turn.)
+  let reloading = Promise.resolve();
+  const reload = () => (reloading = reloading.then(async () => {
+    let next;
+    try { next = JSON.parse(await readFile(join(configDir, 'agents.json'), 'utf8')); } catch (error) { log('agents-reload-skipped', { error: error.message }); return []; }
+    const added = (next.agents || []).filter(c => c?.id && /^[\w-]{1,40}$/.test(c.id) && !agents.has(c.id) && !failed.has(c.id));
+    for (const config of added) { await openAgent(config); log('agent-added', { agent: config.id, ok: agents.has(config.id) }); }
+    if (added.length) { cards.touch(); broadcast('agents', { added: added.map(c => c.id) }); }
+    return added.map(c => c.id);
+  }));
+  let reloadTimer = null;
+  const watcher = (() => { try { return watch(configDir, (_, name) => { if (name !== 'agents.json') return; clearTimeout(reloadTimer); reloadTimer = setTimeout(reload, 400); }); } catch { return null; } })();
   // Never frozen (R1-3): while systemd watches the service, it is told every few seconds that the service still
   // answers. If the service hangs, the signal stops and systemd restarts it; open messages resume from the record.
   const watchdogUsec = Number(process.env.WATCHDOG_USEC || 0);
@@ -182,6 +197,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
   }
 
   const close = async () => {
+    watcher?.close(); clearTimeout(reloadTimer); await reloading;
     if (watchdog) clearInterval(watchdog);
     for (const res of listeners) res.end();
     await Promise.all([...agents.values()].map(agent => agent.close()));
@@ -189,7 +205,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
     server.closeAllConnections?.();
     await new Promise(ok => server.close(ok));
   };
-  return { server, url: baseUrl, ownerToken, agents, failed, close };
+  return { server, url: baseUrl, ownerToken, agents, failed, reload, close };
 }
 
 function contentType(path) {

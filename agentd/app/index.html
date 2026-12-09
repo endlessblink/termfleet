@@ -397,6 +397,7 @@ $('pick').addEventListener('change', e => { S.id = e.target.value; location.hash
 function listen() {
   const es = new EventSource('/api/events');
   es.addEventListener('hello', () => { if (!S.online) { S.online = true; S.notices.push({ at: Date.now(), text: 'החיבור חזר' }); loadAgents().then(loadChat).catch(() => {}); } });
+  es.addEventListener('agents', () => { loadAgents().then(render).catch(() => {}); });
   es.addEventListener('status', ev => {
     const d = JSON.parse(ev.data), a = S.agents.find(x => x.id === d.agent);
     if (a) { a.status = d.status; }

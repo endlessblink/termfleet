@@ -353,3 +353,22 @@ test('a Codex bot gets the same model choice and quota meter as a Claude bot', a
     assert.deepEqual(windows.secondary, { utilization: 0.82, resetsAt: 1765800000 });
   } finally { delete process.env.AGENTD_CODEX_MODELS; await service.close(); await rm(env.root, { recursive: true, force: true }); }
 });
+
+test('a bot added to the settings starts on its own while the running bot keeps working', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'SLOW עבודה ארוכה' });
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].working);
+    const settings = JSON.parse(await readFile(join(env.root, 'config', 'agents.json'), 'utf8'));
+    settings.agents.push({ ...settings.agents[0], id: 'book', name: 'עוזר הספר' });
+    await writeFile(join(env.root, 'config', 'agents.json'), JSON.stringify(settings));
+    await until(async () => (await api('GET', '/api/agents')).body.agents.length === 2, 8000);
+    await api('POST', '/api/agents/book/messages', { text: 'שלום' });
+    await until(async () => (await chat(api, 'book')).items.some(i => i.role === 'agent'));
+    await until(async () => (await chat(api, 'story')).items.some(i => i.role === 'agent'), 15000);
+    const storyChat = (await chat(api, 'story')).items;
+    assert.equal(storyChat.filter(i => i.role === 'agent').length, 1, 'the running bot answered once');
+    assert.equal(storyChat.filter(i => i.role === 'notice').length, 0, 'and was never cut off or restarted');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
