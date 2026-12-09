@@ -71,7 +71,10 @@ test('a waiting terminal card stays in view at the bottom of a busy bot chat, ph
       for (const v of [atBottom, scrolledUp]) assert.deepEqual(v, { inView: true, onTop: true, live: 2, copies: 1, endedShown: true, reminder: false });   // S2.161 C: a reminder is never a chat line
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-pinned-${width}.png` });
       await p.locator('.wait-home [data-term-choice="yes"]').click();
-      await p.waitForFunction(() => /Sent "Yes, proceed"/.test(document.querySelector('[data-term-ask="pin1"] .askresult')?.textContent || ''), null, { timeout: 5000 });
+      // The "Sent …" line lives only until the next redraw, which takes the answered card out of the waiting sheet at once
+      // (the chat keeps an "answered" note instead). Waiting for that line raced the redraw and failed about 2 runs in 6;
+      // the lasting result is the card leaving the sheet after the bridge accepted the tap.
+      await p.waitForFunction(() => !document.querySelector('.wait-home [data-term-ask="pin1"]'), null, { timeout: 5000 });
       assert.deepEqual(sent, [{ pane: 'terminal-x', askId: card.askId, choice: 'yes' }]);
       assert.deepEqual(errors, []);
     }
