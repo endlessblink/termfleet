@@ -12,6 +12,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve, isAbsolute } from 'node:path';
 import { Record } from './record.mjs';
 import { Helpers } from './helpers.mjs';
+
+/** Models Noam can pick in the chat. Codex lists none: it takes any name its account offers. */
+export const MODEL_CHOICES = { claude: ['opus', 'sonnet', 'haiku'] };
 import { ClaudeEngine } from './engines/claude.mjs';
 import { CodexEngine } from './engines/codex.mjs';
 
@@ -45,6 +48,8 @@ export class Agent extends EventEmitter {
     const sessionFile = join(this.stateDir, 'session.json');
     const saved = existsSync(sessionFile) ? JSON.parse(await readFile(sessionFile, 'utf8')) : {};
     const sessionId = saved.engine === this.config.engine ? saved.id : null;
+    const settingsFile = join(this.stateDir, 'settings.json');
+    if (existsSync(settingsFile)) { try { const s = JSON.parse(await readFile(settingsFile, 'utf8')); if (s.model) this.config = { ...this.config, model: s.model }; } catch { /* keep the configured model */ } }
     const agent = { ...this.config, rules: chatRules(this.config.rules) };
     this.engine = this.engineFactory ? this.engineFactory({ agent, tools: this.tools, sessionId })
       : new Engine({ agent, tools: this.tools, sessionId, log: (event, data) => this.log(event, { agent: this.id, ...data }) });
@@ -305,9 +310,22 @@ export class Agent extends EventEmitter {
     this.emit('phone', { agent: this.id, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
   }
 
+  /** Noam picks the model in the chat; it applies from the next turn and survives restarts. */
+  async setModel(model) {
+    const choices = MODEL_CHOICES[this.config.engine];
+    const value = String(model || '').trim();
+    if (value && choices && !choices.includes(value)) return { ok: false, message: `unknown model ${value}` };
+    if (value && !choices && !/^[\w.-]{1,40}$/.test(value)) return { ok: false, message: 'bad model name' };
+    this.config = { ...this.config, model: value || undefined };
+    await writeFile(join(this.stateDir, 'settings.json'), JSON.stringify({ model: value || null }), { mode: 0o600 });
+    this.engine.setModel?.(value || undefined);
+    this.emit('changed', { agent: this.id, status: this.status });
+    return { ok: true, model: value || null, applies: this.inFlight ? 'next-turn' : 'now' };
+  }
+
   summary() {
     return { id: this.id, name: this.config.name || this.id, engine: this.config.engine, engineName: ENGINE_NAMES[this.config.engine] || this.config.engine,
-      status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
+      model: this.config.model || null, models: MODEL_CHOICES[this.config.engine] || null, status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
       startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [], helpers: this.helpers.recent() };
   }
 }

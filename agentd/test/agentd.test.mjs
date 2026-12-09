@@ -283,3 +283,23 @@ test('the phone is woken when a bot waits for Noam or finishes, and not while hi
     delete process.env.AGENTD_PUSH_ALLOW_LOCAL;
   }
 });
+
+test('Noam switches the bot model in the chat: the next turn uses it, the conversation continues, and it survives a restart', async () => {
+  const env = await setup([{ id: 'story' }]);
+  let { service, api } = await boot(env);
+  const lastAnswer = async n => (await until(async () => { const c = await chat(api, 'story'); const a = c.items.filter(i => i.role === 'agent'); return a.length >= n && a; })).at(-1).text;
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'MODEL?' });
+    assert.equal(await lastAnswer(1), 'model=default');
+    assert.equal((await api('POST', '/api/agents/story/model', { model: 'gpt-nonsense' })).status, 400, 'only models the engine offers');
+    const set = await api('POST', '/api/agents/story/model', { model: 'opus' });
+    assert.equal(set.status, 200);
+    assert.equal((await api('GET', '/api/agents')).body.agents[0].model, 'opus');
+    await until(async () => (await api('GET', '/api/agents')).body.agents[0].status.kind === 'idle');
+    await api('POST', '/api/agents/story/messages', { text: 'MODEL now?' });
+    assert.equal(await lastAnswer(2), 'model=opus');
+    await service.close();
+    ({ service, api } = await boot(env));
+    assert.equal((await api('GET', '/api/agents')).body.agents[0].model, 'opus', 'kept after a restart');
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});

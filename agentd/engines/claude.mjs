@@ -47,9 +47,11 @@ export class ClaudeEngine extends EventEmitter {
     const gone = (why) => {
       if (child.exited) return;
       child.exited = true;
-      if (this.child === child) this.child = null;
-      this.log('claude-exit', { why, stderr: stderr.slice(-500) });
-      this.finish({ ok: false, error: stderr.trim().split('\n').pop() || why });
+      // A CLI retired for a model switch must never end the turn of the CLI that replaced it.
+      const mine = this.child === child;
+      if (mine) this.child = null;
+      this.log('claude-exit', { why, stderr: stderr.slice(-500), retired: !mine });
+      if (mine) this.finish({ ok: false, error: stderr.trim().split('\n').pop() || why });
     };
     child.on('error', error => gone(error.message));
     child.on('close', (code, signal) => gone(`Claude Code stopped (${signal || code})`));
@@ -96,7 +98,16 @@ export class ClaudeEngine extends EventEmitter {
     if (!current) return;
     this.current = null;
     current.resolve({ ...result, sessionId: this.sessionId });
+    if (this.restartAfterTurn) { this.restartAfterTurn = false; this.retire(); }
   }
+
+  /** A new model takes effect from the next turn: the running CLI is retired and the next one resumes the same session. */
+  setModel(model) {
+    this.agent.model = model || undefined;
+    if (this.current) this.restartAfterTurn = true; else this.retire();
+  }
+
+  retire() { const child = this.child; this.child = null; this.kill(child); }
 
   get busy() { return Boolean(this.current); }
 
@@ -116,8 +127,7 @@ export class ClaudeEngine extends EventEmitter {
   /** Stops the turn in flight. Print mode has no in-band interrupt, so the CLI is stopped; the session resumes next turn. */
   interrupt() { this.kill(); }
 
-  kill() {
-    const child = this.child;
+  kill(child = this.child) {
     if (!child || child.exited) return;
     try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch { /* gone */ } }
     setTimeout(() => { if (!child.exited) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } } }, 3000).unref();

@@ -162,6 +162,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
       else if (action === 'answers') result = await agent.answer(input.question, input.text);
       else if (action === 'stop') result = await agent.stop();
       else if (action === 'retry') result = await agent.retry(input.entry);
+      else if (action === 'model') { result = await agent.setModel(input.model); if (!result.ok) return send(res, 400, { error: result.message }); }
       else return send(res, 404, { error: 'not found' });
       broadcast('chat', { agent: agent.id });
       return send(res, 200, result);

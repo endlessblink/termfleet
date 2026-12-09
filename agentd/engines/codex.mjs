@@ -150,11 +150,14 @@ export class CodexEngine extends EventEmitter {
       this.current = { resolve, text: [], turnId: null };
       (async () => {
         await this.open();
-        const started = await this.request('turn/start', { threadId: this.threadId, input: [{ type: 'text', text, text_elements: [] }] });
+        const started = await this.request('turn/start', { threadId: this.threadId, input: [{ type: 'text', text, text_elements: [] }], ...(this.agent.model ? { model: this.agent.model } : {}) });
         if (this.current) this.current.turnId = started?.turn?.id || null;
       })().catch(error => this.finish({ ok: false, error: error.message }));
     });
   }
+
+  /** Codex takes the model per turn, so the switch applies from the next turn without a restart. */
+  setModel(model) { this.agent.model = model || undefined; }
 
   interrupt() {
     const turnId = this.current?.turnId;
