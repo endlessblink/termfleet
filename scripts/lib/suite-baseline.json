@@ -40,16 +40,8 @@
   "test": "phone: his message shows eyes while the bot works, then a check"
  },
  {
-  "file": "termcontrol/test/bot-message-reply.test.mjs",
-  "test": "Reply from a message menu: preview with ×, sent with the message id, kept with Edit when sending fails"
- },
- {
   "file": "termcontrol/test/bot-progress-question-server.test.mjs",
   "test": "isolated authenticated bridge registers progress-only question, renders options, and settles answer across reload"
- },
- {
-  "file": "termcontrol/test/bot-question-dot-rtl.test.mjs",
-  "test": "the recommended dot never sits over the option text, in Hebrew or English"
  },
  {
   "file": "termcontrol/test/bot-question-resolution-live.test.mjs",
@@ -70,10 +62,6 @@
  {
   "file": "termcontrol/test/bot-windows-phone.test.mjs",
   "test": "the phone shows each bot's window; take over, then hand back with a note the bot receives"
- },
- {
-  "file": "termcontrol/test/bubble-contained.test.mjs",
-  "test": "nothing in a message leaves its bubble: list numbers, inline code, code blocks, long lines"
  },
  {
   "file": "termcontrol/test/chat-rendering.test.mjs",
@@ -146,14 +134,6 @@
  {
   "file": "termcontrol/test/project-native-consumer.test.mjs",
   "test": "actual native consumer rejects unavailable/deleted projects and starts one exact selected provider without inherited grouping"
- },
- {
-  "file": "termcontrol/test/question-links-live.test.mjs",
-  "test": "PC size (the PC app engine): the same"
- },
- {
-  "file": "termcontrol/test/question-links-live.test.mjs",
-  "test": "phone size: the choice has working links, the old card is no longer needed, the repeat shows once"
  },
  {
   "file": "termcontrol/test/redesign-mobile.test.mjs",
