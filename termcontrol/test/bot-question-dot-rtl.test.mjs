@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
 import { spawnBridge } from './bridge-harness.mjs';
+import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shots = process.env.TC_SHOTS_DIR || '';
 
@@ -36,8 +37,15 @@ test('the recommended dot never sits over the option text, in Hebrew or English'
 
       await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = [...extra, ...[].map((s, i) => ({ id: 's' + i, role: 'operator', text: s.text, at: t0 + 5000 + i }))]; await route.fulfill({ response: r, json: j }); } catch {} });
       await p.goto(base + '/#bot:' + id);
-      await p.waitForSelector('.bot-q-opts button.recommended', { timeout: 15000 });
-      const gaps = await p.evaluate(() => [...document.querySelectorAll('.bot-q-opts button.recommended')].map((b) => { const r = document.createRange(); r.selectNodeContents(b.firstChild); const t = r.getBoundingClientRect(), bb = b.getBoundingClientRect(), rtl = getComputedStyle(b).direction === 'rtl'; return { rtl, gap: rtl ? (bb.right - 12) - t.right : t.left - (bb.left + 12) }; }));
+      // S2.161 C: open question cards are no longer drawn in the chat; each opens in the one waiting sheet, one matter at a
+      // time. Step to each question there and measure its recommended answer where he sees it.
+      const gaps = [];
+      for (const qid of ['q1', 'q2']) {
+        const sel = `.bot-question[data-qid="${qid}"] .bot-q-opts button.recommended`;
+        assert.ok(await openWaitingSheet(p, sel), `question ${qid} with its recommended answer shows in the waiting sheet`);
+        gaps.push(...await p.evaluate((s) => [...document.querySelectorAll(`.wait-home ${s}`)].filter((b) => b.getClientRects().length).map((b) => { const r = document.createRange(); r.selectNodeContents(b.firstChild); const t = r.getBoundingClientRect(), bb = b.getBoundingClientRect(), rtl = getComputedStyle(b).direction === 'rtl'; return { rtl, gap: rtl ? (bb.right - 12) - t.right : t.left - (bb.left + 12) }; }), sel));
+      }
+      assert.equal(gaps.length, 2, 'both recommended answers are measured');
       console.log('DOT_GAPS', JSON.stringify(gaps));
       for (const g of gaps) assert.ok(g.gap >= 0, `the dot must not sit over the text (${JSON.stringify(g)})`);
       assert.ok(gaps.some((g) => g.rtl) && gaps.some((g) => !g.rtl), 'both a right-to-left and a left-to-right option are measured');

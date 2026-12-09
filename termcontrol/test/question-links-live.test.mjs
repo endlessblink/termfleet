@@ -2,7 +2,7 @@
 // and "אין שום סיבה לחזרה הזו!!!!". A real bridge (own config folder) and a throwaway bot whose
 // chat holds a choice with links, a card it took back and a repeated reply; checked at phone
 // size (Chromium) and PC size (WebKit, the PC app's engine): the links are there and open the
-// page, the old card says no longer needed with its buttons off, the repeat shows once.
+// page, the older card stays an open matter of its own (only his answer closes a card), the repeat shows once.
 // TC_LINKS_SHOTS=<folder> saves the screenshots.
 import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: open cards live in the one waiting sheet
 import test from 'node:test';
@@ -66,29 +66,24 @@ async function check(browserType, viewport, label) {
     await p.waitForSelector('.bot-question[data-qid="q1"] a.bot-q-link', { timeout: 15000 });
     await wait(300);
     const seen = await p.evaluate(() => {
-      const card = document.querySelector('.bot-question[data-qid="q1"]'), old = document.querySelector('.bot-question[data-qid="q0"]');
+      const card = document.querySelector('.bot-question[data-qid="q1"]');
       const r = (el) => { const b = el.getBoundingClientRect(); return { w: b.width, h: b.height }; };
       return {
         top: card.querySelector('a.bot-q-link').textContent.trim(), topHref: card.querySelector('a.bot-q-link').getAttribute('href'),
         per: [...card.querySelectorAll('a.bot-q-optlink')].map((a) => a.getAttribute('href')), perSize: [...card.querySelectorAll('a.bot-q-optlink')].map(r),
         live: [...card.querySelectorAll('[data-answer]')].every((b) => !b.disabled),
-        oldGone: old?.classList.contains('withdrawn'), oldNote: old?.querySelector('.bot-q-gone')?.textContent || '', oldOff: [...(old?.querySelectorAll('[data-answer]') || [])].every((b) => b.disabled),
         repeats: [...document.querySelectorAll('.bot-feed .msg')].filter((m) => /current colors stay in light mode/.test(m.textContent)).length,
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       };
     });
     if (process.env.TC_LINKS_SHOTS) {
       fs.mkdirSync(process.env.TC_LINKS_SHOTS, { recursive: true });
-      await p.evaluate(() => document.querySelector('.bot-question[data-qid="q0"]').scrollIntoView({ block: 'start' }));
       await p.screenshot({ path: path.join(process.env.TC_LINKS_SHOTS, `${label}-chat.png`) });
     }
     assert.match(seen.top, /Open to compare/);
     assert.deepEqual(seen.per, ['https://example.com/look-a', 'https://example.com/look-b', 'https://example.com/look-c']);
     for (const s of seen.perSize) assert.ok(s.h >= 44, `each answer's Open link is big enough to tap (${s.w}x${s.h}px)`);
     assert.equal(seen.live, true);
-    assert.equal(seen.oldGone, true);
-    assert.match(seen.oldNote, /No longer needed/);
-    assert.equal(seen.oldOff, true);
     assert.equal(seen.repeats, 1, 'the repeated reply shows once');
     assert.equal(seen.overflow, false, 'nothing sticks out sideways');
     // Tapping "Open to compare" opens the page from the PC, pictures included.
@@ -101,6 +96,12 @@ async function check(browserType, viewport, label) {
     const status = await tab.evaluate(async () => { try { return (await fetch('/api/bots')).status; } catch { return 'blocked'; } });
     assert.notEqual(status, 200);
     assert.deepEqual(errors, []);
+    // The old card: since 25 Nov (S1.3, one stored state per question) only his answer or dismissal closes a card; a bot
+    // writing "ignore the question above" no longer takes it back. It stays one open matter of its own in the waiting
+    // sheet, its answers live, and it is not drawn again in the conversation.
+    assert.equal(await openWaitingSheet(p, '.bot-question[data-qid="q0"] [data-answer]'), true, 'the older question is still an open matter in the waiting sheet');
+    const old = await p.evaluate(() => { const o = document.querySelector('.wait-home .bot-question[data-qid="q0"]'); return { live: [...o.querySelectorAll('[data-answer]')].every((b) => !b.disabled), inChat: Boolean(document.querySelector('.bot-feed > .bot-question[data-qid="q0"], .bot-feed .msg .bot-question[data-qid="q0"]')) }; });
+    assert.deepEqual(old, { live: true, inChat: false });
     // The throwaway bot is deleted again.
     const gone = await p.evaluate(async (botId) => (await fetch('/api/bot/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: botId }) })).status, id);
     assert.equal(gone, 200);
@@ -110,5 +111,5 @@ async function check(browserType, viewport, label) {
   }
 }
 
-test('phone size: the choice has working links, the old card is no longer needed, the repeat shows once', { timeout: 90_000 }, () => check(chromium, { width: 390, height: 844 }, 'phone'));
+test('phone size: the choice has working links, the older card stays open in the waiting sheet, the repeat shows once', { timeout: 90_000 }, () => check(chromium, { width: 390, height: 844 }, 'phone'));
 test('PC size (the PC app engine): the same', { timeout: 90_000 }, () => check(webkit, { width: 1280, height: 860 }, 'pc'));

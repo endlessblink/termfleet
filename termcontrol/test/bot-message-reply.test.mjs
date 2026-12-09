@@ -92,7 +92,7 @@ test('Reply from a message menu: preview with ×, sent with the message id, kept
       let fail = false;
       const extra = [{ id: 'o1', role: 'operator', text: 'אני מרגיש שהמכות המיוחדות לא עובדות', at: t0 }, { id: 'b1', role: 'bot', text: 'Checking the special moves now.', at: t0 + 500 }];
       await p.route('**/api/bot?*', async (route) => { try { const r = await route.fetch(); const j = await r.json(); j.messages = [...extra, ...sent.map((s, i) => ({ id: 's' + i, role: 'operator', text: s.text, ...(s.replyTo ? { replyTo: { id: s.replyTo, role: s.replyTo === 'b1' ? 'bot' : 'operator', text: extra.find((m) => m.id === s.replyTo).text } } : {}), at: t0 + 5000 + i }))]; await route.fulfill({ response: r, json: j }); } catch {} });
-      await p.route('**/api/bot/send', async (route) => { const body = JSON.parse(route.request().postData()); if (fail) return route.fulfill({ status: 503, json: { error: 'The bridge is restarting.' } }); sent.push(body); await route.fulfill({ json: { ok: true } }); });
+      await p.route('**/api/bot/send', async (route) => { const body = JSON.parse(route.request().postData()); if (fail) return route.fulfill({ status: 409, json: { error: 'The bridge is restarting.' } }); sent.push(body); await route.fulfill({ json: { ok: true } }); });
       await p.goto(base + '/#bot:' + id);
       const tap = (sel) => (phone ? p.tap(sel) : p.click(sel));
       const reply = async (mid) => { await p.waitForSelector(`.msg[data-mid="${mid}"] .message-menu summary`, { timeout: 15000 }); await tap(`.msg[data-mid="${mid}"] .message-menu summary`); await tap(`.msg[data-mid="${mid}"] .reply-message`); };
@@ -112,12 +112,15 @@ test('Reply from a message menu: preview with ×, sent with the message id, kept
       assert.match(await preview(), /Reply test: Checking the special moves/);
       await p.fill('.bot-composer textarea', 'כן, תבדוק את זה');
       await tap('.bot-composer .send');
-      await p.waitForFunction(() => document.querySelector('.reply-of'), null, { timeout: 10000, polling: 200 });
+      // The sent message first shows at once as a local "sending" bubble (no message id); wait for the saved copy.
+      await p.waitForFunction(() => document.querySelector('.msg[data-mid="s0"] .reply-of'), null, { timeout: 10000, polling: 200 });
       assert.deepEqual(sent.map((s) => ({ id: s.id, text: s.text, replyTo: s.replyTo })), [{ id, text: 'כן, תבדוק את זה', replyTo: 'b1' }]);
       assert.equal(await preview(), '');
       assert.match(await p.evaluate(() => document.querySelector('.msg[data-mid="s0"] .reply-of').innerText), /Reply test: Checking the special moves/, 'the sent reply shows what it answers');
 
-      // a failed reply keeps its text and quote; Edit puts both back; the retry carries the id
+      // a failed reply keeps its text and quote; Edit puts both back; the retry carries the id.
+      // The bridge refuses it outright (409): a 5xx now means "delivery not confirmed", which offers Resend/Discard only
+      // (no Edit), so the message cannot be sent twice.
       fail = true;
       await reply('o1');
       await p.fill('.bot-composer textarea', 'גם הפיניש לא עובד');
