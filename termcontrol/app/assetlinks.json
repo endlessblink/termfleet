@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.termfleet.app",
+      "sha256_cert_fingerprints": ["E2:59:40:11:64:65:E7:4F:15:83:B2:B1:B2:DF:B1:9E:2E:79:A1:F4:D2:F9:22:21:9E:FC:D4:C2:5A:18:67:87"]
+    }
+  }
+]

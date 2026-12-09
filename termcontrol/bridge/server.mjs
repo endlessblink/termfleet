@@ -219,7 +219,7 @@ function speechTimingHeader(res, timings = {}) {
     .map(([name, key]) => `${name};dur=${Math.max(0, timings[key]).toFixed(1)}`).join(', '));
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json' };
 
 // Home-screen icon + manifest: the phone fetches these without the sign-in cookie.
 const PUBLIC_APP_FILES = new Set(['/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/apple-touch-icon.png', '/app/favicon-32.png', '/app/badge-96.png']);
@@ -1011,6 +1011,8 @@ const handle = async (req, res) => {
     return res.end();
   }
   if (req.method === 'GET' && PUBLIC_APP_FILES.has(url.pathname)) return serveStatic(res, url.pathname.slice(5));
+  // The Android app (android/) opens this site full-screen only if the site vouches for the app's signing key.
+  if (req.method === 'GET' && url.pathname === '/.well-known/assetlinks.json') return serveStatic(res, 'assetlinks.json');
   // The notification worker must load before sign-in checks (it holds no data).
   if (url.pathname === '/sw.js') return serveStatic(res, 'sw.js');
   // A page on the PC that a question card links to (a comparison page, a mockup), opened on
