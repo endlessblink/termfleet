@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141413">
 <meta name="theme-color" content="#141413">
 <title>בוטים</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,6 +49,10 @@ a{color:var(--accent)}
 .send:disabled{opacity:.5;cursor:default}
 .side{width:330px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:22px 20px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
 .sec{display:flex;flex-direction:column;gap:10px}
+.push-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #2c2c28}
+.push-row .t{display:flex;flex-direction:column;gap:2px}
+.push-row .t b{font-size:14px;font-weight:500}
+.push-row .btn{min-height:36px;padding:0 14px;font-size:14px;display:inline-flex;align-items:center;flex:none}
 .label{font-size:13px;color:var(--muted)}
 .now{font-size:16px;font-weight:500;display:flex;align-items:flex-start;gap:8px;line-height:1.4}
 .dot{width:8px;height:8px;border-radius:4px;background:var(--muted);flex:none;margin-top:7px}
@@ -219,6 +226,48 @@ function noticesBlock() {
   return sec;
 }
 
+// Phone notifications (design E): one row, shown until they are on.
+function pushBlock() {
+  if (!S.push || S.push === 'on' || S.push === 'unsupported-desktop') return null;
+  const row = el('div', 'push-row'), t = el('span', 't');
+  t.append(el('b', null, 'התראות לטלפון'), el('span', 'sub', S.push === 'ios-home' ? 'באייפון: קודם להוסיף את המסך למסך הבית' : S.push === 'blocked' ? 'ההתראות חסומות בהגדרות הדפדפן' : 'כשבוט מחכה לך או מסיים'));
+  row.append(t);
+  if (S.push === 'off') {
+    const b = el('span', 'btn primary', S.pushBusy ? 'מפעיל…' : 'להפעיל'); b.setAttribute('role', 'button'); b.tabIndex = 0;
+    b.onclick = e => { e.stopPropagation(); turnOnPush(); };
+    b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); turnOnPush(); } };
+    row.append(b);
+  }
+  return row;
+}
+async function pushState() {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { S.push = ios ? 'ios-home' : 'unsupported-desktop'; return; }
+  if (Notification.permission === 'denied') { S.push = 'blocked'; return; }
+  const reg = await navigator.serviceWorker.getRegistration('/');
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub && Notification.permission === 'granted') { S.push = 'on'; api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) }).catch(() => {}); }
+  else S.push = 'off';
+}
+async function turnOnPush() {
+  if (S.pushBusy) return;
+  S.pushBusy = true; render();
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    if (await Notification.requestPermission() !== 'granted') { S.push = Notification.permission === 'denied' ? 'blocked' : 'off'; return; }
+    const { key } = await api('/api/push/key');
+    const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
+    const sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+    await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
+    S.push = 'on'; S.notices.push({ at: Date.now(), text: 'התראות לטלפון הופעלו' });
+  } catch (e) { S.notices.push({ at: Date.now(), text: `ההתראות לא הופעלו: ${e.message}` }); }
+  finally { S.pushBusy = false; render(); }
+}
+// While this screen is in front of him, the service sends no notification for this bot.
+function seen() { if (document.visibilityState === 'visible' && S.id) api('/api/seen', { method: 'POST', body: JSON.stringify({ agent: S.id }) }).catch(() => {}); }
+setInterval(seen, 30000);
+document.addEventListener('visibilitychange', seen);
+
 function renderSide() {
   const a = agent(), side = $('side');
   side.replaceChildren();
@@ -229,7 +278,7 @@ function renderSide() {
   if (a.steps?.length) side.append(stepsBlock(a));
   const w = waitingBlock(); if (w) side.append(w);
   side.append(el('div', null)); side.lastChild.style.flex = '1';
-  for (const b of [limitBlock(a), noticesBlock()]) if (b) side.append(b);
+  for (const b of [limitBlock(a), noticesBlock(), pushBlock()]) if (b) side.append(b);
 }
 
 function renderBar() {
@@ -245,6 +294,7 @@ function renderBar() {
   const qs = openQuestions().length; if (qs) bits.push(`${qs} מחכה לך`);
   if (bits.length) bar.append(el('span', 'sub', bits.join(' · ')));
   const panel = el('span', 'bar-panel'); panel.id = 'barPanel';
+  const p = pushBlock(); if (p) panel.append(p);
   if (a.steps?.length) panel.append(stepsBlock(a));
   for (const b of [waitingBlock(), limitBlock(a), noticesBlock()]) if (b) panel.append(b);
   if (a.working) { const s = el('span', 'small-btn', 'עצור'); s.setAttribute('role', 'button'); s.tabIndex = 0; s.style.alignSelf = 'flex-start'; s.style.display = 'inline-flex'; s.style.alignItems = 'center'; s.onclick = e => { e.stopPropagation(); act('stop', {}); }; panel.append(s); }
@@ -318,7 +368,7 @@ function listen() {
 
 setInterval(() => { renderSide(); renderBar(); }, 15000);
 (async () => {
-  try { await loadAgents(); render(); await loadChat(); listen(); }
+  try { await loadAgents(); render(); await loadChat(); listen(); seen(); pushState().then(render, () => {}); }
   catch { render(); }
 })();
 </script>

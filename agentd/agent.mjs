@@ -167,6 +167,7 @@ export class Agent extends EventEmitter {
       if (added.status === 'rejected') return { ok: false, message: added.error };
       this.setStatus('needs-you', 'מחכה לתשובה שלך');
       this.pendingQuestion = true;
+      this.phone('waits', String(input.question || ''));
       return { ok: true, message: 'The question is shown to Noam as a card. End your turn now; his answer arrives as his next message.' };
     }
     if (name === 'show_progress') {
@@ -241,12 +242,14 @@ export class Agent extends EventEmitter {
     if (!result.ok) {
       this.log('turn-failed', { agent: this.id, error: result.error });
       await this.notice(`לא הצלחתי לסיים: ${plainError(result.error)}. אפשר ללחוץ "נסה שוב".`);
+      this.phone('waits', `לא הצליח לסיים: ${plainError(result.error)}. אפשר ללחוץ "נסה שוב".`);
       return this.settle(flight, 'failed', plainError(result.error));
     }
     const answer = String(result.text || '').trim();
     if (answer || flight.files.length) {
       await this.record.add('bot', 'message', { payload: { text: answer, files: flight.files,
         line: JSON.stringify({ id: `a-${Date.now()}`, role: 'assistant' }), order: Date.now() } });
+      if (!this.pendingQuestion) this.phone('finished', answer.split('\n').find(l => l.trim()) || (flight.files.length ? 'יש קובץ חדש בצ\'אט' : ''));
     }
     return this.settle(flight, 'closed', 'Answered');
   }
@@ -294,6 +297,12 @@ export class Agent extends EventEmitter {
       if (item) { items.push(item); byId.set(item.id, item); }
     }
     return { agent: this.summary(), items, nextBefore: view.nextBefore, viewVersion: view.viewVersion };
+  }
+
+  /** A phone notice (design E): only when the bot waits for Noam or finished. The service decides whether to send. */
+  phone(kind, body) {
+    const name = this.config.displayName || this.config.name || this.id;
+    this.emit('phone', { agent: this.id, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
   }
 
   summary() {

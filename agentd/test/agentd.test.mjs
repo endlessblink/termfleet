@@ -244,3 +244,42 @@ test('when the terminal cannot start, the bot is told why instead of waiting', a
     for (const k of ['AGENTD_CHILD_BIN', 'FAKE_CHILD_LOG', 'XDG_DATA_HOME', 'FAKE_CHILD_REFUSE']) delete process.env[k];
   }
 });
+
+test('the phone is woken when a bot waits for Noam or finishes, and not while his screen is open (design E)', async () => {
+  const { createServer } = await import('node:http');
+  const hits = [];
+  const fakePush = createServer((req, res) => { hits.push({ auth: req.headers.authorization, ttl: req.headers.ttl }); res.writeHead(201); res.end(); });
+  await new Promise(ok => fakePush.listen(0, '127.0.0.1', ok));
+  process.env.AGENTD_PUSH_ALLOW_LOCAL = '1';
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    assert.equal((await api('POST', '/api/push/subscribe', { endpoint: 'https://evil.example/x' })).status, 400, 'only real push services');
+    const key = (await api('GET', '/api/push/key')).body.key;
+    assert.equal(Buffer.from(key, 'base64url').length, 65);
+    assert.equal((await api('POST', '/api/push/subscribe', { endpoint: `http://127.0.0.1:${fakePush.address().port}/sub` })).status, 200);
+    assert.match(await (await fetch(service.url + '/sw.js')).text(), /showNotification/);
+
+    await api('POST', '/api/agents/story/messages', { text: 'ASK בחר' });
+    await until(() => hits.length >= 1);
+    assert.match(hits[0].auth, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+    const asked = (await api('GET', '/api/notices/latest')).body.notice;
+    assert.match(asked.title, /story מחכה לך/);
+    assert.equal(asked.body, 'איזו גרסה?');
+    assert.equal(asked.url, '/#story');
+
+    await api('POST', '/api/agents/story/messages', { text: 'שלום' });
+    await until(async () => (await api('GET', '/api/notices/latest')).body.notice.title.includes('סיים'));
+    const before = hits.length;
+
+    await api('POST', '/api/seen', { agent: 'story' });
+    await api('POST', '/api/agents/story/messages', { text: 'עוד אחד' });
+    await until(async () => (await chat(api, 'story')).items.filter(i => i.role === 'agent').length >= 3);
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(hits.length, before, 'no notification while his screen is open');
+    assert.equal((await fetch(service.url + '/api/notices/latest')).status, 401, 'the notice text needs his sign-in');
+  } finally {
+    await service.close(); fakePush.close(); await rm(env.root, { recursive: true, force: true });
+    delete process.env.AGENTD_PUSH_ALLOW_LOCAL;
+  }
+});

@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Agent } from './agent.mjs';
 import { cardWriter } from './cards.mjs';
+import { Push, SERVICE_WORKER } from './push.mjs';
 
 const APP_PAGE = new URL('./app/index.html', import.meta.url);
 
@@ -38,6 +39,8 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
   const agents = new Map();
   const failed = new Map();
   const listeners = new Set();
+  const push = new Push({ configDir, stateDir, log });
+  await push.open();
   const broadcast = (type, data) => { const line = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const res of listeners) res.write(line); };
 
   const server = createServer((req, res) => { route(req, res).catch(error => { log('request-failed', { url: req.url, error: error.message }); send(res, 500, { error: error.message }); }); });
@@ -53,6 +56,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
     const agent = new Agent({ config, stateDir: join(stateDir, 'agents', config.id), log, engineFactory,
       tools: { command: process.execPath, args: [TOOLS_SERVER], env: { AGENTD_URL: baseUrl, AGENTD_TOKEN: toolToken, AGENTD_AGENT: config.id } } });
     agent.on('changed', data => { broadcast('status', data); cards.touch(); });
+    agent.on('phone', note => { push.notify(note).then(r => log('phone-notice', { agent: note.agent, sent: r.sent, reason: r.reason ?? null }), error => log('phone-notice-failed', { error: error.message })); });
     try { await agent.open(); agents.set(config.id, agent); }
     catch (error) { await agent.close(); failed.set(config.id, { id: config.id, name: config.name || config.id, error: error.message }); log('agent-open-failed', { agent: config.id, error: error.message }); }
   }));
@@ -102,8 +106,26 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data:" });
       return res.end(page);
     }
+    // Lets the phone add this screen to the home screen; iPhones send notifications only from there.
+    if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') {
+      res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
+      return res.end(JSON.stringify({ name: 'TermFleet בוטים', short_name: 'בוטים', start_url: '/', scope: '/', display: 'standalone', dir: 'rtl', lang: 'he', background_color: '#141413', theme_color: '#141413' }));
+    }
+    if (req.method === 'GET' && url.pathname === '/sw.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'service-worker-allowed': '/' });
+      return res.end(SERVICE_WORKER);
+    }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, agents: agents.size, failed: failed.size, at: new Date().toISOString() });
     if (!owner(req, url)) return send(res, 401, { error: 'sign in required' });
+
+    // Phone notifications (design E).
+    if (req.method === 'GET' && url.pathname === '/api/push/key') return send(res, 200, { key: push.publicKey(), count: push.count() });
+    if (req.method === 'POST' && url.pathname === '/api/push/subscribe') {
+      const result = await push.subscribe(await body(req));
+      return send(res, result.ok ? 200 : 400, result);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/seen') { push.seen(String((await body(req)).agent || '')); return send(res, 200, { ok: true }); }
+    if (req.method === 'GET' && url.pathname === '/api/notices/latest') return send(res, 200, { notice: push.latest() });
 
     if (req.method === 'GET' && url.pathname === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
