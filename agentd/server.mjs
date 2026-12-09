@@ -7,6 +7,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, createReadStream } from 'node:fs';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { execFile } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { Agent } from './agent.mjs';
 import { cardWriter } from './cards.mjs';
@@ -61,6 +62,13 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
     catch (error) { await agent.close(); failed.set(config.id, { id: config.id, name: config.name || config.id, error: error.message }); log('agent-open-failed', { agent: config.id, error: error.message }); }
   }));
   cards.touch();
+  // Never frozen (R1-3): while systemd watches the service, it is told every few seconds that the service still
+  // answers. If the service hangs, the signal stops and systemd restarts it; open messages resume from the record.
+  const watchdogUsec = Number(process.env.WATCHDOG_USEC || 0);
+  const watchdog = watchdogUsec && process.env.NOTIFY_SOCKET ? setInterval(() => {
+    execFile('systemd-notify', [`--pid=${process.pid}`, 'WATCHDOG=1'], error => { if (error) log('watchdog-notify-failed', { error: error.message }); });
+  }, Math.max(1000, watchdogUsec / 3000)) : null;
+  watchdog?.unref();
   log('ready', { url: baseUrl, host: listen.host, agents: [...agents.keys()], failed: [...failed.keys()] });
 
   function send(res, status, body) {
@@ -170,6 +178,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
   }
 
   const close = async () => {
+    if (watchdog) clearInterval(watchdog);
     for (const res of listeners) res.end();
     await Promise.all([...agents.values()].map(agent => agent.close()));
     await cards.close();
