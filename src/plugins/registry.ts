@@ -53,6 +53,18 @@ export const BUILT_IN_PLUGINS: readonly TermFleetPlugin[] = [
       headerActions: () => import("./quests/QuestsHeaderSlot"),
     },
   },
+  {
+    // Optional and off for everyone, existing users too: the public TermFleet never depends on Watchpost.
+    id: "watchpost",
+    name: "Watchpost",
+    hebrewName: "Watchpost",
+    description: "Today's news with the nightly audit, decisions waiting for you, tasks by project and the factory, from your Watchpost (WATCHPOST_URL).",
+    hebrewDescription: "מה חדש היום ואודיט הלילה, החלטות שמחכות לך, משימות לפי פרויקט ומסך המפעל, מה-Watchpost שלך (WATCHPOST_URL).",
+    defaultEnabledForNewUsers: false,
+    slots: {
+      headerActions: () => import("./watchpost/WatchpostHeaderSlot"),
+    },
+  },
 ] as const;
 
 export function getBuiltInPlugin(id: BuiltInPluginId): TermFleetPlugin | undefined {
