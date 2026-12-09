@@ -2376,6 +2376,8 @@ function CanvasNodeViewImpl({
               }
               onMouseDown(event);
             }}
+            // Double-click anywhere on the header renames the card, also when it has no title yet.
+            onDoubleClick={onRename}
           >
             <div style={styles.terminalStatusKicker}>
               <span
@@ -2531,6 +2533,8 @@ function CanvasNodeViewImpl({
               }
               onMouseDown(event);
             }}
+            // Double-click anywhere on the header renames the card, also when it has no title yet.
+            onDoubleClick={onRename}
           >
             {renaming && renameEditor}
             <div

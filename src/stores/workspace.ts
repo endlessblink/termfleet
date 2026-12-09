@@ -563,7 +563,8 @@ function normalizeWorkspaceUiState(uiState: Partial<WorkspaceUiState> | undefine
       uiState?.workspaceMode === "canvas" ||
       uiState?.workspaceMode === "graph" ||
       uiState?.workspaceMode === "tasks" ||
-      uiState?.workspaceMode === "agents"
+      uiState?.workspaceMode === "agents" ||
+      uiState?.workspaceMode === "factory"
         ? uiState.workspaceMode
         : DEFAULT_UI_STATE.workspaceMode),
     terminalRendererMode,

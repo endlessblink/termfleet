@@ -1,4 +1,5 @@
 mod cockpit_health;
+mod watchpost_floor;
 mod agent_connect;
 mod agent_lifecycle;
 mod bidi;
@@ -89,6 +90,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             agent_connect::agents_connect,
+            watchpost_floor::factory_floor_source,
             cpu_priority::terminal_priority,
             cpu_priority::agent_cpu_share,
             commands::exit_application,

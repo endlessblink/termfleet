@@ -504,7 +504,7 @@ export interface OpenFile {
   dirty: boolean;
 }
 
-export type WorkspaceMode = "canvas" | "split" | "graph" | "tasks" | "agents";
+export type WorkspaceMode = "canvas" | "split" | "graph" | "tasks" | "agents" | "factory";
 export type TerminalRendererMode =
   | "auto"
   | "web-xterm"

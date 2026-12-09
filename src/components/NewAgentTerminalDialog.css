@@ -108,7 +108,3 @@
 @keyframes new-agent-step { from { opacity: 0; transform: translateX(10px); } }
 @media (prefers-reduced-motion: reduce) { .new-agent-backdrop, .new-agent-dialog, .new-agent-pane { animation: none; } }
 @media (max-width: 560px) { .new-agent-agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } .new-agent-option { grid-template-columns: 1fr; gap: 6px; } }
-
-.new-agent-type { display: grid; gap: 10px; }
-.new-agent-type button { display: grid; gap: 4px; justify-items: start; text-align: start; padding: 12px 14px; }
-.new-agent-type small { color: var(--text-2); font-weight: 400; }

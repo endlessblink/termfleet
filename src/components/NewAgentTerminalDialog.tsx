@@ -1,4 +1,5 @@
 import "./NewAgentTerminalDialog.css";
+import { NewCreationCards, NewCreationHeader } from "./NewCreationCards";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { checkAgentProvider, type AgentProviderAvailability } from '../lib/agentProviders';
@@ -165,24 +166,21 @@ export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClos
   </div>;
 
  return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)event.preventDefault();}}>
-  <form ref={formRef} className="new-agent-dialog" role="dialog" aria-modal="true" aria-labelledby="new-agent-title" onSubmit={event=>{event.preventDefault();void submit();}}>
-   <header className="new-agent-head">
-    <h2 id="new-agent-title">{chooseType?"Create new":"New terminal"}</h2>
-    {!chooseType&&<ol className="new-agent-steps" aria-label="Steps">
+  <form ref={formRef} className={chooseType ? "new-agent-dialog tf-creation-dialog" : "new-agent-dialog"} dir={chooseType ? "rtl" : undefined} lang={chooseType ? "he" : undefined} role="dialog" aria-modal="true" aria-labelledby="new-agent-title" onSubmit={event=>{event.preventDefault();void submit();}}>
+   {chooseType ? <NewCreationHeader onClose={onClose}/> : <header className="new-agent-head">
+    <h2 id="new-agent-title">New terminal</h2>
+    <ol className="new-agent-steps" aria-label="Steps">
      {STEPS.map((label,index)=><li key={label} data-state={index===step?'current':index<step?'done':'todo'}>
       <button type="button" disabled={busy} aria-current={index===step?'step':undefined} onClick={()=>goTo(index)}>
        <span className="new-agent-step-label">{label}</span>
        <span className="new-agent-step-value">{index<=step||index===0?summaries[index]:' '}</span>
       </button>
      </li>)}
-    </ol>}
-   </header>
+    </ol>
+   </header>}
    <fieldset disabled={busy} className="new-agent-body" ref={bodyRef}>
     <div key={step} className="new-agent-pane">
-    {chooseType&&<div className="new-agent-type" aria-label="What to create">
-     <button type="button" data-autofocus onClick={onNewBot}><strong>New chat bot</strong><small>Start a conversation in Bots</small></button>
-     <button type="button" onClick={()=>setChooseType(false)}><strong>New terminal</strong><small>Start a terminal with the agent you choose</small></button>
-    </div>}
+    {chooseType&&onNewBot&&<NewCreationCards onNewBot={onNewBot} onNewTerminal={()=>setChooseType(false)}/>}
     {!chooseType&&step===0&&<>
      <p className="new-agent-lede">{onNewBot?'Choose an agent for the terminal.':'Run commands yourself or pick an agent to do a task.'}</p>
      <div className="new-agent-agents" role="radiogroup" aria-label="Agent">
@@ -226,13 +224,13 @@ export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClos
     </div>
    </fieldset>
    {error&&<p role="alert" className="new-agent-error">{error}</p>}
-   <footer className="new-agent-buttons">
+   {!chooseType&&<footer className="new-agent-buttons">
     {!chooseType&&(step>0||onNewBot)?<button type="button" className="new-agent-back" disabled={busy} onClick={()=>{setError('');if(step>0)setStep(step-1);else setChooseType(true);}}>Back</button>:<span/>}
     <span className="new-agent-actions">
      <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
      {!chooseType&&<button type="submit" className="new-agent-primary" disabled={busy}>{step<STEPS.length-1?'Continue':busy?'Starting…':provider==='shell'?'Open terminal':profile==='terminal'?`Open ${agent.name} in terminal`:`Run ${agent.name} in background`}</button>}
     </span>
-   </footer>
+   </footer>}
   </form>
  </div>;
 }

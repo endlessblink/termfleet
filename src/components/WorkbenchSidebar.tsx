@@ -11,7 +11,7 @@ import { MapPanel } from "./WorkbenchSidebarMap";
 export function WorkbenchSidebar() {
   const ui = useWorkspaceStore((state) => state.workspaceUiState);
   const updateUi = useWorkspaceStore((state) => state.updateWorkspaceUiState);
-  const operationsCollapsed = ui.primarySidebarCollapsed;
+  const operationsCollapsed = ui.workspaceMode === "factory" || ui.primarySidebarCollapsed;
   const filesCollapsed = ui.fileExplorerCollapsed;
   const [openFolderRequest, setOpenFolderRequest] = useState(0);
   const [terminalMenu, setTerminalMenu] = useState<{

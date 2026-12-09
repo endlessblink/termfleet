@@ -84,6 +84,10 @@ export function normalizeCanvasState(
         linkedTab?.terminals.find((terminal) => terminal.paneId === linkedTab.activePaneId);
       normalizedNodes.push({
         ...node,
+        // An explicit map-to-pane link is recovery identity, not a view
+        // preference. Preserve it even when another split pane was active at
+        // shutdown; only fall back to the active pane when the saved link no
+        // longer names a terminal owned by this tab.
         linkedTerminalPaneId: linkedTerminal?.paneId ?? node.linkedTerminalPaneId,
         terminalPtyId:
           linkedTerminal?.id ??

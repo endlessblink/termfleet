@@ -9,6 +9,7 @@ const SplitPaneLayout = lazy(() => import("./SplitPane").then((module) => ({ def
 const AgentOperationsBoard = lazy(() =>
   import("./AgentOperationsBoard").then((module) => ({ default: module.AgentOperationsBoard })),
 );
+const FactoryFloorView = lazy(() => import("./FactoryFloorView").then((module) => ({ default: module.FactoryFloorView })));
 const GitMonitoringView = lazy(() =>
   import("./GitMonitoringView").then((module) => ({ default: module.GitMonitoringView })),
 );
@@ -220,7 +221,7 @@ export function WorkspaceSurface() {
         : workspaceMode;
   // An explicit task-board selection must remain visible even when immersive
   // terminal mode was persisted from the previous session.
-  const effectiveWorkspaceMode = restoredPanelMode === "tasks"
+  const effectiveWorkspaceMode = restoredPanelMode === "factory" ? "factory" : restoredPanelMode === "tasks"
     ? "tasks"
     : restoredPanelMode === "agents"
       ? "agents"
@@ -329,6 +330,13 @@ export function WorkspaceSurface() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {renderedWorkspaceMode === "factory" && (
+          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+            <Suspense fallback={<MapSurfaceFallback />}>
+              <FactoryFloorView />
+            </Suspense>
           </div>
         )}
         {renderedWorkspaceMode === "tasks" && (

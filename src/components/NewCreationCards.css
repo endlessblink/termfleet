@@ -1,0 +1,61 @@
+/* The top + chooses a surface. The chosen card opens its existing creation path. */
+.new-agent-dialog.tf-creation-dialog {
+  width: min(648px, 100%);
+  --creation-scene: #141412;
+  --creation-tint: color-mix(in srgb, var(--accent-fill) 9%, var(--surface-panel));
+  --creation-edge: color-mix(in srgb, var(--accent-fill) 42%, var(--border-default));
+}
+.tf-creation-dialog .new-agent-body { min-height: 0; min-width: 0; padding: 0; }
+.tf-creation-dialog .new-agent-pane { gap: 0; }
+.tf-creation-head { display:flex; align-items:center; gap:12px; padding:20px 23px; border-bottom:1px solid var(--border-default); }
+.tf-creation-head h2 { margin:0; font-size:20px; font-weight:680; }
+.tf-creation-plus, .new-agent-dialog .tf-creation-head button {
+  width:34px; height:34px; display:grid; place-items:center; padding:0; border-radius:8px;
+}
+.tf-creation-plus { border:1px solid var(--creation-edge); background:var(--creation-tint); color:var(--btn-primary-fg); }
+.tf-creation-plus svg, .tf-creation-head button svg { width:18px; height:18px; }
+.new-agent-dialog .tf-creation-head button { margin-inline-start:auto; color:var(--text-2); border-color:transparent; }
+.new-agent-dialog .tf-creation-head button:hover { background:var(--surface-hover); border-color:transparent; }
+.tf-creation-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; padding:18px; }
+.new-agent-dialog .tf-creation-card { min-width:0; overflow:hidden; text-align:start; padding:0; border-radius:11px; background:var(--surface-hover); }
+.new-agent-dialog .tf-creation-card:hover:not(:disabled) { border-color:var(--creation-edge); background:var(--creation-tint); }
+.new-agent-dialog .tf-creation-card:focus-visible { outline:2px solid var(--focus-ring-color); outline-offset:-3px; }
+.tf-creation-scene {
+  height:120px; display:grid; place-items:center; direction:ltr; overflow:hidden;
+  border-bottom:1px solid var(--border-default); background:var(--creation-scene);
+}
+.tf-creation-scene > svg { width:min(100%,205px); height:111px; display:block; fill:none; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.tf-creation-copy { min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:9px; align-items:center; padding:13px 13px 12px; }
+.tf-creation-copy strong { display:block; font-size:15px; font-weight:670; line-height:1.6; }
+.tf-creation-copy small { display:block; margin-top:1px; font-size:12px; line-height:1.45; color:var(--text-2); }
+.tf-creation-copy svg { width:18px; height:18px; color:var(--btn-primary-fg); }
+.tf-creation-copy svg:last-child { width:15px; height:15px; color:var(--text-2); }
+.tf-creation-foot { display:flex; align-items:center; gap:6px; padding:0 23px 15px; font-size:12px; color:var(--text-2); }
+.tf-creation-foot svg { width:13px; height:13px; flex:none; }
+.tf-creation-scene .draw { stroke:#54453f; fill:#201c19; }
+.tf-creation-scene .drawDim { stroke:#413e38; fill:#191917; }
+.tf-creation-scene .lines { stroke:#85786e; }
+.tf-creation-scene .pop { color:var(--btn-primary-fg); stroke:var(--btn-primary-fg); }
+.tf-creation-scene .mono { font:9px var(--font-mono); stroke:none; fill:#b9b2a9; }
+.tf-creation-scene .reply { animation:tf-create-reply 4s ease both; }
+.tf-creation-scene .typing { animation:tf-create-typing 4s ease both; }
+.tf-creation-scene .cmd { animation:tf-create-command 4s ease both; }
+.tf-creation-scene .caret { animation:tf-create-caret 4s steps(1) both; }
+@keyframes tf-create-reply { 0%,36% { opacity:0; transform:translateY(5px); } 46%,100% { opacity:1; transform:none; } }
+@keyframes tf-create-typing { 0%,12%,39%,100% { opacity:0; } 20%,31% { opacity:1; } }
+@keyframes tf-create-command { 0%,26% { clip-path:inset(0 100% 0 0); } 45%,100% { clip-path:inset(0); } }
+@keyframes tf-create-caret { 0%,15%,31%,47%,63%,80%,96% { opacity:1; } 7%,23%,39%,55%,71%,88% { opacity:0; } }
+@media(max-width:520px) {
+  .tf-creation-cards { padding:10px; gap:8px; }
+  .tf-creation-scene > svg { width:min(100%,145px); }
+  .tf-creation-copy { grid-template-columns:auto minmax(0,1fr); padding:9px 8px; gap:5px; }
+  .tf-creation-copy strong { font-size:13px; }
+  .tf-creation-copy small { font-size:11px; }
+  .tf-creation-copy svg { width:15px; }
+  .tf-creation-copy svg:last-child { display:none; }
+  .tf-creation-foot { padding-inline:14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .tf-creation-scene :is(.reply,.typing,.cmd,.caret) { animation:none; }
+  .tf-creation-scene .typing { visibility:hidden; }
+}

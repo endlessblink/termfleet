@@ -2,6 +2,7 @@ import {
   Browser,
   CaretDoubleLeft,
   CaretDoubleRight,
+  Factory,
   FolderOpen,
   GitBranch,
   Kanban,
@@ -43,7 +44,7 @@ export function PanelButton({ panel }: { panel: OperationsPanel }) {
   const setWorkspaceMode = useWorkspaceStore((state) => state.setWorkspaceMode);
   const active =
     (panel === "tasks" && workspaceMode === "tasks") ||
-    (ui.primarySidebarPanel === panel && !ui.primarySidebarCollapsed && ui.fileExplorerCollapsed && workspaceMode !== "graph");
+    (ui.primarySidebarPanel === panel && !ui.primarySidebarCollapsed && ui.fileExplorerCollapsed && workspaceMode !== "graph" && workspaceMode !== "factory");
   const Icon = panelIcons[panel];
   const title = panelTitles[panel];
   const label = panel === "sessions" ? "Sessions" : panel === "map" ? "Map" : "Tasks";
@@ -262,6 +263,7 @@ export function SidebarRail({ collapsed }: { collapsed: boolean }) {
       {gitMonitorEnabled && <GitMonitorButton />}
       {termControlEnabled && <AgentsButton />}
       {masterPlanEnabled && <PanelButton panel="tasks" />}
+      <FactoryButton />
       <PreviewButton />
       <div style={styles.railSpacer} aria-hidden="true" />
       <button
@@ -278,6 +280,21 @@ export function SidebarRail({ collapsed }: { collapsed: boolean }) {
         )}
       </button>
     </nav>
+  );
+}
+
+function FactoryButton() {
+  const active = useWorkspaceStore((state) => state.workspaceUiState.workspaceMode === "factory");
+  const setWorkspaceMode = useWorkspaceStore((state) => state.setWorkspaceMode);
+  return (
+    <button type="button" className="workspace-rail-button"
+      style={{ ...styles.railButton, background: "transparent", borderColor: "transparent",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)" }}
+      title="מפעל · Factory" aria-label="מפעל" aria-pressed={active}
+      data-active={active ? "true" : "false"}
+      onClick={() => setWorkspaceMode("factory")}>
+      <Factory size={15} weight="duotone" aria-hidden="true" />
+    </button>
   );
 }
 

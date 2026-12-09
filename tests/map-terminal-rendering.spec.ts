@@ -30,10 +30,7 @@ test("snapshot still rejects truncated plan explanations", () => {
 });
 
 test("desktop map connect mounts the existing terminal before recovery completes", () => {
-  const source = readFileSync(
-    new URL("../src/components/MagicCanvas.tsx", import.meta.url),
-    "utf8",
-  );
+  const source = mapSource();
   const mountIndex = source.indexOf("setConnectedTerminalId(targetTerminalId);");
   const recoveryIndex = source.indexOf("if (canReconnectSavedAgent) {");
   expect(mountIndex).toBeGreaterThan(-1);
@@ -50,6 +47,27 @@ const codeShape = (text: string | undefined) =>
     .replace(/\s+/g, " ")
     .replace(/ ?([(){}\[\],;:?=<>&|!+*/`.]) ?/g, "$1")
     .replace(/,([)\]}])/g, "$1");
+
+// The map, workspace store and terminal canvas were split into several files on
+// 29 Nov 2026 (S2.113). Source checks read the whole family so they follow the
+// code to its new home instead of going red on a move.
+const readFamily = (files: string[]) =>
+  files.map((file) => readFileSync(file, "utf8")).join("\n");
+const mapSource = () => readFamily([
+  "src/components/MagicCanvas.tsx",
+  "src/components/CanvasNodeView.tsx",
+  "src/components/CanvasNodeShellParts.tsx",
+  "src/components/CanvasNodeHeaderActions.tsx",
+  "src/components/CanvasNodeAgentCockpit.tsx",
+  "src/components/magicCanvasStyles.ts",
+]);
+const workspaceSource = () => readFamily(["src/stores/workspace.ts", "src/stores/workspaceCanvasHelpers.ts"]);
+const sidebarSource = () => readFamily([
+  "src/components/WorkbenchSidebar.tsx",
+  "src/components/WorkbenchSidebarSessions.tsx",
+  "src/components/WorkbenchSidebarMap.tsx",
+  "src/components/WorkbenchSidebarMapUtilities.tsx",
+]);
 
 test.use({
   viewport: { width: 1280, height: 720 },
@@ -263,7 +281,7 @@ test("creating several map terminals does not repeatedly recenter the map", asyn
 });
 
 test("restored map cards keep the exact saved pane id when the live terminal is temporarily unresolved", () => {
-  const source = readFileSync(new URL("../src/components/MagicCanvas.tsx", import.meta.url), "utf8");
+  const source = mapSource();
   const normalized = codeShape(source);
 
   // The saved link and the `recovered-pane-` spelling still win; a single-pane tab's
@@ -350,7 +368,7 @@ test("map terminal menu visibly offers the exact Codex reconnect command", async
 });
 
 test("live map terminal overlay follows viewport translation when a new terminal is fitted", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const overlayEffect = source.match(
     /useEffect\(\(\) => \{[\s\S]*?termfleet-map-terminal-overlay-sync[\s\S]*?\n  \}, \[[\s\S]*?viewportX,[\s\S]*?viewportY,[\s\S]*?\]\);/,
   )?.[0] ?? "";
@@ -422,7 +440,7 @@ test("live map terminal overlay stays aligned with its card after recentering", 
 });
 
 test("selected live map terminals preserve alternate-screen projection without clipping overscale", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const liveTerminalBlock = source.match(
     /<TerminalComponent[\s\S]*?onSnapshot=\{\(snapshot\) => onTerminalSnapshot\(node\.id, snapshot\)\}[\s\S]*?\/>/,
   );
@@ -435,7 +453,7 @@ test("selected live map terminals preserve alternate-screen projection without c
 });
 
 test("selected live map terminal renders through non-transformed overlay, not activation card", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
 
   expect(source).toContain("const shouldUseNativeSplitForInteraction = false;");
   expect(source).toContain(
@@ -458,7 +476,7 @@ test("selected live map terminal renders through non-transformed overlay, not ac
 });
 
 test("map reattachment never borrows another pane's live PTY", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const linkedTerminalBlock = source.match(
     /const linkedTerminal =[\s\S]*?const liveTerminalRoot =/,
   )?.[0];
@@ -479,7 +497,7 @@ test("map reattachment never borrows another pane's live PTY", () => {
 
 test("map Canvas2D terminals do not also mount the xterm renderer or per-pane status poller", () => {
   const terminal = readFileSync("src/components/Terminal.tsx", "utf8");
-  const magicCanvas = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const magicCanvas = mapSource();
 
   expect(terminal).toContain("if (canvasMode) return;");
   expect(terminal).toContain("if (standalone) return;");
@@ -626,7 +644,7 @@ test("goal approval hook denies a pane with no captured goal and allows a valid 
 });
 
 test("map nodes subscribe to their own tab and live PTY metadata", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const nodeView = source.match(
     /function CanvasNodeViewImpl[\s\S]*?(?=const CanvasNodeView = memo)/,
   )?.[0] ?? "";
@@ -660,18 +678,18 @@ test("map nodes subscribe to their own tab and live PTY metadata", () => {
 });
 
 test("new terminal map nodes retain the stable pane identity", () => {
-  const workspace = readFileSync("src/stores/workspace.ts", "utf8");
-  const nodeFactory = workspace.match(
-    /function terminalNodeForTab[\s\S]*?(?=function normalizeProjectPath)/,
+  const helpers = readFileSync("src/stores/workspaceCanvasHelpers.ts", "utf8");
+  const nodeFactory = helpers.match(
+    /export function terminalNodeForTab[\s\S]*?\n}\n/,
   )?.[0] ?? "";
 
   expect(nodeFactory).toContain("linkedTerminalPaneId: tab.activePaneId");
 });
 
 test("hydrated terminal map cards preserve their exact saved pane", () => {
-  const workspace = readFileSync("src/stores/workspace.ts", "utf8");
-  const normalization = workspace.match(
-    /function normalizeCanvasState[\s\S]*?(?=function hydrateWorkspace)/,
+  const helpers = readFileSync("src/stores/workspaceCanvasHelpers.ts", "utf8");
+  const normalization = helpers.match(
+    /export function normalizeCanvasState[\s\S]*?\n}\n/,
   )?.[0] ?? "";
 
   expect(normalization).toContain("terminal.id === node.terminalPtyId");
@@ -680,23 +698,26 @@ test("hydrated terminal map cards preserve their exact saved pane", () => {
 });
 
 test("map terminal task row keeps its reserved height when live text changes", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const nodeView =
     source.match(
       /function CanvasNodeViewImpl[\s\S]*?(?=const CanvasNodeView = memo)/,
     )?.[0] ?? "";
 
-  // The row must exist for every card and must not be mounted behind a
-  // condition: a row that appears and disappears resizes the terminal under it
-  // (the up/down shove the operator reported).
-  expect(nodeView).toContain('data-testid="canvas-terminal-node-task-row"');
-  expect(nodeView).not.toMatch(
-    /\{[^\n]*&&\s*\(\s*\n\s*<div[\s\S]{0,400}?data-testid="canvas-terminal-node-task-row"/,
-  );
+  // The goal/task/now strip must exist for every card and must not be mounted
+  // behind a condition: a strip that appears and disappears resizes the
+  // terminal under it (the up/down shove the operator reported). Since the
+  // shared PaneContextPanel replaced the hand-built row, the strip is that
+  // panel in compact mode: one non-wrapping, one-line-clamped row, so the task
+  // part showing or hiding never changes its height.
+  expect(codeShape(nodeView)).toMatch(/\}\s*<\/div>\s*<PaneContextPanel goal=\{terminalPanelGoal\}[^>]*compact\/>/);
+  const panelCss = readFileSync("src/components/PaneContextPanel.css", "utf8");
+  expect(panelCss).toMatch(/\.pane-context-compact \{[^}]*flex-wrap:nowrap/);
+  expect(panelCss).toMatch(/\.pane-context-compact \.pane-context-details summary > span \{[^}]*-webkit-line-clamp:1/);
 
   // And its box height is fixed rather than derived from the text, so a short
   // task and a two-line task occupy exactly the same space.
-  const source2 = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source2 = mapSource();
   const titleStyle =
     source2.match(/terminalStatusTitle: \{[\s\S]*?\n  \},/)?.[0] ?? "";
   expect(titleStyle).toMatch(/\n\s*height: \d+,/);
@@ -717,15 +738,12 @@ test("workspace surface reconciles every durable pane while rendering the active
   // ensuring a session belongs to the pane that mounts it. Keeping that loop
   // here is what made startup re-ensure every pane on each render.
   expect(source).not.toContain('invoke("daemon_ensure_session"');
-  const terminalCanvas = readFileSync("src/components/TerminalCanvas.tsx", "utf8");
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   expect(terminalCanvas).toContain('"daemon_ensure_session"');
 });
 
 test("selected map agent panes suppress synchronized-output control residue", () => {
-  const terminalCanvas = readFileSync(
-    "src/components/TerminalCanvas.tsx",
-    "utf8",
-  );
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   const vtGrid = readFileSync("src-tauri/src/vt_grid.rs", "utf8");
   const mapVerifier = readFileSync("scripts/verify-map-terminals.mjs", "utf8");
 
@@ -769,7 +787,7 @@ test("selected map agent panes suppress synchronized-output control residue", ()
 });
 
 test("map terminal activation owns tab, pane, and focused terminal before paste", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const activationBlock =
     source.match(
       /const activateTerminalNode = useCallback\(\(\) => \{[\s\S]*?\n  \}, \[/,
@@ -788,7 +806,7 @@ test("map terminal activation owns tab, pane, and focused terminal before paste"
 });
 
 test("agent cards expose a direct terminal connection", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   const connectButton = source.match(
     /data-testid=\"canvas-agent-connect-terminal\"[\s\S]*?<\/button>/,
   )?.[0] ?? "";
@@ -799,12 +817,12 @@ test("agent cards expose a direct terminal connection", () => {
   expect(connectButton).toContain("onPointerDown");
   expect(connectButton).not.toContain("openLinkedTerminal()");
   expect(source).toContain('data-testid="canvas-terminal-connect-terminal"');
-  expect(source).toContain(">Connect terminal</span>");
+  expect(source).toContain('{tabUnstarted ? "Start terminal" : "Connect terminal"}</span>');
 });
 
 test("map Connect terminal selects the pane without leaving the map", () => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
-  const terminalCanvas = readFileSync("src/components/TerminalCanvas.tsx", "utf8");
+  const source = mapSource();
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts", "src/components/TerminalCanvasHud.tsx"]);
   const terminal = readFileSync("src/components/Terminal.tsx", "utf8");
   const connectionBlock = source.match(
     /const connectLinkedTerminal = useCallback\(\(\) => \{[\s\S]*?\n  \}, \[/,
@@ -852,7 +870,7 @@ test("map Connect terminal selects the pane without leaving the map", () => {
 });
 
 test("automatic sidebar reconnect checks for another live conversation owner", () => {
-  const source = readFileSync("src/components/WorkbenchSidebar.tsx", "utf8");
+  const source = sidebarSource();
   const runtime = readFileSync("src/lib/agentReconnectRuntime.ts", "utf8");
 
   expect(source).toContain("reconnectSavedAgentPanes");
@@ -970,10 +988,7 @@ test("clicking map Connect terminal reconnects an unselected session in canvas",
 });
 
 test("AskUserQuestion mouse-report prompts do not trigger map layout reconciliation", () => {
-  const terminalCanvas = readFileSync(
-    "src/components/TerminalCanvas.tsx",
-    "utf8",
-  );
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   const projectionGuard = terminalCanvas.match(
     /const preservesProjectionSize = \(\) =>[\s\S]*?;\n\n    channel\.onmessage/,
   );
@@ -990,10 +1005,7 @@ test("AskUserQuestion mouse-report prompts do not trigger map layout reconciliat
 });
 
 test("map terminal wheel navigation does not force the viewport back to live output", () => {
-  const terminalCanvas = readFileSync(
-    "src/components/TerminalCanvas.tsx",
-    "utf8",
-  );
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   const wheelBlock = terminalCanvas.match(
     /const handleWheel = \(event: React\.WheelEvent\) => \{[\s\S]*?\n  \};/,
   )?.[0] ?? "";
@@ -1004,20 +1016,14 @@ test("map terminal wheel navigation does not force the viewport back to live out
 });
 
 test("inactive map previews do not refresh full snapshots every second", () => {
-  const terminalCanvas = readFileSync(
-    "src/components/TerminalCanvas.tsx",
-    "utf8",
-  );
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   expect(terminalCanvas).toContain("BACKGROUND_SNAPSHOT_INTERVAL_MS = 10_000");
   expect(terminalCanvas).toContain("}, BACKGROUND_SNAPSHOT_INTERVAL_MS);");
   expect(terminalCanvas).not.toContain("}, 1000);");
 });
 
 test("map terminal keeps the user viewport while agent work continues", () => {
-  const terminalCanvas = readFileSync(
-    "src/components/TerminalCanvas.tsx",
-    "utf8",
-  );
+  const terminalCanvas = readFamily(["src/components/TerminalCanvas.tsx", "src/components/terminalCanvasHelpers.ts"]);
   const scheduleBlock = terminalCanvas.match(
     /const scheduleScrollToBottom = \(\) => \{[\s\S]*?\n  \};/,
   )?.[0] ?? "";
@@ -3040,7 +3046,7 @@ test("map remains lightweight with more than 100 terminal nodes at overview zoom
 test("selected default-size map terminal does not resize itself on click", async ({
   page,
 }) => {
-  const source = readFileSync("src/components/MagicCanvas.tsx", "utf8");
+  const source = mapSource();
   expect(source).not.toContain("READABLE_LIVE_TERMINAL_SIZE");
 
   await page.goto("http://127.0.0.1:5177/", { waitUntil: "domcontentloaded" });
@@ -5612,13 +5618,16 @@ test("split shell header uses the same durable summary policy as the map", async
     ).__termfleetWorkspaceStore;
     if (!store) throw new Error("TermFleet test store is unavailable");
     const state = store.getState();
+    // Map is home: setWorkspaceMode("split") now opens the active terminal in
+    // full-window focus, which has no header. The split header itself is still
+    // shown when focus is off, so set that state directly.
     store.setState({
       workspaceUiState: {
         ...state.workspaceUiState,
         workspaceMode: "split",
+        immersiveTerminal: { enabled: false, tabId: null, paneId: null },
       },
     });
-    store.getState().setWorkspaceMode("split");
     const tab = state.tabs[0];
     if (!tab) throw new Error("Terminal tab is unavailable");
     const paneId = tab.activePaneId ?? "root";
@@ -5664,18 +5673,15 @@ test("split shell header uses the same durable summary policy as the map", async
 
   // Same durable policy as the map (see "uses durable activity" above): the composed
   // durable line drives the visible summary; junk ("Search", unfinished prompt) never shows.
-  await expect(page.getByTestId("split-terminal-summary-task")).toHaveText(
-     "Improve terminal status summaries",
-  );
-  await expect(page.getByTestId("split-terminal-summary-path")).toContainText(
-    "tests/agent-status-summary.spec.ts",
-  );
-  await expect(page.getByTestId("split-terminal-summary-task")).not.toHaveText(
-    "Search",
-  );
-  await expect(
-    page.getByTestId("split-terminal-summary-now"),
-  ).not.toContainText("unfinished prompt");
+  // The split header is the shared goal/task/now panel (PaneContextPanel,
+  // prefix "split-pane") since 26 Oct 2026; the old split-terminal-summary-*
+  // strip and its path line no longer exist.
+  const splitPanel = page.locator(".pane-context-panel").filter({
+    has: page.locator('[data-testid^="split-pane-"]'),
+  }).first();
+  await expect(splitPanel).toContainText("Improve terminal status summaries");
+  await expect(splitPanel.locator('[data-testid="split-pane-task-row"]')).not.toHaveText(/^\s*Task\s*Search\s*$/);
+  await expect(splitPanel).not.toContainText("unfinished prompt");
 });
 
 test("map summary cards expose workspace labels for parallel sessions", async ({
@@ -6614,18 +6620,22 @@ test("map sidebar filters operations nodes by visible work state", async ({
   await expect(mapPanel.getByTestId("map-local-services")).toContainText(
     "1 detected",
   );
-  await expect(
-    mapPanel.getByTestId("map-local-services-toggle"),
-  ).toHaveAttribute("aria-expanded", "true");
-  await mapPanel.getByTestId("map-local-services-toggle").click();
+  // Services start folded since the quiet map list (2026-11-07); the count
+  // still shows, and the rows open on request and fold again.
   await expect(
     mapPanel.getByTestId("map-local-services-toggle"),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(mapPanel.getByTestId("map-local-service-row")).toHaveCount(0);
   await mapPanel.getByTestId("map-local-services-toggle").click();
+  await expect(
+    mapPanel.getByTestId("map-local-services-toggle"),
+  ).toHaveAttribute("aria-expanded", "true");
   await expect(mapPanel.getByTestId("map-local-service-row")).toContainText(
     "localhost:5177",
   );
+  await mapPanel.getByTestId("map-local-services-toggle").click();
+  await expect(mapPanel.getByTestId("map-local-service-row")).toHaveCount(0);
+  await mapPanel.getByTestId("map-local-services-toggle").click();
   await expect(mapPanel.getByTestId("map-local-service-row")).toContainText(
     "stopped",
   );
