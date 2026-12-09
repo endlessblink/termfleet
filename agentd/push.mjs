@@ -53,6 +53,12 @@ export class Push {
   }
 
   publicKey() { return this.vapid.publicKey; }
+  /** When to notify, his choice: 'all' (waits and finished), 'waits' (only when a bot waits for him), 'none'. */
+  level() { return this.data.level || 'all'; }
+  async setLevel(level) {
+    if (!['all', 'waits', 'none'].includes(level)) return { ok: false, error: 'unknown level' };
+    this.data.level = level; await this.save(); return { ok: true, level };
+  }
   count() { return this.data.subscriptions.length; }
 
   async subscribe(sub) {
@@ -79,6 +85,7 @@ export class Push {
 
   /** note: { agent, title, body, url }. Returns what happened, for the log and the tests. */
   async notify(note) {
+    if (this.level() === 'none' || (this.level() === 'waits' && note.kind === 'finished')) return { sent: 0, reason: 'his choice' };
     if (this.watching(note.agent)) return { sent: 0, reason: 'screen open' };
     if (!this.count()) return { sent: 0, reason: 'no phone signed up' };
     const notice = { id: `${this.now()}-${Math.random().toString(36).slice(2, 8)}`, at: this.now(),

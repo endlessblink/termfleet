@@ -270,6 +270,7 @@ test('the phone is woken when a bot waits for Noam or finishes, and not while hi
 
     await api('POST', '/api/agents/story/messages', { text: 'שלום' });
     await until(async () => (await api('GET', '/api/notices/latest')).body.notice.title.includes('סיים'));
+    await until(() => hits.length >= 2); // the notice is saved just before the push leaves
     const before = hits.length;
 
     await api('POST', '/api/seen', { agent: 'story' });
@@ -302,4 +303,31 @@ test('Noam switches the bot model in the chat: the next turn uses it, the conver
     ({ service, api } = await boot(env));
     assert.equal((await api('GET', '/api/agents')).body.agents[0].model, 'opus', 'kept after a restart');
   } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('Noam chooses when the phone is woken: only when a bot waits, or never', async () => {
+  const { createServer } = await import('node:http');
+  const hits = [];
+  const fakePush = createServer((req, res) => { hits.push(1); res.writeHead(201); res.end(); });
+  await new Promise(ok => fakePush.listen(0, '127.0.0.1', ok));
+  process.env.AGENTD_PUSH_ALLOW_LOCAL = '1';
+  const env = await setup([{ id: 'story' }]);
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/push/subscribe', { endpoint: `http://127.0.0.1:${fakePush.address().port}/sub` });
+    assert.equal((await api('GET', '/api/push/key')).body.level, 'all');
+    assert.equal((await api('POST', '/api/push/level', { level: 'sometimes' })).status, 400);
+    assert.equal((await api('POST', '/api/push/level', { level: 'waits' })).status, 200);
+    await api('POST', '/api/agents/story/messages', { text: 'שלום' });
+    await until(async () => (await chat(api, 'story')).items.some(i => i.role === 'agent'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(hits.length, 0, 'a finished answer does not wake the phone on "only when waiting"');
+    await api('POST', '/api/agents/story/messages', { text: 'ASK בחר' });
+    await until(() => hits.length === 1);
+    await api('POST', '/api/push/level', { level: 'none' });
+    assert.equal((await api('GET', '/api/push/key')).body.level, 'none');
+  } finally {
+    await service.close(); fakePush.close(); await rm(env.root, { recursive: true, force: true });
+    delete process.env.AGENTD_PUSH_ALLOW_LOCAL;
+  }
 });

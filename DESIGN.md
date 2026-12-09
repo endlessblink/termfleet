@@ -151,6 +151,15 @@ classes in `global.css` plus per-row inline layout.
   `className="workspace-sidebar-row"` + `data-active`, so there is one source of
   truth, not per-component borders.
 
+### Choice marker — one marker for every choice (Noam, 9 Dec 2026, "marker A")
+
+When Noam picks one of a few options (model, when to notify, settings, tabs, filters), the chosen option is
+**full text (weight 500, primary text colour) with a thin 2px accent underline** (`box-shadow: inset 0 -2px 0
+var(--accent)`); the other options are muted text. The group sits on one 1px divider line. **No pills, no filled
+segments, no frames** for choices. It applies on every screen: chat, map card, notifications, settings. Mark it up as
+a `radiogroup` with `aria-checked`. Reference: `.choice` in `agentd/app/index.html`. Older screens move to it when
+they are next changed.
+
 **Focus:** every interactive element shows a 2px `--focus-ring-color` outline
 (`--focus-ring-width`, offset `--focus-ring-offset`) on `:focus-visible`, defined
 once in `global.css`; list rows inset it (`outline-offset: -2px`). Hover remains a

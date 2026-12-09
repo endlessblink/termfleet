@@ -127,9 +127,13 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
     if (!owner(req, url)) return send(res, 401, { error: 'sign in required' });
 
     // Phone notifications (design E).
-    if (req.method === 'GET' && url.pathname === '/api/push/key') return send(res, 200, { key: push.publicKey(), count: push.count() });
+    if (req.method === 'GET' && url.pathname === '/api/push/key') return send(res, 200, { key: push.publicKey(), count: push.count(), level: push.level() });
     if (req.method === 'POST' && url.pathname === '/api/push/subscribe') {
       const result = await push.subscribe(await body(req));
+      return send(res, result.ok ? 200 : 400, result);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/push/level') {
+      const result = await push.setLevel(String((await body(req)).level || ''));
       return send(res, result.ok ? 200 : 400, result);
     }
     if (req.method === 'POST' && url.pathname === '/api/seen') { push.seen(String((await body(req)).agent || '')); return send(res, 200, { ok: true }); }

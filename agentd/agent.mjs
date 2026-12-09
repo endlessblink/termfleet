@@ -307,7 +307,7 @@ export class Agent extends EventEmitter {
   /** A phone notice (design E): only when the bot waits for Noam or finished. The service decides whether to send. */
   phone(kind, body) {
     const name = this.config.displayName || this.config.name || this.id;
-    this.emit('phone', { agent: this.id, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
+    this.emit('phone', { agent: this.id, kind, title: kind === 'waits' ? `${name} מחכה לך` : `${name} סיים`, body: String(body).replace(/[*`]/g, '').slice(0, 200), url: `/#${encodeURIComponent(this.id)}` });
   }
 
   /** Noam picks the model in the chat; it applies from the next turn and survives restarts. */

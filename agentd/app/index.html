@@ -49,6 +49,12 @@ a{color:var(--accent)}
 .send:disabled{opacity:.5;cursor:default}
 .side{width:330px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:22px 20px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
 .sec{display:flex;flex-direction:column;gap:10px}
+/* Choice marker (design system, Noam 9 Dec 2026, marker A): the chosen option is full text with a thin accent
+   underline; the others are muted text. No pill, no fill, no frame. */
+.choice{display:flex;gap:22px;border-bottom:1px solid #2c2c28;flex-wrap:wrap}
+.choice button{background:none;border:0;padding:8px 0 9px;font:inherit;font-size:15px;color:#8f8e87;cursor:pointer;min-height:40px}
+.choice button[aria-checked="true"]{color:var(--text,#f0eee6);font-weight:500;box-shadow:inset 0 -2px 0 var(--accent)}
+.choice button:disabled{cursor:default}
 .push-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #2c2c28}
 .push-row .t{display:flex;flex-direction:column;gap:2px}
 .push-row .t b{font-size:14px;font-weight:500}
@@ -246,7 +252,7 @@ async function pushState() {
   if (Notification.permission === 'denied') { S.push = 'blocked'; return; }
   const reg = await navigator.serviceWorker.getRegistration('/');
   const sub = await reg?.pushManager.getSubscription();
-  if (sub && Notification.permission === 'granted') { S.push = 'on'; api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) }).catch(() => {}); }
+  if (sub && Notification.permission === 'granted') { S.push = 'on'; api('/api/push/key').then(k => { S.pushLevel = k.level; render(); }, () => {}); api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) }).catch(() => {}); }
   else S.push = 'off';
 }
 async function turnOnPush() {
@@ -259,7 +265,7 @@ async function turnOnPush() {
     const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
     const sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
     await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
-    S.push = 'on'; S.notices.push({ at: Date.now(), text: 'התראות לטלפון הופעלו' });
+    S.push = 'on'; S.pushLevel = (await api('/api/push/key')).level; S.notices.push({ at: Date.now(), text: 'התראות לטלפון הופעלו' });
   } catch (e) { S.notices.push({ at: Date.now(), text: `ההתראות לא הופעלו: ${e.message}` }); }
   finally { S.pushBusy = false; render(); }
 }
@@ -267,6 +273,41 @@ async function turnOnPush() {
 function seen() { if (document.visibilityState === 'visible' && S.id) api('/api/seen', { method: 'POST', body: JSON.stringify({ agent: S.id }) }).catch(() => {}); }
 setInterval(seen, 30000);
 document.addEventListener('visibilitychange', seen);
+
+// One choice group in the design-system marker. options: [[value, label, hint]].
+function choiceBlock(label, options, current, onPick, busy) {
+  const sec = el('div', 'sec'); sec.append(el('span', 'label', label));
+  const row = el('div', 'choice'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', label);
+  for (const [value, text] of options) {
+    const b = el('button', null, text); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(value === current)); b.disabled = !!busy;
+    b.onclick = e => { e.stopPropagation(); if (value !== current) onPick(value); };
+    row.append(b);
+  }
+  sec.append(row);
+  const hint = options.find(o => o[0] === current)?.[2];
+  if (hint) sec.append(el('span', 'sub', hint));
+  return sec;
+}
+const MODEL_HINTS = { haiku: ['Haiku', 'מהיר וחסכוני'], sonnet: ['Sonnet', 'מאוזן, לרוב העבודה'], opus: ['Opus', 'הכי חזק, המכסה נגמרת מהר'] };
+function modelBlock(a) {
+  if (!a?.models?.length) return null;
+  const sec = choiceBlock('מודל', a.models.map(m => [m, ...(MODEL_HINTS[m] || [m, ''])]), a.model, async m => {
+    S.modelBusy = true; render();
+    try { await api(`/api/agents/${encodeURIComponent(a.id)}/model`, { method: 'POST', body: JSON.stringify({ model: m }) }); a.model = m; S.notices.push({ at: Date.now(), text: `המודל הוחלף ל-${MODEL_HINTS[m]?.[0] || m}. ההודעה הבאה תיענה איתו.` }); }
+    catch (e) { S.notices.push({ at: Date.now(), text: `המודל לא הוחלף: ${e.message}` }); }
+    finally { S.modelBusy = false; render(); }
+  }, S.modelBusy);
+  if (!a.model) sec.append(el('span', 'sub', 'עכשיו: ברירת המחדל של המנוי'));
+  return sec;
+}
+function notifyLevelBlock() {
+  if (S.push !== 'on') return null;
+  return choiceBlock('מתי לשלוח התראה', [['waits', 'כשמחכה לך', 'שאלה או אישור'], ['all', 'גם כשמסיים', 'גם תשובה או קובץ חדש'], ['none', 'בלי התראות', '']], S.pushLevel || 'all', async level => {
+    const before = S.pushLevel; S.pushLevel = level; render();
+    try { await api('/api/push/level', { method: 'POST', body: JSON.stringify({ level }) }); }
+    catch (e) { S.pushLevel = before; S.notices.push({ at: Date.now(), text: `לא נשמר: ${e.message}` }); render(); }
+  });
+}
 
 function renderSide() {
   const a = agent(), side = $('side');
@@ -278,7 +319,7 @@ function renderSide() {
   if (a.steps?.length) side.append(stepsBlock(a));
   const w = waitingBlock(); if (w) side.append(w);
   side.append(el('div', null)); side.lastChild.style.flex = '1';
-  for (const b of [limitBlock(a), noticesBlock(), pushBlock()]) if (b) side.append(b);
+  for (const b of [limitBlock(a), modelBlock(a), notifyLevelBlock(), noticesBlock(), pushBlock()]) if (b) side.append(b);
 }
 
 function renderBar() {
@@ -296,7 +337,7 @@ function renderBar() {
   const panel = el('span', 'bar-panel'); panel.id = 'barPanel';
   const p = pushBlock(); if (p) panel.append(p);
   if (a.steps?.length) panel.append(stepsBlock(a));
-  for (const b of [waitingBlock(), limitBlock(a), noticesBlock()]) if (b) panel.append(b);
+  for (const b of [waitingBlock(), modelBlock(a), notifyLevelBlock(), limitBlock(a), noticesBlock()]) if (b) panel.append(b);
   if (a.working) { const s = el('span', 'small-btn', 'עצור'); s.setAttribute('role', 'button'); s.tabIndex = 0; s.style.alignSelf = 'flex-start'; s.style.display = 'inline-flex'; s.style.alignItems = 'center'; s.onclick = e => { e.stopPropagation(); act('stop', {}); }; panel.append(s); }
   bar.append(panel);
 }
