@@ -28,9 +28,26 @@ const TOOLS = [
     description: 'Show Noam a file you made (an image, a PDF, a document) inside the chat. Give an absolute path inside your working folders.',
     inputSchema: { type: 'object', properties: { path: { type: 'string' }, caption: { type: 'string' } }, required: ['path'] },
   },
+  {
+    name: 'start_helper',
+    description: 'Hand a piece of creation work to a terminal agent that Noam can see on his TermFleet map. It runs in your working folder. Pick the agent by how hard the task is: routine, well-specified work goes to codex; complex reasoning or design judgement goes to claude. Returns the terminal id; check it with helper_status.',
+    inputSchema: { type: 'object', properties: {
+      title: { type: 'string', description: 'Short card name, a few words.' },
+      task: { type: 'string', description: 'The full brief: what to make, which files to use, what done looks like, where to save the result.' },
+      provider: { type: 'string', enum: ['codex', 'claude'] },
+      why: { type: 'string', description: 'How hard the task is and why this agent.' },
+      model: { type: 'string', description: 'Optional. Claude: haiku, sonnet or opus (default sonnet). Codex: leave empty for its configured model.' },
+      effort: { type: 'string', enum: ['low', 'medium', 'high', 'xhigh'], description: 'Optional, default medium.' },
+    }, required: ['title', 'task', 'provider', 'why'] },
+  },
+  {
+    name: 'helper_status',
+    description: 'See what a terminal helper you started is doing now, and whether it finished its turn. Give its terminal id; empty means the last one you started.',
+    inputSchema: { type: 'object', properties: { pane: { type: 'string' } } },
+  },
 ];
 
-function post(body) {
+function post(body, timeoutMs = 10_000) {
   return new Promise((resolve, reject) => {
     const target = new URL('/internal/tool', URL_BASE);
     const req = request(target, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` } }, res => {
@@ -39,7 +56,7 @@ function post(body) {
       res.on('data', part => { data += part; });
       res.on('end', () => { try { resolve({ status: res.statusCode, body: JSON.parse(data) }); } catch (error) { reject(error); } });
     });
-    req.setTimeout(10_000, () => req.destroy(new Error('agentd did not answer in time')));
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('agentd did not answer in time')));
     req.on('error', reject);
     req.end(JSON.stringify(body));
   });
@@ -55,7 +72,8 @@ async function handle(message) {
   if (method === 'tools/list') return send({ id, result: { tools: TOOLS } });
   if (method === 'tools/call') {
     try {
-      const response = await post({ agent: AGENT, tool: params?.name, input: params?.arguments || {} });
+      // Starting a terminal can take up to two minutes (the app may need to open); everything else answers at once.
+      const response = await post({ agent: AGENT, tool: params?.name, input: params?.arguments || {} }, params?.name === 'start_helper' ? 150_000 : 10_000);
       const ok = response.status === 200;
       return send({ id, result: { content: [{ type: 'text', text: response.body?.message || (ok ? 'done' : 'failed') }], isError: !ok } });
     } catch (error) {

@@ -52,6 +52,11 @@ createInterface({ input: process.stdin }).on('line', line => {
       const r = await rpc('tools/call', { name: 'send_file', arguments: { path: file, caption: 'כפולה 4' } });
       if (r.result.isError) answer = `file failed: ${r.result.content[0].text}`;
     }
+    if (text.includes('HELPER')) {
+      const r = await rpc('tools/call', { name: 'start_helper', arguments: { title: 'איור כפולה 4', task: 'צייר את כפולה 4', provider: 'codex', why: 'routine render' } });
+      const s = await rpc('tools/call', { name: 'helper_status', arguments: {} });
+      answer = `עוזר: ${r.result.isError ? 'נכשל ' : ''}${r.result.content[0].text} | ${s.result.content[0].text}`;
+    }
     out({ type: 'assistant', message: { content: [{ type: 'text', text: answer }] } });
     out({ type: 'result', subtype: 'success', is_error: false, result: answer, usage: { input_tokens: 10, output_tokens: 5 } });
   });

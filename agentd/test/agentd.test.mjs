@@ -204,3 +204,43 @@ test('the desktop map gets one card per bot: working with its step, then idle, a
     await until(async () => (await cards())?.find(c => c.id === 'story')?.kind === 'idle', 10000);
   } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
 });
+
+test('a bot hands work to a terminal helper: the brief goes in a file, the helper shows on the map card, and its status is readable', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const fake = new URL('./fake-termfleet-child.mjs', import.meta.url).pathname;
+  await chmod(fake, 0o755);
+  Object.assign(process.env, { AGENTD_CHILD_BIN: fake, FAKE_CHILD_LOG: join(env.root, 'child.log'), XDG_DATA_HOME: join(env.root, 'data') });
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'HELPER תכין את כפולה 4' });
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.some(i => i.role === 'agent') && c; });
+    const answer = view.items.find(i => i.role === 'agent').text;
+    assert.doesNotMatch(answer, /נכשל/);
+    assert.match(answer, /Started "איור כפולה 4"/);
+    assert.match(answer, /מצייר את כפולה 4/, 'the bot can read what the helper is doing');
+    const call = JSON.parse((await readFile(join(env.root, 'child.log'), 'utf8')).trim());
+    for (const flag of ['--provider', '--model', '--effort', '--why', '--task-file', '--cwd']) assert.ok(call.args.includes(flag), `termfleet-child gets ${flag}`);
+    assert.equal(call.args[call.args.indexOf('--cwd') + 1], env.list[0].cwd);
+    assert.match(call.task, /צייר את כפולה 4/);
+    const card = await until(async () => { try { return JSON.parse(await readFile(join(env.root, 'cards', 'agentd-cards.json'), 'utf8')).agents[0].helpers?.[0]; } catch { return null; } });
+    assert.equal(card.title, 'איור כפולה 4');
+  } finally {
+    await service.close(); await rm(env.root, { recursive: true, force: true });
+    for (const k of ['AGENTD_CHILD_BIN', 'FAKE_CHILD_LOG', 'XDG_DATA_HOME']) delete process.env[k];
+  }
+});
+
+test('when the terminal cannot start, the bot is told why instead of waiting', async () => {
+  const env = await setup([{ id: 'story' }]);
+  const fake = new URL('./fake-termfleet-child.mjs', import.meta.url).pathname;
+  Object.assign(process.env, { AGENTD_CHILD_BIN: fake, FAKE_CHILD_LOG: join(env.root, 'child.log'), XDG_DATA_HOME: join(env.root, 'data'), FAKE_CHILD_REFUSE: '1' });
+  const { service, api } = await boot(env);
+  try {
+    await api('POST', '/api/agents/story/messages', { text: 'HELPER תכין' });
+    const view = await until(async () => { const c = await chat(api, 'story'); return c.items.some(i => i.role === 'agent') && c; });
+    assert.match(view.items.find(i => i.role === 'agent').text, /נכשל .*the app is closed/);
+  } finally {
+    await service.close(); await rm(env.root, { recursive: true, force: true });
+    for (const k of ['AGENTD_CHILD_BIN', 'FAKE_CHILD_LOG', 'XDG_DATA_HOME', 'FAKE_CHILD_REFUSE']) delete process.env[k];
+  }
+});

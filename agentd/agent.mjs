@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve, isAbsolute } from 'node:path';
 import { Record } from './record.mjs';
+import { Helpers } from './helpers.mjs';
 import { ClaudeEngine } from './engines/claude.mjs';
 import { CodexEngine } from './engines/codex.mjs';
 
@@ -32,6 +33,7 @@ export class Agent extends EventEmitter {
     this.status = { kind: 'idle', line: '', since: Date.now(), lastEventAt: null, limit: null };
     this.lastProgressAt = 0;
     this.engine = null;
+    this.helpers = new Helpers({ stateDir, cwd: config.cwd, log: (event, data) => log(event, { agent: config.id, ...data }) });
   }
 
   async open() {
@@ -39,6 +41,7 @@ export class Agent extends EventEmitter {
     if (!Engine && !this.engineFactory) throw new Error(`unknown engine ${this.config.engine}`);
     await mkdir(this.stateDir, { recursive: true, mode: 0o700 });
     await this.record.open();
+    await this.helpers.load();
     const sessionFile = join(this.stateDir, 'session.json');
     const saved = existsSync(sessionFile) ? JSON.parse(await readFile(sessionFile, 'utf8')) : {};
     const sessionId = saved.engine === this.config.engine ? saved.id : null;
@@ -181,6 +184,14 @@ export class Agent extends EventEmitter {
       this.inFlight.files.push({ path: resolve(path), caption: input.caption ? String(input.caption) : '' });
       return { ok: true, message: 'The file will be shown with your answer.' };
     }
+    if (name === 'start_helper') {
+      if (!this.inFlight) return { ok: false, message: 'No turn is running.' };
+      this.progress(`מעביר לעוזר בטרמינל: ${String(input.title || '').slice(0, 60)}`);
+      const started = await this.helpers.start(input);
+      if (started.ok) this.emit('changed', { agent: this.id, status: this.status });
+      return { ok: started.ok, message: started.message };
+    }
+    if (name === 'helper_status') return this.helpers.status(input);
     return { ok: false, message: `unknown tool ${name}` };
   }
 
@@ -288,7 +299,7 @@ export class Agent extends EventEmitter {
   summary() {
     return { id: this.id, name: this.config.name || this.id, engine: this.config.engine, engineName: ENGINE_NAMES[this.config.engine] || this.config.engine,
       status: this.status, queued: this.queue.length, working: Boolean(this.inFlight),
-      startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [] };
+      startedAt: this.inFlight?.startedAt ?? null, steps: this.inFlight ? [...this.inFlight.steps] : [], helpers: this.helpers.recent() };
   }
 }
 
@@ -302,6 +313,7 @@ export function chatRules(own) {
     'Write every reply to him in plain, short Hebrew. No English status lines, no "Next I\'m doing" footers, no file paths unless he asks.',
     'To ask him to choose or decide, call the ask_owner tool with the options; his answer comes back as your next message.',
     'To show him a picture or file, call send_file. For long work, call show_progress with one plain line at each real step.',
+    'To hand creation work to a terminal agent, call start_helper (never start terminals yourself with shell commands), then check it with helper_status and look at the result before you report.',
   ].join('\n');
   return own ? `${base}\n\n${own}` : base;
 }

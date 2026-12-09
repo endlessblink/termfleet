@@ -18,7 +18,8 @@ export function cardOf(summary, baseUrl) {
     line: status.line || summary.steps?.at(-1) || '',
     steps: summary.steps?.length || 0, queued: summary.queued || 0,
     startedAt: summary.startedAt ?? null, since: status.since ?? null,
-    usedPercent: usage.length ? Math.round(Math.max(...usage) * 100) : null,
+    helpers: (summary.helpers || []).slice(-3),
+    usedPercent:usage.length ? Math.round(Math.max(...usage) * 100) : null,
     chat: `${baseUrl}/#${encodeURIComponent(summary.id)}`,
   };
 }
