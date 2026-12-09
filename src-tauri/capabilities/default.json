@@ -10,6 +10,7 @@
     "core:event:allow-listen",
     "core:window:allow-set-fullscreen",
     "opener:allow-reveal-item-in-dir",
-    "opener:allow-open-path"
+    "opener:allow-open-path",
+    "opener:allow-open-url"
   ]
 }

@@ -53,6 +53,7 @@ import { CanvasNodeView } from "./CanvasNodeView";
 import { SplitPaneLayout } from "./SplitPane";
 import { MagicCanvasAgentLanePanel } from "./MagicCanvasAgentLanePanel";
 import { MagicCanvasChildLinks } from "./MagicCanvasChildLinks";
+import { MapBotCards } from "./MapBotCards";
 import { MagicCanvasContextMenu } from "./MagicCanvasContextMenu";
 import {
 FOCUS_TERMINAL_ZOOM,
@@ -1502,6 +1503,7 @@ export function MagicCanvas() {
           </div>
         ))}
         <MagicCanvasChildLinks links={childLinks} />
+        <MapBotCards nodes={canvasState.nodes} />
         {canvasState.nodes.map((node) => (
           <CanvasNodeView
             key={node.id}
