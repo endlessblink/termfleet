@@ -2,7 +2,7 @@
 // The real record writer, the real tool server and real child processes are used.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, chmod, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, chmod, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startService } from '../server.mjs';
@@ -25,7 +25,7 @@ async function setup(agents) {
 }
 
 async function boot(env) {
-  const service = await startService({ configDir: env.configDir, stateDir: env.stateDir, port: 0 });
+  const service = await startService({ configDir: env.configDir, stateDir: env.stateDir, cardsDir: join(env.root, 'cards'), port: 0 });
   const api = async (method, path, body, token = service.ownerToken) => {
     const res = await fetch(service.url + path, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() };
@@ -187,5 +187,20 @@ test('nothing is served without the owner token', async () => {
     assert.equal((await api('GET', '/api/health', null, 'wrong')).status, 200);
     const tool = await fetch(`${service.url}/internal/tool`, { method: 'POST', body: '{}', headers: { authorization: 'Bearer nope' } });
     assert.equal(tool.status, 403);
+  } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
+});
+
+test('the desktop map gets one card per bot: working with its step, then idle, and a broken bot shows as failed', async () => {
+  const env = await setup([{ id: 'story' }, { id: 'broken', engine: 'nope' }]);
+  const { service, api } = await boot(env);
+  const cards = async () => { try { return JSON.parse(await readFile(join(env.root, 'cards', 'agentd-cards.json'), 'utf8')).agents; } catch { return null; } };
+  try {
+    const first = await until(cards);
+    assert.equal(first.find(c => c.id === 'broken')?.kind, 'failed');
+    await api('POST', '/api/agents/story/messages', { text: 'SLOW בדיקה' });
+    const busy = await until(async () => (await cards())?.find(c => c.id === 'story' && c.kind === 'working' && c.line));
+    assert.ok(busy.line.length > 0, 'the map card says what it is doing');
+    assert.match(busy.chat, /#story$/);
+    await until(async () => (await cards())?.find(c => c.id === 'story')?.kind === 'idle', 10000);
   } finally { await service.close(); await rm(env.root, { recursive: true, force: true }); }
 });

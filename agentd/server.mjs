@@ -9,6 +9,7 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Agent } from './agent.mjs';
+import { cardWriter } from './cards.mjs';
 
 const APP_PAGE = new URL('./app/index.html', import.meta.url);
 
@@ -27,7 +28,7 @@ async function secret(file) {
 
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DIR, port, host, engineFactory = null } = {}) {
+export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DIR, port, host, engineFactory = null, cardsDir } = {}) {
   await mkdir(configDir, { recursive: true, mode: 0o700 });
   await mkdir(stateDir, { recursive: true, mode: 0o700 });
   const settings = existsSync(join(configDir, 'agents.json')) ? JSON.parse(await readFile(join(configDir, 'agents.json'), 'utf8')) : { agents: [] };
@@ -43,15 +44,19 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
   await new Promise((ok, fail) => { server.once('error', fail); server.listen(listen.port, listen.host, ok); });
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
+  // The desktop map reads this file; a failed agent shows there too, so Noam sees it was not forgotten.
+  const cards = cardWriter({ dir: cardsDir, baseUrl: settings.publicUrl || baseUrl, log,
+    list: () => [...[...agents.values()].map(a => a.summary()), ...[...failed.values()].map(f => ({ id: f.id, name: f.name, status: { kind: 'failed', line: 'הבוט לא עלה' } }))] });
 
   // Agents open independently: one that cannot start shows as failed and never holds up the others.
   await Promise.all(settings.agents.map(async config => {
     const agent = new Agent({ config, stateDir: join(stateDir, 'agents', config.id), log, engineFactory,
       tools: { command: process.execPath, args: [TOOLS_SERVER], env: { AGENTD_URL: baseUrl, AGENTD_TOKEN: toolToken, AGENTD_AGENT: config.id } } });
-    agent.on('changed', data => broadcast('status', data));
+    agent.on('changed', data => { broadcast('status', data); cards.touch(); });
     try { await agent.open(); agents.set(config.id, agent); }
     catch (error) { await agent.close(); failed.set(config.id, { id: config.id, name: config.name || config.id, error: error.message }); log('agent-open-failed', { agent: config.id, error: error.message }); }
   }));
+  cards.touch();
   log('ready', { url: baseUrl, host: listen.host, agents: [...agents.keys()], failed: [...failed.keys()] });
 
   function send(res, status, body) {
@@ -144,6 +149,7 @@ export async function startService({ configDir = CONFIG_DIR, stateDir = STATE_DI
   const close = async () => {
     for (const res of listeners) res.end();
     await Promise.all([...agents.values()].map(agent => agent.close()));
+    await cards.close();
     server.closeAllConnections?.();
     await new Promise(ok => server.close(ok));
   };
