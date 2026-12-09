@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
+import { spawnBridge } from './bridge-harness.mjs';
 const PLAN = (name, warning) => ({ bot: { name }, ...(warning ? { warning } : {}), items: [
   { id: 'turn', kind: 'turn', label: 'Its reply right now', now: 'Reading the photo upload code', busy: true, checked: false, loses: 'The reply it is writing stops halfway. You can ask again any time.' },
   { id: 'terminal:terminal-done', kind: 'terminal', label: 'Run the phone tests', now: 'Finished: All 14 checks pass', busy: false, checked: true },
@@ -19,7 +19,7 @@ test('closing a bot: a checklist sheet, mid-work unticked, only ticked items clo
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-botsheet-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

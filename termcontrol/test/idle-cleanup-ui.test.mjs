@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chooseFromListMenu } from './fixtures/list-menu.mjs';
-const repo = path.resolve('.');
+import { spawnBridge } from './bridge-harness.mjs';
 const pane = (id, title, turn = 'idle') => ({ id, title, provider: 'claude', project: 'demo', groupName: 'demo', cwd: '/tmp/demo', turn, updatedAt: Date.now(), lastActiveAt: Date.now() - 3 * 3600_000, alive: true, todos: [] });
 const plan = {
   offer: [{ id: 'terminal-a', name: 'Render the intro', folder: 'rough-cut', idleText: 'idle 2 days' }, { id: 'terminal-b', name: 'Fix the photo upload', folder: 'botson', idleText: 'idle 3 hours' }, { id: 'terminal-c', name: 'Old test run', folder: 'termfleet', idleText: 'idle 40 minutes', startedBy: 'Quill' }, { id: 'terminal-g', name: 'Half-done fix', folder: 'botson', idleText: 'idle 5 hours', checked: false, warning: 'Unsaved work: src/app.ts' }],
@@ -20,7 +20,7 @@ test('clean up idle terminals: ticked list, untick to keep, one tap closes the r
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-cleanup-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

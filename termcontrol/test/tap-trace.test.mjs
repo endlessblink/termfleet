@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-const repo = path.resolve('.');
+import { spawnBridge } from './bridge-harness.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('the page installs its lost-tap recorder', () => {
@@ -18,7 +18,7 @@ test('the page installs its lost-tap recorder', () => {
 test('a press whose button is redrawn before the click is recorded as lost; a normal tap is not', { timeout: 150000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-tap-')); for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 9700 + Math.floor(Math.random() * 200), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`${base}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch({ headless: true });
   try {

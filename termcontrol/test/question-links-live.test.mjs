@@ -13,8 +13,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
+import { spawnBridge } from './bridge-harness.mjs';
 useDirectFolderAnswers(); // S2.164: the reply is built in this test process; see the fixture
-const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function check(browserType, viewport, label) {
@@ -24,13 +25,15 @@ async function check(browserType, viewport, label) {
   fs.writeFileSync(path.join(looks, 'compare.html'), '<!doctype html><title>Three looks</title><h1>Three looks side by side</h1><img src="a.svg" alt="Look A">');
   fs.writeFileSync(path.join(looks, 'a.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#e8a33d"/></svg>');
   const port = 7900 + Math.floor(Math.random() * 600), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await browserType.launch();
   try {
     const ctx = await browser.newContext({ viewport, serviceWorkers: 'block' });
     const p = await ctx.newPage();
     await p.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
+    // English labels are checked below; the PC engine (WebKit) is not covered by english-interface.mjs, so pick English the way he does.
+    await p.addInitScript(() => localStorage.setItem('termcontrol-language', 'en'));
     const errors = []; p.on('pageerror', (e) => errors.push(String(e)));
     if (browserType === webkit) {
       const r = await fetch(base + '/setup', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base }, body: new URLSearchParams({ email: 'owner@example.test', password: 'a-good-password', confirm: 'a-good-password' }) });
@@ -81,7 +84,7 @@ async function check(browserType, viewport, label) {
     }
     assert.match(seen.top, /Open to compare/);
     assert.deepEqual(seen.per, ['https://example.com/look-a', 'https://example.com/look-b', 'https://example.com/look-c']);
-    for (const s of seen.perSize) assert.ok(s.h >= 44, 'each answer\'s Open link is big enough to tap');
+    for (const s of seen.perSize) assert.ok(s.h >= 44, `each answer's Open link is big enough to tap (${s.w}x${s.h}px)`);
     assert.equal(seen.live, true);
     assert.equal(seen.oldGone, true);
     assert.match(seen.oldNote, /No longer needed/);

@@ -12,8 +12,8 @@ import { randomUUID } from 'node:crypto';
 import { botClosePlan, removeBot } from '../bridge/bot-close.mjs';
 import { Bots } from '../bridge/bots.mjs';
 import { Routines } from '../bridge/routines.mjs';
+import { spawnBridge } from './bridge-harness.mjs';
 
-const repo = path.resolve('.');
 const makeBots = () => new Bots({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tc-botremove-')), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
 
 test('remove closes everything, archives chat and memory, and can bring the bot back', async () => {
@@ -80,7 +80,7 @@ test('Remove bot… from the row menu: confirm sheet, gone from list, Bring back
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-botremove-ui-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1', TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1', TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

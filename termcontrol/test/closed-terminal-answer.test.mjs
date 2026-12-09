@@ -2,6 +2,7 @@
 // ~40 chat lines landed under it within a minute, so it was out of sight. A card still waiting
 // is pinned at the bottom of the chat, in view on the phone and the PC, until he answers.
 import { showAsWritten } from './helpers/chat-head.mjs';
+import { spawnBridge } from './bridge-harness.mjs';
 import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: waiting cards live in the one sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,12 +11,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
 test('answering a pinned question whose terminal has closed removes the card instead of leaving it over the chat (Noam 2026-10-27)', { timeout: 90000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-pinned-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7900 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

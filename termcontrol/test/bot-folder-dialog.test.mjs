@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openNewBot } from './fixtures/list-menu.mjs';
+import { spawnBridge } from './bridge-harness.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shots = process.env.TC_SHOTS_DIR || '';
 
@@ -22,7 +23,7 @@ for (const [label, context] of [['phone', { ...devices['Pixel 7'] }], ['pc', { v
     const known = path.join(projects, 'known-app'), second = path.join(projects, 'second-app');
     for (const d of [configDir, botsHome, known, second]) fs.mkdirSync(d, { recursive: true });
     const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-    const child = spawn(process.execPath, [path.resolve('termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1', XDG_DATA_HOME: path.join(tmp, 'data'), TERMFLEET_DAEMON_SOCKET: path.join(tmp, 'no-daemon.sock') }, stdio: 'ignore' });
+    const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1', XDG_DATA_HOME: path.join(tmp, 'data'), TERMFLEET_DAEMON_SOCKET: path.join(tmp, 'no-daemon.sock') } });
     for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
     const browser = await chromium.launch();
     try {

@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
-const repo = path.resolve('.');
+import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
+import { spawnBridge } from './bridge-harness.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function testBots() {
@@ -76,7 +77,7 @@ test('Reply from a message menu: preview with ×, sent with the message id, kept
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-reply-ui-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7600 + Math.floor(Math.random() * 300), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`${base}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
   try {

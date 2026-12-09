@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { once } from 'node:events';
+import { spawnBridge } from './bridge-harness.mjs';
 
-const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const isRunning = (pid) => {
   try { process.kill(pid, 0); return true; }
@@ -50,13 +50,13 @@ setTimeout(() => {
 }, 60000);
 `, { mode: 0o755 });
   const port = 8200 + Math.floor(Math.random() * 300);
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], {
+  const child = spawnBridge({
     env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(base, 'config'), XDG_DATA_HOME: path.join(base, 'data'), XDG_CACHE_HOME: path.join(base, 'cache'),
       TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads,
       TC_BOT_CHECK_HOME: home, TC_CODEX_HOME: home, TERMFLEET_DAEMON_SOCKET: socket,
       TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: brain, TERMFLEET_GENTLE_BRAINS: '0',
       TC_PAUSE_AUTOMATIC_ACTIONS: '1', TC_NO_AGENT_HEALTH: '1', TC_NO_CANARY: '1', TC_NO_TERMINAL_HEALTH: '1',
-      TC_NO_WATCHDOG: '1', TC_NO_AUTO_CLEANUP: '1', TC_NO_AUTO_SLEEP: '1', TC_NO_DOCK_ICON: '1' }, stdio: 'ignore',
+      TC_NO_WATCHDOG: '1', TC_NO_AUTO_CLEANUP: '1', TC_NO_AUTO_SLEEP: '1', TC_NO_DOCK_ICON: '1' },
   });
   return { port, configDir, started, stopped, finished, stop: async () => {
     if (fs.existsSync(started) && !fs.existsSync(stopped) && !fs.existsSync(finished)) {

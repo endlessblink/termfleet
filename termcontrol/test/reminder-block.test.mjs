@@ -14,8 +14,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Routines } from '../bridge/routines.mjs';
+import { repo, spawnBridge } from './bridge-harness.mjs';
 
-const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const instruction = "Animation reminder for Noam (his request #54). Read-only count: grep -c '^  [{] id: \"' '/media/x/eat-train-repeat/out/guided-20261010/review.html' . If above 0, tell Noam in one plain sentence how many animations wait for him, with the review link https://claude.ai/artifact/XrTmi2pnuXpDFwayu1jQF9 . If 0, say nothing.";
 const words = { name: 'אנימציות שמחכות לבדיקה', about: 'תזכורת שביקשת (בקשה 54).', does: 'לספור כמה אנימציות מחכות לבדיקה שלך. אם יש, לכתוב לך משפט אחד עם קישור. אם אין, לא לכתוב כלום.', how: 'סופר שורות בקובץ הבדיקה. קריאה בלבד, שום דבר לא משתנה.', why: 'כדי שלא תצטרך לזכור לבדוק בעצמך אם הצטברו אנימציות.' };
@@ -58,7 +58,7 @@ test('a routine without words is still accepted, and both doors say in one line 
 test('in the chat a reminder is one closed line; opened, it explains itself from its stored words, phone and desktop', { timeout: 180000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-reminder-')); for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 9500 + Math.floor(Math.random() * 300), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`${base}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
   t.after(async () => { await browser.close(); child.kill(); fs.rmSync(tmp, { recursive: true, force: true }); });

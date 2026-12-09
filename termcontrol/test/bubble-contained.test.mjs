@@ -6,7 +6,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
+import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
+import { spawnBridge } from './bridge-harness.mjs';
 // The exact reply from his picture: list item 1 reads as English (command words), item 2 as Hebrew.
 const REAL = "טוב, הנה המצב המלא:\n\n**הדיסק sdb הוא WD Blue SA510 SSD בנפח 4TB** — זה הדיסק הראשי שלך (/, /home, /media/endlessblink/data). בבוט הנוכחי אין שגיאות I/O עליו, מה שאומר שהשגיאות מהקפיאה היו כנראה תוצאה של ה-swap thrashing ולא סימן לדיסק גוסס. עדיין, כדאי להריץ בדיקת SMART מלאה — זה דורש sudo, אז תצטרך להריץ `sudo smartctl -a /dev/sdb` בטרמינל.\n\n**מה עשיתי למניעה:**\n\nearlyoom מוגדר עם `-r 3600 -n` — בלי הרשאות SIGKILL יעילות ובלי שליחת הודעות D-Bus. הבעיה שראינו היא ש-earlyoom ניסה להרוג את ffmpeg שלוש פעמים ונכשל כי התהליך היה תקוע על I/O. שני שיפורים שאפשר לעשות:\n\n1. **להגביל ffmpeg עם systemd-run או ulimit** כשאתה מריץ עיבוד כבד — למשל `systemd-run --scope -p MemoryMax=30G ffmpeg ...`\n2. **לשפר את earlyoom** — להוסיף `-g` כדי שישתמש ב-SIGKILL מהר יותר במקום לחכות\n\nרוצה שאיישם את שני השינויים?";
 const REPLY = [
@@ -26,7 +27,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-bubble-'));
 const configDir = path.join(tmp, 'cfg'), botsHome = path.join(tmp, 'home');
 for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
 const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
 const browser = await chromium.launch();

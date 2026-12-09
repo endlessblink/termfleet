@@ -14,9 +14,9 @@ import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
 import { resolveLocalFile } from '../bridge/local-image.mjs';
 import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
+import { spawnBridge } from './bridge-harness.mjs';
 useDirectFolderAnswers(); // S2.164: these tests check the link and picture rules; see the fixture
 
-const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-drop-'));
 
@@ -74,7 +74,7 @@ function startBridge() {
   for (const d of [configDir, botsHome, uploads]) fs.mkdirSync(d, { recursive: true });
   const port = 7900 + Math.floor(Math.random() * 300);
   // The brain is /bin/false: no model is ever called.
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' } });
   return { configDir, uploads, port, stop: () => { child.kill('SIGKILL'); fs.rmSync(root, { recursive: true, force: true }); } };
 }
 async function ready(port) { for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); return; } catch { await wait(150); } } }

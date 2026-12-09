@@ -11,7 +11,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
+import { spawnBridge } from './bridge-harness.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function startBridge() {
@@ -20,7 +20,7 @@ function startBridge() {
   for (const d of [configDir, botsHome, uploads]) fs.mkdirSync(d, { recursive: true });
   const port = 7600 + Math.floor(Math.random() * 300);
   // The brain is /bin/false: no model is ever called.
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' } });
   const stop = () => { child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); };
   return { tmp, configDir, uploads, port, stop };
 }

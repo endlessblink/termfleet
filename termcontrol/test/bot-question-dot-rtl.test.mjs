@@ -10,7 +10,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
+import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
+import { spawnBridge } from './bridge-harness.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shots = process.env.TC_SHOTS_DIR || '';
 
@@ -18,7 +19,7 @@ test('the recommended dot never sits over the option text, in Hebrew or English'
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-goahead-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 7900 + Math.floor(Math.random() * 300), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`${base}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
   try {

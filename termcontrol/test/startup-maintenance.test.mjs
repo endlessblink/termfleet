@@ -7,8 +7,10 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { repo } from './bridge-harness.mjs';
 
-const entry = path.resolve('termcontrol/bridge/start.mjs');
+// Found from this file, not from the folder the tests were started in.
+const entry = path.join(repo, 'termcontrol/bridge/start.mjs');
 function snapshot(dir) {
   if (!fs.existsSync(dir)) return null;
   return fs.readdirSync(dir).sort().flatMap(name => {

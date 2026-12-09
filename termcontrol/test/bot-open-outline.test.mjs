@@ -6,13 +6,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.');
+import { spawnBridge } from './bridge-harness.mjs';
 test('the open bot keeps its outline in the list while live updates redraw it', { timeout: 90000 }, async () => {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-outline-'));
 const configDir = path.join(tmp, 'cfg'), botsHome = path.join(tmp, 'home');
 for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
 const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
 const browser = await chromium.launch();

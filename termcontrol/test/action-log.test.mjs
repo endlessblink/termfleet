@@ -17,8 +17,8 @@ import { Bots, runBrain, brainToolUses, brainToolResults } from '../bridge/bots.
 import { recordOwnerWords } from '../bridge/owner-words.mjs';
 import { createEventLog } from '../bridge/events-db.mjs';
 import { handle } from '../../scripts/termfleet-action-log-hook.mjs';
+import { repo, spawnBridge } from './bridge-harness.mjs';
 
-const repo = path.resolve('.');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('tool calls become plain actions; reads and checks are not recorded', () => {
@@ -290,7 +290,7 @@ test('Activity on phone and PC: newest first, filter, unapproved rows in red', {
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const shots = process.env.TC_SHOT_DIR || tmp;
   const port = 7900 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
   try {

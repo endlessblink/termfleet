@@ -13,8 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { useDirectFolderAnswers } from './fixtures/direct-folder-answers.mjs';
 import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';
+import { repo, spawnBridge } from './bridge-harness.mjs';
 useDirectFolderAnswers(); // S2.164: the reply is built in this test process; see the fixture
-const repo = path.resolve('.');
 const fixtures = path.join(repo, 'termcontrol/test/fixtures/media');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,7 +25,7 @@ async function check(browserType, viewport, label) {
   const configDir = path.join(tmp, 'cfg'), botsHome = path.join(tmp, 'home');
   for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
   const port = 7900 + Math.floor(Math.random() * 600), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await browserType.launch();
   try {

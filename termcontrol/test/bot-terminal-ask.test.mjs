@@ -3,6 +3,7 @@
 // the bot's chat with the terminal's own choices; a tap sends exactly that choice for that prompt.
 import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
+import { spawnBridge } from './bridge-harness.mjs';
 import { openWaiting as openWaitingSheet } from './fixtures/waiting-home.mjs';   // S2.161 C: waiting cards live in the one sheet
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,12 +13,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { freePort } from './fixtures/free-port.mjs';
-const repo = path.resolve('.');
 test('a terminal prompt in a bot chat: its choices as buttons, a tap goes to that terminal, nothing spills out', { timeout: 90000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-termask-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = await freePort(), base = `http://127.0.0.1:${port}`; // the bridge listens on 127.0.0.1 only; "localhost" can resolve to ::1
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
@@ -66,7 +66,7 @@ test('a terminal card the terminal moved on from never looks answerable', { time
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-termask-'));
   for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = await freePort(), base = `http://127.0.0.1:${port}`; // the bridge listens on 127.0.0.1 only; "localhost" can resolve to ::1
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

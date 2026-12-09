@@ -9,8 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { BotBrowser } from '../bridge/bot-browser.mjs';
 import { startWindowProxy, setTakeover, readTakeover } from '../bridge/bot-windows.mjs';
+import './english-interface.mjs';   // written before the one-language switch: it checks the English interface
+import { spawnBridge } from './bridge-harness.mjs';
 
-const repo = path.resolve('.');
 const chrome = ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((b) => fs.existsSync(b));
 
 /** Opens a page for a bot through its own window go-between, the way its tools do. */
@@ -33,7 +34,7 @@ test('the phone shows each bot\'s window; take over, then hand back with a note 
   const chromeBrowser = new BotBrowser({ port: cdpPort, profile: path.join(tmp, 'profile'), headless: true, binary: chrome, windowsDir: state });
   assert.ok((await chromeBrowser.start()).ok);
   const port = 7600 + Math.floor(Math.random() * 300), base = `http://localhost:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1', TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_BOT_BROWSER_PORT: String(cdpPort), TC_BOT_WINDOWS_DIR: state }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_NO_AGENT_HEALTH: '1', TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_BOT_BROWSER_PORT: String(cdpPort), TC_BOT_WINDOWS_DIR: state } });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();

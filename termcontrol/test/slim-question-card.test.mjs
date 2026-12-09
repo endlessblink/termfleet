@@ -9,13 +9,14 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const repo = path.resolve('.'), shots = process.env.TC_SHOTS_DIR || '';
+import { spawnBridge } from './bridge-harness.mjs';
+const shots = process.env.TC_SHOTS_DIR || '';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('the terminal question card shows the question, whole choices, and folds the background behind Why', { timeout: 150000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-card-')); for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 8700 + Math.floor(Math.random() * 200), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawnBridge({ env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: tmp + '/cfg', TC_HOST: '127.0.0.1', TC_BOTS_HOME: tmp + '/home', TC_NO_AGENT_HEALTH: '1' } });
   for (let i = 0; i < 80; i++) { try { await fetch(`${base}/login`); break; } catch { await wait(150); } }
   const browser = await chromium.launch();
   try {
