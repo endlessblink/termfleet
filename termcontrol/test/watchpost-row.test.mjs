@@ -35,12 +35,18 @@ async function phone(reply, run) {
     await run(page, base);
   } finally { await browser.close(); server.close(); }
 }
+/** The row, or a plain failed check (never a timeout) when the list does not have it. */
+async function theRow(page) {
+  const row = page.locator('[data-watchpost]');
+  for (let i = 0; i < 40 && !(await row.count()); i++) await page.waitForTimeout(150);
+  assert.equal(await row.count(), 1, 'the bots list has a Watchpost row');
+  return row;
+}
 const answer = (pending) => ({ status: 200, body: JSON.stringify({ decisions: [], pending }), base: 'http://wp.test', source: 'agent.env', key: 'ok' });
 
 test('the row sits under the factory, counts what waits, and opens the Watchpost page', { timeout: 60000 }, async () => {
   await phone(() => answer(2), async (page, base) => {
-    const row = page.locator('[data-watchpost]');
-    await row.waitFor({ timeout: 10000 });
+    const row = await theRow(page);
     assert.match(await row.innerText(), /Watchpost[\s\S]*2 החלטות מחכות לך[\s\S]*2/);
     const [f, w, b, name, line] = await Promise.all(['[data-factory]', '[data-watchpost]', '.bot-row', '[data-watchpost] bdi', '[data-watchpost] .room-last'].map((s) => page.locator(s).first().boundingBox()));
     assert.ok(f.y + f.height <= w.y + 1 && w.y + w.height <= b.y + 1, 'factory, then Watchpost, then the bots');
@@ -59,7 +65,7 @@ test('no row when Watchpost is not set up; a plain line when it does not answer'
     assert.equal(await page.locator('[data-watchpost]').count(), 0);
   });
   await phone(() => ({ status: 0, body: '', base: 'http://wp.test', source: 'agent.env', key: 'ok' }), async (page) => {
-    const row = page.locator('[data-watchpost]'); await row.waitFor();
+    const row = await theRow(page);
     assert.match(await row.innerText(), /לא עונה כרגע/);
     assert.equal(await row.locator('.attention-count').count(), 0);
   });

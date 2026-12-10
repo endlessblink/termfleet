@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const KEY = 'made-up-key-for-this-test';
-const load = () => import('../bridge/watchpost-http.mjs');
+const load = () => { assert.ok(fs.existsSync(path.join(repo, 'termcontrol/bridge/watchpost-http.mjs')), 'the phone server has the Watchpost route'); return import('../bridge/watchpost-http.mjs'); };
 
 test('only the calls the Watchpost screens make are passed on', async () => {
   const { allowedCall } = await load();
@@ -89,6 +89,7 @@ test('the real bridge has the route and the page, both behind sign-in', { timeou
 
 test('every file the phone page asks for is in the release', () => {
   const dir = path.join(repo, 'termcontrol/app/watchpost');
+  assert.ok(fs.existsSync(path.join(dir, 'index.html')), 'the phone app has the Watchpost page');
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(dir, 'index.css'), 'utf8');
   const files = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g), ...css.matchAll(/url\(\.\/([^)]+)\)/g)].map((m) => m[1]);
   assert.ok(files.includes('watchpost.js') && files.length >= 4);
