@@ -59,7 +59,8 @@ android {
         applicationId "com.termfleet.app"
         minSdkVersion 24
         targetSdkVersion 36
-        // CI sets these from the release tag (android-v1.2.3); local builds stay 1 / 0.0.0-dev.
+        // CI sets these at release: versionCode = minutes since 1970 and versionName =
+        // 1.YYMMDD.HHMM, as the other apps do. Local builds stay 1 / 0.0.0-dev.
         versionCode((project.findProperty('versionCode') ?: '1').toString().toInteger())
         versionName((project.findProperty('versionName') ?: '0.0.0-dev').toString())
 
@@ -95,6 +96,10 @@ android {
         // The hostname is used when building the intent-filter, so the TWA is able to
         // handle Intents to open host url of the application.
         resValue "string", "hostName", twaManifest.hostName
+
+        // Where the app looks for updates: <base>/termfleet.json and <base>/termfleet.apk on the
+        // VPS, the same pattern as the other apps. Change with -PtermfleetUpdateUrl=...
+        resValue "string", "updateBaseUrl", (project.findProperty('termfleetUpdateUrl') ?: 'https://api.in-theflow.com/termfleet-app').toString()
 
         // Lets Android trust the site as this app (no address bar). The site must serve the
         // matching /.well-known/assetlinks.json (TermControl bridge does).

@@ -30,4 +30,12 @@
     and is injected into the AndroidManifest.xml
   -->
   <!-- assetStatements is generated in app/build.gradle from the termfleetHost setting. -->  
+  <string name="update_channel">App updates</string>
+  <string name="update_title">TermFleet update ready</string>
+  <string name="update_text">Version %1$s. Tap to install.</string>
+  <string name="update_downloading">Downloading the update…</string>
+  <string name="update_allow_once">Allow TermFleet to install updates (once), then go back.</string>
+  <string name="update_needs_permission">Updates need that permission. Tap the notification again any time.</string>
+  <string name="update_already_current">TermFleet is already up to date.</string>
+  <string name="update_failed">The update could not be installed. Try again later.</string>
 </resources>

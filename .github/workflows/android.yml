@@ -4,13 +4,14 @@ name: Android app
 # page: Chrome draws the page full screen and delivers its notifications as the app's own.
 #
 # - Any change under android/: build check (unsigned), so a broken project shows up early.
-# - Release: bump android/version.txt and merge to main (or push a tag android-vX.Y.Z). A version
-#   with no release yet is built, signed and published as a GitHub release, which Obtainium on
-#   the phone picks up.
+# - Release: every app change merged to main (or a tag android-v*) is built, signed and uploaded
+#   to the update server on the VPS (termfleet.apk + termfleet.json). The installed app checks
+#   that file and offers the update itself. A GitHub release keeps a copy.
 #
-# Secrets: TERMFLEET_KEYSTORE_BASE64 (the .keystore file, base64) and
-# TERMFLEET_KEYSTORE_PASSWORD. Optional repository variable TERMFLEET_HOST
-# (default control.in-theflow.com) for a different TermFleet address.
+# Secrets: TERMFLEET_KEYSTORE_BASE64 (the .keystore file, base64), TERMFLEET_KEYSTORE_PASSWORD,
+# TERMFLEET_VPS_SSH_KEY (upload-only key, rrsync-restricted to the installers folder) and
+# TERMFLEET_VPS_KNOWN_HOSTS. Variables: TERMFLEET_VPS_TARGET (e.g. root@host: ) and optional
+# TERMFLEET_HOST (default control.in-theflow.com) for a different TermFleet address.
 on:
   push:
     tags: ["android-v*"]
@@ -43,28 +44,21 @@ jobs:
 
       - name: Work out version
         id: version
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          # Every change to the app that lands on main (or an android-v* tag) is a release.
+          # Version numbers follow the other apps: versionCode = minutes since 1970,
+          # versionName = 1.YYMMDD.HHMM (Israel time).
           release=false
-          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
-            name="${GITHUB_REF#refs/tags/android-v}"; release=true
-          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            # On main, android/version.txt decides: a version without a release yet gets one.
-            name="$(grep -v '^#' version.txt | head -1 | tr -d '[:space:]')"
-            if gh release view "android-v$name" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              echo "android-v$name is already released; build check only."
-            else
-              release=true
-            fi
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]] || \
+             [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            release=true
           fi
+          now=$(date +%s)
           if [ "$release" = true ]; then
-            if ! [[ "$name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              echo "::error::Version must look like 1.2.3 (got '$name')"; exit 1
-            fi
-            code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+            code=$(( now / 60 ))
+            name="1.$(TZ=Asia/Jerusalem date -d "@$now" +%y%m%d.%H%M)"
           else
-            name="0.0.0-ci.${GITHUB_RUN_NUMBER}"; code=1
+            code=1; name="0.0.0-ci.${GITHUB_RUN_NUMBER}"
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -102,7 +96,31 @@ jobs:
           echo "APK key: $got"; echo "Site key: $want"
           [ "$got" = "$want" ] || { echo "::error::The APK is signed with a different key than termcontrol/app/assetlinks.json names"; exit 1; }
 
-      - name: Publish release
+      - name: Publish to the update server (VPS)
+        if: steps.version.outputs.release == 'true'
+        env:
+          VPS_SSH_KEY: ${{ secrets.TERMFLEET_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.TERMFLEET_VPS_KNOWN_HOSTS }}
+          VPS_TARGET: ${{ vars.TERMFLEET_VPS_TARGET }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_TARGET" ]; then
+            echo "::error::Update server upload is not set up (TERMFLEET_VPS_SSH_KEY, TERMFLEET_VPS_KNOWN_HOSTS, TERMFLEET_VPS_TARGET)"; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out" ~/.ssh
+          install -m 600 /dev/null ~/.ssh/termfleet_vps && printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/termfleet_vps
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/termfleet.apk"
+          sha=$(sha256sum "$RUNNER_TEMP/out/termfleet.apk" | cut -d' ' -f1)
+          printf '{"versionCode":%s,"versionName":"%s","sha256":"%s"}\n' \
+            "${{ steps.version.outputs.code }}" "${{ steps.version.outputs.name }}" "$sha" > "$RUNNER_TEMP/out/termfleet.json"
+          # The key on the VPS may only write into the installers folder (rrsync).
+          # APK first, version file second, so a phone never sees a version whose APK is not there yet.
+          ssh_cmd="ssh -i $HOME/.ssh/termfleet_vps -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          rsync -e "$ssh_cmd" "$RUNNER_TEMP/out/termfleet.apk" "$VPS_TARGET"
+          rsync -e "$ssh_cmd" "$RUNNER_TEMP/out/termfleet.json" "$VPS_TARGET"
+          cat "$RUNNER_TEMP/out/termfleet.json"
+
+      - name: Keep a copy as a GitHub release
         if: steps.version.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,7 +129,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "termfleet-android-$name.apk"
           gh release create "android-v$name" "termfleet-android-$name.apk" --target "$GITHUB_SHA" \
             --title "TermFleet Android $name" \
-            --notes "TermFleet phone app $name. Install or update with Obtainium."
+            --notes "TermFleet phone app $name. Phones update themselves from the update server."
 
       - name: Keep the build check APK
         if: steps.version.outputs.release != 'true'

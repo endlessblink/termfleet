@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="update_channel">עדכוני אפליקציה</string>
+  <string name="update_title">עדכון של TermFleet מוכן</string>
+  <string name="update_text">גרסה %1$s. הקש כדי להתקין.</string>
+  <string name="update_downloading">מוריד את העדכון…</string>
+  <string name="update_allow_once">אשר ל-TermFleet להתקין עדכונים (פעם אחת), ואז חזור.</string>
+  <string name="update_needs_permission">העדכון צריך את האישור הזה. אפשר להקיש על ההתראה שוב מתי שתרצה.</string>
+  <string name="update_already_current">TermFleet כבר מעודכנת.</string>
+  <string name="update_failed">לא הצלחנו להתקין את העדכון. נסה שוב מאוחר יותר.</string>
+</resources>

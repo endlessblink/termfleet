@@ -1,2 +1,0 @@
-# Bump this to publish a new app version: merging to main builds and releases it.
-1.0.0
