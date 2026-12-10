@@ -25,7 +25,7 @@ const registryMod = await loadTsModule('src/plugins/registry.ts', (src) =>
   src.replace(/import type .*?;\n/g, ''),
 );
 
-test('Phase 0: existing users default all 6 built-in plugins ON; fresh users default core dev plugins ON and keep per-project hooks opt-in', () => {
+test('Phase 0: existing users default the 6 original plugins ON and Watchpost off; fresh users default core dev plugins ON and keep per-project hooks opt-in', () => {
   const existing = storeMod.defaultPluginSettings(true);
   assert.deepEqual(existing.enabled, {
     map: true,
@@ -34,6 +34,7 @@ test('Phase 0: existing users default all 6 built-in plugins ON; fresh users def
     'git-monitor': true,
     termcontrol: true,
     quests: true,
+    watchpost: false,
   });
 
   const fresh = storeMod.defaultPluginSettings(false);
@@ -44,6 +45,7 @@ test('Phase 0: existing users default all 6 built-in plugins ON; fresh users def
     'git-monitor': true,
     termcontrol: false,
     quests: false,
+    watchpost: false,
   });
   assert.deepEqual(fresh.masterPlanProjects, {});
 });
@@ -71,6 +73,7 @@ test('Phase 0: parsePluginSettings merges saved toggles, normalizes per-project 
 test('Phase 1: quests pilot slot loads ONLY when quests plugin is enabled', () => {
   const enabledSlots = registryMod.getEnabledSlotLoaders('headerActions', {
     quests: true,
+    watchpost: false,
     'master-plan': true,
     'agent-providers': true,
     termcontrol: true,
@@ -79,6 +82,7 @@ test('Phase 1: quests pilot slot loads ONLY when quests plugin is enabled', () =
 
   const disabledSlots = registryMod.getEnabledSlotLoaders('headerActions', {
     quests: false,
+    watchpost: false,
     'master-plan': true,
     'agent-providers': true,
     termcontrol: true,
