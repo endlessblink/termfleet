@@ -2299,7 +2299,8 @@ import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
 import { reportRows, reportHtml, instructionHtml, routineHtml, reportRowsCss } from '/app/report-rows.mjs';
 import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
 import { roomsPanelHtml } from '/app/rooms-panel.mjs';
-import { mountFactoryView, factoryRowHtml, factorySummaryNow } from '/app/factory-view.mjs';
+import { mountFactoryView } from '/app/factory-view.mjs';
+import { homeRowsHtml, homeRowsNow, wireHomeRows } from '/app/home-rows.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
 try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-style-a',a);try{localStorage.setItem('termcontrol-msg-style',a?'a':'b');}catch{}};applyMsgStyle(localStorage.getItem('termcontrol-msg-style')||'b');window.setMsgStyle=applyMsgStyle;}catch{}
@@ -3806,7 +3807,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   }
   let r;
   const kept=fromCache?lastFleetData:null;
-  const factoryData=factorySummaryNow(liveRefresh);
+  const homeRows=homeRowsNow(liveRefresh);
   const roomsRequest=kept?Promise.resolve(kept.rooms):fetch('/api/rooms',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const botsRequest=kept?Promise.resolve(kept.bots):fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
   const waitingRequest=kept?Promise.resolve(kept.waiting):fetch('/api/waiting',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
@@ -3936,7 +3937,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
-    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+factoryRowHtml(factoryData,{ui,esc})+botsHomeHtml(botsData,inbox)
+    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+homeRowsHtml(homeRows,{ui,esc})+botsHomeHtml(botsData,inbox)
     :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData,{ui,esc})+none+listParts+content+listEnd+footer)))+createDock);
   if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
   container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
@@ -3949,7 +3950,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.querySelectorAll('.fleetbar select').forEach(el=>{el.onchange=()=>{localStorage.setItem(`termcontrol-${el.dataset.pref}`,el.value);fleet(Boolean(focusedPane));};});
   container.querySelectorAll('.attention-review,.pane').forEach(el=>{el.classList.toggle('selected',el.classList.contains('pane') && el.dataset.id===selected);el.onclick=()=>openFleetPane(el);});
   container.querySelectorAll('[data-room]').forEach(el=>{el.onclick=()=>{history.pushState({room:el.dataset.room},'','#room:'+el.dataset.room);openRoom(el.dataset.room);};});
-  container.querySelectorAll('[data-factory]').forEach(el=>{el.onclick=()=>{history.pushState({factory:true},'','#factory');openFactory();};});
+  wireHomeRows(container,{openFactory});
   container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{
     const go=el.dataset.go, questionId=el.dataset.questionId || null, onInbox=el.classList.contains('mobile-inbox-question');
     if(go.startsWith('#bot:')){
