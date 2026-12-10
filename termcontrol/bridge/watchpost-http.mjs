@@ -6,6 +6,7 @@ import path from 'node:path';
  * Watchpost on the phone (Noam, 10 Dec 2026: "השרת יחזיק את המפתח, והטלפון לא יראה אותו").
  *
  *   POST /api/watchpost/request   { method, path, body? }  ->  { status, body, base, source, key }
+ *   GET  /api/watchpost/summary   ->  { setUp, pending }   for the bots list, which only ever reads; pending is null when Watchpost does not answer
  *
  * The signed-in owner only. The bridge holds the write key and calls Watchpost itself, so the key never reaches the
  * phone: `key` in the answer is only its state ("ok" | "missing" | "unsafe"). Only the calls the panel makes are
@@ -58,14 +59,7 @@ export function watchpostConfig({ home = os.homedir(), env = process.env } = {})
 
 /** Returns true when it answered the request. */
 export function createWatchpostHttp({ readJson, json, currentUser, config = watchpostConfig, fetchImpl = fetch }) {
-  return async (req, res, url) => {
-    if (url.pathname !== '/api/watchpost/request') return false;
-    if (!currentUser(req)) { json(res, 401, { error: 'unauthorised' }); return true; }
-    if (req.method !== 'POST') { json(res, 405, { error: 'POST only.' }); return true; }
-    let ask;
-    try { ask = await readJson(req, 16 * 1024); } catch (error) { json(res, error.code || 400, { error: error.message }); return true; }
-    const method = String(ask?.method || 'GET').toUpperCase(), target = allowedCall(method, ask?.path);
-    if (!target) { json(res, 403, { error: 'This call is not allowed.' }); return true; }
+  async function callWatchpost(method, target, body) {
     const { base, source, key, keyState } = config();
     const reply = { status: 0, body: '', base, source, key: keyState };
     if (base) {
@@ -73,11 +67,31 @@ export function createWatchpostHttp({ readJson, json, currentUser, config = watc
         const answer = await fetchImpl(base + target, {
           method, redirect: 'error', signal: AbortSignal.timeout(8000),
           headers: { accept: 'application/json', ...(method === 'POST' ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) },
-          body: method === 'POST' ? JSON.stringify(ask.body ?? {}) : undefined,
+          body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
         });
         reply.body = await answer.text(); reply.status = answer.status;
       } catch { reply.status = 0; reply.body = ''; /* Watchpost did not answer: the panel says so */ }
     }
-    json(res, 200, reply); return true;
+    return reply;
+  }
+  async function summary() {
+    const reply = await callWatchpost('GET', '/api/decisions?state=pending');
+    let pending = null;
+    if (reply.status === 200) try { pending = Number(JSON.parse(reply.body).pending) || 0; } catch { /* not an answer */ }
+    return { setUp: Boolean(reply.base), pending };
+  }
+  return async (req, res, url) => {
+    if (url.pathname !== '/api/watchpost/request' && url.pathname !== '/api/watchpost/summary') return false;
+    if (!currentUser(req)) { json(res, 401, { error: 'unauthorised' }); return true; }
+    if (url.pathname === '/api/watchpost/summary') {
+      if (req.method !== 'GET') json(res, 405, { error: 'GET only.' }); else json(res, 200, await summary());
+      return true;
+    }
+    if (req.method !== 'POST') { json(res, 405, { error: 'POST only.' }); return true; }
+    let ask;
+    try { ask = await readJson(req, 16 * 1024); } catch (error) { json(res, error.code || 400, { error: error.message }); return true; }
+    const method = String(ask?.method || 'GET').toUpperCase(), target = allowedCall(method, ask?.path);
+    if (!target) { json(res, 403, { error: 'This call is not allowed.' }); return true; }
+    json(res, 200, await callWatchpost(method, target, ask.body)); return true;
   };
 }

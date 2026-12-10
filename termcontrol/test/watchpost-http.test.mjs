@@ -49,10 +49,10 @@ test('the phone server answers the signed-in owner only, adds the key itself and
   });
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${fake.address().port}`;
-  const ask = async (body, { user = { name: 'owner' }, method = 'POST', at = base } = {}) => {
+  const ask = async (body, { user = { name: 'owner' }, method = 'POST', at = base, route = 'request' } = {}) => {
     let out;
     const handle = createWatchpostHttp({ readJson: async () => body, json: (_res, status, data) => { out = { status, data }; }, currentUser: () => user, config: () => ({ base: at, source: 'env', key: KEY, keyState: 'ok' }) });
-    assert.equal(await handle({ method }, {}, new URL('http://x/api/watchpost/request')), true);
+    assert.equal(await handle({ method }, {}, new URL('http://x/api/watchpost/' + route)), true);
     assert.ok(!JSON.stringify(out).includes(KEY), 'the key is never in an answer');
     return out;
   };
@@ -64,6 +64,12 @@ test('the phone server answers the signed-in owner only, adds the key itself and
     assert.equal((await ask({ method: 'POST', path: '/api/decisions/none/answer', body: { answer: 'כן' } })).data.status, 404);
     assert.equal(seen[1].auth, `Bearer ${KEY}`); assert.deepEqual(JSON.parse(seen[1].body), { answer: 'כן' });
     assert.equal((await ask({ method: 'GET', path: '/api/today' }, { at: 'http://127.0.0.1:1' })).data.status, 0, 'no answer is said as no answer');
+    // The bots list only ever reads, so its count is a plain GET with nothing else in it.
+    const count = (extra) => ask(null, { method: 'GET', route: 'summary', ...extra });
+    assert.deepEqual(await count(), { status: 200, data: { setUp: true, pending: 2 } });
+    assert.deepEqual((await count({ at: 'http://127.0.0.1:1' })).data, { setUp: true, pending: null });
+    assert.deepEqual((await count({ at: '' })).data, { setUp: false, pending: null });
+    assert.equal((await count({ user: null })).status, 401); assert.equal((await count({ method: 'POST' })).status, 405);
   } finally { fake.close(); }
 });
 

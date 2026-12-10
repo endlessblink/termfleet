@@ -26,7 +26,7 @@ async function phone(reply, run) {
       const u = new URL(route.request().url());
       if (u.origin !== base) return route.abort();
       if (!u.pathname.startsWith('/api/')) return route.continue();
-      if (u.pathname === '/api/watchpost/request') return route.fulfill({ json: reply() });
+      if (u.pathname === '/api/watchpost/summary' && route.request().method() === 'GET') return route.fulfill({ json: reply() });
       if (u.pathname === '/api/factory/cards') return route.fulfill({ json: { pending: 1, cards: [{ id: 'x' }] } });
       return route.fulfill({ json: { ok: true, bots, groups: [], panes: [], rooms: [], items: [] } });
     });
@@ -42,7 +42,7 @@ async function theRow(page) {
   assert.equal(await row.count(), 1, 'the bots list has a Watchpost row');
   return row;
 }
-const answer = (pending) => ({ status: 200, body: JSON.stringify({ decisions: [], pending }), base: 'http://wp.test', source: 'agent.env', key: 'ok' });
+const answer = (pending) => ({ setUp: true, pending });
 
 test('the row sits under the factory, counts what waits, and opens the Watchpost page', { timeout: 60000 }, async () => {
   await phone(() => answer(2), async (page, base) => {
@@ -60,11 +60,11 @@ test('the row sits under the factory, counts what waits, and opens the Watchpost
 });
 
 test('no row when Watchpost is not set up; a plain line when it does not answer', { timeout: 60000 }, async () => {
-  await phone(() => ({ status: 0, body: '', base: '', source: '', key: 'missing' }), async (page) => {
+  await phone(() => ({ setUp: false, pending: null }), async (page) => {
     await page.locator('[data-factory]').waitFor(); await page.waitForTimeout(600);
     assert.equal(await page.locator('[data-watchpost]').count(), 0);
   });
-  await phone(() => ({ status: 0, body: '', base: 'http://wp.test', source: 'agent.env', key: 'ok' }), async (page) => {
+  await phone(() => answer(null), async (page) => {
     const row = await theRow(page);
     assert.match(await row.innerText(), /לא עונה כרגע/);
     assert.equal(await row.locator('.attention-count').count(), 0);
