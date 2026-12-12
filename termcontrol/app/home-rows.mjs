@@ -1,16 +1,9 @@
 import { factoryRowHtml, factorySummaryNow } from './factory-view.mjs';
 
 /**
- * The two rows above the bots on the phone's list: the factory, and Watchpost (Noam, 10 Dec 2026, R-89445).
- * Watchpost opens /app/watchpost/index.html, the approved panel built from src/phone-watchpost. Its row is shown only
- * where Watchpost is set up on the computer, with the number of decisions waiting for him.
+ * What sits above the bots: nothing, unless the factory has a decision for him (Noam, 11 Dec 2026: the factory "takes up
+ * a lot of space in the interface and is not supposed to"). Watchpost is a tab now, see phone-nav.mjs.
  */
-export function watchpostRowHtml(summary, { ui, esc }) {
-  if (!summary?.setUp) return '';
-  const n = summary.pending;
-  const line = n == null ? ui('Not answering right now', 'לא עונה כרגע') : n === 1 ? ui('1 decision waiting for you', 'החלטה אחת מחכה לך') : n ? ui(`${n} decisions waiting for you`, `${n} החלטות מחכות לך`) : ui('Nothing waiting', 'אין החלטות ממתינות');
-  return `<button type="button" class="room-row watchpost-row" data-watchpost data-key="watchpost"><span class="room-icon" aria-hidden="true">✓</span><span class="room-copy"><span class="room-name"><bdi>Watchpost</bdi></span><span class="room-last" dir="auto">${esc(line)}</span></span>${n ? `<span class="attention-count">${n}</span>` : ''}</button>`;
-}
 
 let watchpost = null, refreshing = null;
 async function readWatchpost(fetchImpl) {
@@ -27,7 +20,7 @@ export function homeRowsNow(onChange = () => {}, fetchImpl = fetch) {
   return { factory: factorySummaryNow(onChange, fetchImpl), watchpost };
 }
 
-export const homeRowsHtml = (rows, tools) => factoryRowHtml(rows.factory, tools) + watchpostRowHtml(rows.watchpost, tools);
+export const homeRowsHtml = (rows, tools) => rows.factory?.pending ? factoryRowHtml(rows.factory, tools) : '';
 
 export function wireHomeRows(container, { openFactory }) {
   container.querySelectorAll('[data-factory]').forEach((el) => { el.onclick = () => { history.pushState({ factory: true }, '', '#factory'); openFactory(); }; });

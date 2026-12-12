@@ -2269,10 +2269,11 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 }
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
+<link rel="stylesheet" href="/app/phone-look.css">
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
-    <h1 id="title">TermControl</h1>
+    <h1 id="title">TermFleet</h1>
     <div class="sub" id="sub" dir="auto">loading…</div>
     <div class="chatstatus" id="chat-status"></div>
     <div class="routinesline" id="routines-line"></div>
@@ -2301,6 +2302,8 @@ import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
 import { roomsPanelHtml } from '/app/rooms-panel.mjs';
 import { mountFactoryView } from '/app/factory-view.mjs';
 import { homeRowsHtml, homeRowsNow, wireHomeRows } from '/app/home-rows.mjs';
+import { watchpostTabHtml, newBotsNow, BOTS_PAGE } from '/app/phone-nav.mjs';
+import { mountProjectPicker } from '/app/project-picker.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
 try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-style-a',a);try{localStorage.setItem('termcontrol-msg-style',a?'a':'b');}catch{}};applyMsgStyle(localStorage.getItem('termcontrol-msg-style')||'b');window.setMsgStyle=applyMsgStyle;}catch{}
@@ -2669,6 +2672,7 @@ document.addEventListener('click',async e=>{
   const back=document.createElement('div');back.className='newagent-back';
   back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('New agent','סוכן חדש')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div><fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
   const form=back.querySelector('form'),picker=form.querySelector('select'),task=form.querySelector('textarea'),go=form.querySelector('.go'),err=form.querySelector('.err'),providers=form.querySelector('.providers');
+  const paintPicker=mountProjectPicker(picker,{ui});
   let catalog=null,starting=false,unconfirmed=false,useLegacyProject=false,attemptId=null;
   const recheck=document.createElement('button');
   recheck.type='button';recheck.className='cancel launch-recheck';recheck.hidden=true;
@@ -2687,14 +2691,14 @@ document.addEventListener('click',async e=>{
   const keys=event=>{if(event.key==='Escape' && !starting){event.preventDefault();close();}if(event.key==='Tab'){const focusable=[...form.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled && el.getClientRects().length),first=focusable[0],last=focusable.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}};
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
   const updateNeeded=mobileGlobal?ui('Global project creation needs the updated TermFleet app.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
-  const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
+  const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;paintPicker();providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
   const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
   const legacyChoices=()=>legacyLaunchProjects([...fleetPaneRecords.values()],{
     groupId:plus.dataset.projectId,name:plus.dataset.project,allowPicker:mobileGlobal
   });
   const paintCatalog=()=>{
     picker.replaceChildren(new Option(ui('Choose a project','בחירת פרויקט'),''),...catalog.projects.map(project=>new Option(project.name,project.id)));
-    picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;
+    picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;paintPicker();
     for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.name));providers.append(label);}
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
@@ -3801,7 +3805,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   document.querySelector('.sendstate')?.remove();
   nav.innerHTML = '';
   // Keep the last count while the list refreshes; emptying it moved the title (2026-10-24).
-  if(title.textContent!=='TermControl'){title.textContent = 'TermControl';sub.textContent = lastFleetSub;}
+  if(title.textContent!=='TermFleet'){title.textContent = 'TermFleet';sub.textContent = lastFleetSub;}
   chatStatus.innerHTML = '';routinesLine.innerHTML = '';
   if(cached)restoreFleetReturn(true);
   }
@@ -3910,8 +3914,9 @@ async function fleet(background=false,{fromCache=false}={}) {
   const listEnd=archiveSectionHtml(archivedList,lf,false,!onPhone)+hiddenFoldersHtml(lf);
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
-  const botList=botsData?.bots || [],tab=fleetTab(botList.length);
+  const botList=botsData?.bots || [],tab=fleetTab(botList.length),newBots=onPhone?newBotsNow(liveRefresh):null;
   const mobileInboxMode=onPhone && tab!=='health';
+  if(tab==='bots' && newBots?.count && !background && !location.hash && !location.search){location.replace(BOTS_PAGE);return;}
   const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
   const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right">${mobileInboxMode?'':`<button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button>`}<button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
@@ -3923,7 +3928,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const mobileTerms=mobileInboxMode?mobileInbox(waitingItems,mobilePanes,'terminal',{visitsOnly:sortBy==='recent'}):null;
   const inbox=tab==='bots'?mobileBots:mobileTerms;
   const mobileCount=n=>n?`<span class="mobile-pending-count" aria-label="${ui(`${n} waiting questions`,`${n} שאלות ממתינות`)}">${n>99?'99+':n}</span>`:'';
-  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}" aria-label="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${mobileBots?mobileCount(mobileBots.pending.length):need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}" aria-label="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${mobileTerms?mobileCount(mobileTerms.pending.length):need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}" aria-label="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
+  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}" aria-label="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${newBots?mobileCount(newBots.waiting):mobileBots?mobileCount(mobileBots.pending.length):need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}" aria-label="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${mobileTerms?mobileCount(mobileTerms.pending.length):need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}" aria-label="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
   const createDock=mobileInboxMode?`<div class="mobile-create-dock" data-key="mobile-create"><button type="button" class="mobile-create ${tab==='terminals'?'addagent global-new-agent':'fleet-new-bot'}" aria-label="${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}"><span aria-hidden="true">+</span> ${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}</button></div>`:'';
@@ -3933,14 +3938,14 @@ async function fleet(background=false,{fromCache=false}={}) {
   const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+mobileRecentPanes.map(card).join('')+'</section>'
     +roomsPanelHtml(roomsData,{ui,esc})+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
   container.classList.toggle('mobile-inbox',mobileInboxMode);
-  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
+  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"').replace(/<\/div>$/,watchpostTabHtml(homeRows.watchpost,{ui})+'</div>'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
     ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+homeRowsHtml(homeRows,{ui,esc})+botsHomeHtml(botsData,inbox)
     :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData,{ui,esc})+none+listParts+content+listEnd+footer)))+createDock);
   if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
-  container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
+  container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{if(el.dataset.tab==='bots' && newBots?.count){location.assign(BOTS_PAGE);return;}pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
   const usageLine=container.querySelector('.usage-line');if(usageLine)usageLine.ontoggle=()=>sessionStorage.setItem('termcontrol-usage-open',usageLine.open?'open':'closed');
   const healthDetails=container.querySelector('.health-card');if(healthDetails)healthDetails.ontoggle=()=>sessionStorage.setItem('termcontrol-health-open',healthDetails.open?'open':'closed');
   if(keepScroll!==null && main.scrollTop!==keepScroll)main.scrollTop=keepScroll;

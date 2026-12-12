@@ -52,11 +52,19 @@ test('mobile project choosing uses only the main create action; empty archive is
   assert.equal(await items.locator('.archive-note').innerText(),'הארכיון ריק');
   await items.locator('summary').click();
   await create.click();
-  const project=page.getByRole('combobox',{name:'פרויקט'});
-  await project.locator('option[value="p-saved"]').waitFor({state:'attached'});
-  assert.deepEqual((await project.locator('option').allTextContents()).slice(1),catalog.projects.map(p=>p.name));
-  await project.selectOption('p-saved');
-  await page.locator('.newagent .project-folder').getByText('/fixture/saved').waitFor();
+  // The project chooser is a searchable list now (Noam 11 Dec 2026: "תפריט בחירת הפרוחקטים גרוע").
+  const project=page.locator('.newagent .project-open:enabled');
+  await project.click();
+  const sheet=page.getByRole('dialog',{name:'בחירת פרויקט'});
+  assert.deepEqual((await sheet.locator('.project-list button').allTextContents()).sort(),catalog.projects.map(p=>p.name).sort());
+  await sheet.getByRole('searchbox').fill('saved');
+  assert.deepEqual(await sheet.locator('.project-list button').allTextContents(),['Saved Project']);
+  await sheet.getByRole('button',{name:'Saved Project'}).click();
+  assert.equal((await project.innerText()).trim(),'Saved Project');
+  assert.equal(await page.locator('.newagent select').inputValue(),'p-saved','the form itself holds the choice');
+  await project.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.newagent').count(),1,'Escape in the list goes back to the form');
   await page.getByRole('button',{name:'ביטול',exact:true}).click();
   assert.ok(!writes.includes('/api/spawn')&&!writes.includes('/api/list-folders'));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

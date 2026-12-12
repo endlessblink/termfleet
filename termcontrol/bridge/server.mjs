@@ -111,6 +111,7 @@ import { createRoomsHttp, AGENT_PROVIDERS } from './rooms-http.mjs';
 import { FactoryDecisions, ensureFactoryKey } from './factory-decisions.mjs';
 import { createFactoryDecisionsHttp } from './factory-decisions-http.mjs';
 import { createWatchpostHttp } from './watchpost-http.mjs';
+import { createAgentdHttp, BOTS_PREFIX } from './agentd-http.mjs';
 import { createStaticFiles } from './static-files.mjs';
 import { createSendOnce } from './send-once.mjs';
 import { contextFill } from './context-fill.mjs';
@@ -985,6 +986,7 @@ const factoryKey = () => ensureFactoryKey();
 try { ensureFactoryKey(); } catch (error) { console.error('[factory key]', error.message); }
 const handleFactoryDecisions = createFactoryDecisionsHttp({ store: factoryDecisions, key: factoryKey, readJson, json, currentUser });
 const handleWatchpost = createWatchpostHttp({ readJson, json, currentUser });
+const handleAgentd = createAgentdHttp({ json, currentUser });
 
 const handle = async (req, res) => {
   const url = safeUrl(req);
@@ -1037,6 +1039,8 @@ const handle = async (req, res) => {
   if (url.pathname.startsWith('/api/factory/') && await handleFactoryDecisions(req, res, url)) return;
   // Watchpost on the phone (Noam 10 Dec 2026): signed-in owner only; this server adds the write key.
   if (url.pathname.startsWith('/api/watchpost/') && await handleWatchpost(req, res, url)) return;
+  // The new bots' page and calls (Noam 11 Dec 2026): signed-in owner only; this server adds the service's key.
+  if (url.pathname.startsWith('/app/bots') && await handleAgentd(req, res, url)) return;
 
   // Agent preparation is not an owner answer. Signed scope permits exactly one
   // request; no callback can be answered through this loopback-only endpoint.
@@ -2331,7 +2335,7 @@ const server = http.createServer((req, res) => {
     res.setHeader('connection','close');
     return json(res,503,maintenanceRefusal());
   }
-  const stream = req.url?.startsWith('/api/session-events');
+  const stream = req.url?.startsWith('/api/session-events') || req.url === BOTS_PREFIX + 'api/events';
   if (stream) { streams.add(res); res.on('close', () => streams.delete(res)); }
   else { inFlight++; res.on('close', () => { inFlight--; }); }
   handle(req, res).catch((error) => {

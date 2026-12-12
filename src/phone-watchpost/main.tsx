@@ -42,3 +42,7 @@ function Page() {
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(<Page />);
+
+// The phone app's own tab bar (Noam, 11 Dec 2026: Watchpost is a tab beside bots and terminals). Not part of this build.
+const tabs = "/app/phone-tabs.mjs";
+void import(/* @vite-ignore */ tabs).then((m) => { m.mountPhoneTabs(document.body, "watchpost"); document.body.classList.add("has-tabs"); }, () => { /* the panel's own close button stays */ });

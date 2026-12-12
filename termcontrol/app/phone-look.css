@@ -1,0 +1,81 @@
+/* The look Noam chose on 11 Dec 2026, shared with the new bots page. One scale: edge 16, gaps 8/16/24, controls 48, taps 44;
+   text 22 app name, 18 sheet title, 16 everything tapped, 14 secondary. Actions are outlines, a choice is a thin underline. */
+:root{--look-working:#7aa2a0;--look-edge:#72726b;--look-soft:#45453f;--look-accent:#f0a98e}
+:root[data-theme="light"]{--look-working:#3d6f6c;--look-edge:#8a8177;--look-soft:var(--line);--look-accent:#a9472a}
+.newagent-back{place-items:end center;padding:0;background:rgba(0,0,0,.6)}
+.newagent{width:min(560px,100%);border-radius:20px 20px 0 0;padding:24px 16px calc(16px + env(safe-area-inset-bottom));gap:24px;box-shadow:none;background:var(--surface);color:var(--text)}
+.newagent h3{font:500 18px/24px var(--ui)}
+.newagent>label{display:grid;gap:8px;font:400 14px/20px var(--ui);color:var(--muted)}
+.newagent .project-native{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none;padding:0;border:0}
+.newagent .project-folder{display:none}
+.newagent button,.newagent button.go,.newagent button.cancel{min-height:48px;border:1px solid var(--look-edge);border-radius:12px;background:none;color:var(--text);padding:8px 16px;font:500 16px/24px var(--ui)}
+.newagent button.go{border-color:var(--accent);color:var(--look-accent)}
+.newagent button:disabled{opacity:.6}
+.newagent .project-open{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:400;text-align:start}
+.newagent .project-open bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.newagent .empty-choice,.newagent .project-open svg{color:var(--muted);flex:none}
+.newagent .providers{display:flex;gap:24px;flex-wrap:wrap;border:0;border-bottom:1px solid var(--q-line);padding:0;margin:0}
+.newagent .providers legend{font:400 14px/20px var(--ui);color:var(--muted);padding:0;margin:0}
+.newagent .providers label{flex:none;min-width:44px;min-height:48px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:0;background:none;color:var(--muted);font:400 16px/24px var(--ui)}
+.newagent .providers label:has(input:checked){background:none;color:var(--text);font-weight:500;box-shadow:inset 0 -2px 0 var(--accent)}
+.newagent .providers label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.newagent textarea{min-height:96px;border:1px solid var(--look-edge);border-radius:12px;padding:12px 16px;font:400 16px/24px var(--ui);background:none}
+.newagent textarea::placeholder{color:var(--muted);opacity:1}
+.newagent .err{font:400 14px/20px var(--ui);min-height:0}.newagent .err:empty{display:none}
+.newagent .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:static;margin:0;padding:0;background:none}
+.newagent .actions .go{order:-1}.newagent .actions .launch-recheck{grid-column:1/-1}.newagent [hidden]{display:none!important}
+.project-sheet{width:min(560px,100%);max-width:none;height:100dvh;max-height:none;margin:0 auto;border:0;background:var(--bg);color:var(--text);padding:env(safe-area-inset-top) 16px 0;font:400 16px/24px var(--ui)}
+.project-sheet[open]{display:flex;flex-direction:column}.project-sheet::backdrop{background:rgba(0,0,0,.6)}
+.project-sheet header{display:flex;align-items:center;min-height:72px;height:72px;padding:0;margin:0;border:0;background:none;position:static;flex:none}
+.project-sheet h3{margin:0;font:500 18px/24px var(--ui)}.project-sheet .project-back{width:44px;height:44px;padding:0;border:0;background:none;color:var(--muted);display:grid;justify-items:start;align-items:center}
+.project-sheet input{flex:none;height:48px;border:1px solid var(--look-edge);border-radius:24px;background:none;color:inherit;padding:0 16px;font:400 16px/24px var(--ui);-webkit-appearance:none;appearance:none}.project-sheet input:focus{outline:0;border-color:var(--accent)}.project-sheet input::placeholder{color:var(--muted);opacity:1}
+.project-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px}
+.project-list h4{margin:24px 0 0;font:400 14px/20px var(--ui);color:var(--muted)}.project-list p{margin:24px 0;color:var(--muted)}
+.project-list button{display:block;width:100%;min-height:48px;border:0;border-bottom:1px solid var(--q-line);border-radius:0;background:none;color:inherit;padding:12px 0;text-align:start;font:400 16px/24px var(--ui);overflow:hidden;text-overflow:ellipsis}
+.project-list [aria-current]{font-weight:500;color:var(--look-accent)}
+@media(min-width:641px){.newagent-back{place-items:center;padding:16px}.newagent{border-radius:20px;width:min(440px,100%)}.project-sheet{width:440px;height:min(640px,90dvh);margin:auto;border-radius:20px}}
+
+@media(max-width:640px){
+ /* The boat alone is the logo (Noam, 11 Dec 2026), always in the same place, only on the main screen. The name stays for screen readers. */
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header{height:calc(88px + env(safe-area-inset-top));min-height:88px;border:0}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header #title{display:flex;align-items:center;font-size:0;letter-spacing:0;direction:rtl;overflow:visible}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header #title::before{content:'';width:32px;height:32px;margin-inline-start:-9px;background:url(/app/boat.svg) center/contain no-repeat}
+ body:not(.chat) main>.fleet-content.mobile-inbox>.fleet-tools:not(.searching){inset-block-start:calc(22px + env(safe-area-inset-top));inset-inline-end:6px;gap:0}
+ .mobile-create-dock{inset:calc(22px + env(safe-area-inset-top)) auto auto 94px;min-height:44px;padding:0;border:0;background:none}
+ .mobile-create-dock .mobile-create{width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--muted);font-size:0;justify-content:center}
+ .mobile-create-dock .mobile-create:is(:hover,:focus-visible){background:none;color:var(--text)}
+ .mobile-create-dock .mobile-create span{margin:0;width:18px;height:18px;font-size:0;background:linear-gradient(currentColor,currentColor) center/18px 1.8px no-repeat,linear-gradient(currentColor,currentColor) center/1.8px 18px no-repeat}
+ /* Tabs at the thumb. */
+ main>.fleet-content.mobile-inbox{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+ main>.fleet-content.mobile-inbox>.fleet-tabs{position:fixed;inset:auto 0 0;z-index:9;margin:0;width:auto;justify-self:stretch;padding:0 0 env(safe-area-inset-bottom);grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;border:0;border-top:1px solid var(--q-line);background:var(--bg)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs button{position:relative;width:100%;min-width:0;height:72px;padding:0;border:0;border-radius:0;background:none;display:grid;justify-items:center;align-content:center;gap:4px;color:var(--muted);font:400 14px/20px var(--ui)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [data-tab=health],main>.fleet-content.mobile-inbox>.fleet-tabs .tab-count{display:none}
+ main>.fleet-content.mobile-inbox>.fleet-tabs .tab-icon{width:24px;height:24px}
+ main>.fleet-content.mobile-inbox>.fleet-tabs :is([role=tab],[data-watchpost]){height:72px;gap:4px;align-content:center;font:400 14px/20px var(--ui)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab][aria-selected=true]{font-weight:500}
+ main>.fleet-content.mobile-inbox>.fleet-tabs .tab-label{position:static!important;width:auto;height:auto;margin:0;clip-path:none;overflow:visible}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [aria-selected=true]{color:var(--text);font-weight:500}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab][aria-selected=true]::after{content:none}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [aria-selected=true] .tab-label{box-shadow:0 2px 0 var(--accent)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs .mobile-pending-count{position:absolute;top:8px;inset-inline-start:calc(50% + 14px);min-width:0;height:auto;background:none;color:var(--look-accent);font:500 14px/20px var(--ui)}
+ body:has(.newagent-back,.project-sheet,main .askbox) .fleet-tabs{z-index:1!important}
+ /* Rows */
+ .mobile-inbox .mobile-inbox-waiting h2,.mobile-inbox .mobile-inbox-recent h2{font:500 14px/20px var(--ui);color:var(--muted);margin:0 0 8px}
+ /* Big characters, little else (Noam, 12 Dec 2026: "שבעיקר נראה את האייקונים גדולים"): no lines between rows, no progress bar;
+    a working row says so in one short line under its name. */
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row){min-height:88px;padding:12px 0;gap:16px;border:0!important;border-radius:0;background:none;box-shadow:none}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row)::before,.mobile-inbox .mobile-inbox-recent .bot-progress{display:none}
+ .mobile-inbox .mobile-inbox-recent .pane-copy{gap:4px 16px!important}
+ .mobile-inbox .mobile-inbox-recent .pane .row2:not(:has(.row-state:is([data-s=working],[data-s=needs-you],[data-s=agents]))){display:none}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .provider{display:none}
+ .mobile-inbox .mobile-inbox-recent .row-state{font:400 14px/20px var(--ui);gap:8px}
+ .mobile-inbox .mobile-inbox-recent .row-state[data-s=working]{color:var(--look-working)}
+ .mobile-inbox .archive-compact{border-top:0}
+ .mobile-inbox .mobile-inbox-recent .pane .project,.mobile-inbox .mobile-inbox-recent .room-name{font:500 16px/24px var(--ui)}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .task{font:400 14px/20px var(--ui);color:var(--muted)}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row) :is(.avatar-slot,.avatar-slot svg.creature,.creature){width:56px!important;height:56px!important;flex:none}
+ .mobile-inbox .mobile-inbox-recent .pane .project{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .when{font:400 14px/20px var(--ui);color:var(--muted)}
+ .mobile-inbox .mobile-waiting-list{border-color:var(--look-soft);border-radius:16px}
+ .mobile-inbox .mobile-inbox-waiting .mobile-inbox-question{min-height:72px;padding:8px 12px}
+ .mobile-inbox .mobile-inbox-question .waiting-who{font:500 16px/24px var(--ui)}.mobile-inbox .mobile-inbox-question .waiting-what{font:400 14px/20px var(--ui);color:var(--muted)}
+}
