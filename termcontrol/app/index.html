@@ -2306,7 +2306,7 @@ import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
 import { roomsPanelHtml } from '/app/rooms-panel.mjs';
 import { mountFactoryView } from '/app/factory-view.mjs';
 import { homeRowsHtml, homeRowsNow, wireHomeRows } from '/app/home-rows.mjs';
-import { watchpostTabHtml, newBotsNow, BOTS_PAGE } from '/app/phone-nav.mjs';
+import { watchpostTabHtml, factoryTabHtml, newBotsNow, BOTS_PAGE } from '/app/phone-nav.mjs';
 import { mountProjectPicker } from '/app/project-picker.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
@@ -3946,7 +3946,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+mobileRecentPanes.map(card).join('')+'</section>'
     +roomsPanelHtml(roomsData,{ui,esc})+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
   container.classList.toggle('mobile-inbox',mobileInboxMode);
-  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"').replace(/<\/div>$/,watchpostTabHtml(homeRows.watchpost,{ui})+'</div>'):tabs;
+  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"').replace(/<\/div>$/,factoryTabHtml(homeRows.factory,{ui})+watchpostTabHtml(homeRows.watchpost,{ui})+'</div>'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'

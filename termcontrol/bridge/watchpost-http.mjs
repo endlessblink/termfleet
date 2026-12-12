@@ -16,6 +16,7 @@ import path from 'node:path';
  */
 const CALLS = [
   ['GET', /^\/api\/(today|decisions|projects|project-tasks|task-statuses|request-check)$/],
+  ['GET', /^\/api\/factory\/floor$/],   // the factory tab reads the floor (Noam, 12 Dec 2026)
   ['POST', /^\/api\/decisions\/[^/]+\/answer$/],
   ['POST', /^\/api\/task\/[^/]+\/(status|comment)$/],
 ];

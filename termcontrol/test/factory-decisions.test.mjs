@@ -174,7 +174,7 @@ test('the phone draws a factory card with the existing question card shape', () 
 });
 
 test('the factory view and routes never reach a bot or start a turn', () => {
-  for (const file of ['../app/factory-view.mjs', '../bridge/factory-decisions-http.mjs', '../bridge/factory-decisions.mjs']) {
+  for (const file of ['../app/factory-view.mjs', '../app/factory/factory-page.mjs', '../app/factory/factory-model.mjs', '../bridge/factory-decisions-http.mjs', '../bridge/factory-decisions.mjs']) {
     const src = fs.readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /\/api\/bot\/|bots\.send|sendToPane|from '\.\/bots\.mjs'/, file);
   }

@@ -50,7 +50,7 @@
  main>.fleet-content.mobile-inbox>.fleet-tabs button{position:relative;width:100%;min-width:0;height:72px;padding:0;border:0;border-radius:0;background:none;display:grid;justify-items:center;align-content:center;gap:4px;color:var(--muted);font:400 14px/20px var(--ui)}
  main>.fleet-content.mobile-inbox>.fleet-tabs [data-tab=health],main>.fleet-content.mobile-inbox>.fleet-tabs .tab-count{display:none}
  main>.fleet-content.mobile-inbox>.fleet-tabs .tab-icon{width:24px;height:24px}
- main>.fleet-content.mobile-inbox>.fleet-tabs :is([role=tab],[data-watchpost]){height:72px;gap:4px;align-content:center;font:400 14px/20px var(--ui)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs :is([role=tab],[data-watchpost],[data-factory-tab]){height:72px;gap:4px;align-content:center;font:400 14px/20px var(--ui)}
  main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab][aria-selected=true]{font-weight:500}
  main>.fleet-content.mobile-inbox>.fleet-tabs .tab-label{position:static!important;width:auto;height:auto;margin:0;clip-path:none;overflow:visible}
  main>.fleet-content.mobile-inbox>.fleet-tabs [aria-selected=true]{color:var(--text);font-weight:500}
