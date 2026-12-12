@@ -41,6 +41,7 @@ test('the tab sits beside bots and terminals, counts what waits, and opens the W
   await phone({ watchpost: { setUp: true, pending: 2 } }, async (page, base) => {
     assert.equal(await tabOf(page).count(), 1, 'the tab bar has a Watchpost tab');
     assert.match(await tabOf(page).innerText(), /Watchpost[\s\S]*2/);
+    assert.equal(await page.locator('.fleet-tabs [data-factory-tab]').count(), 1, 'the factory has its own tab in the bar');
     const [first, second, third, fourth] = await Promise.all(['[data-tab=bots]', '[data-tab=terminals]', '[data-factory-tab]', '[data-watchpost]'].map((s) => page.locator('.fleet-tabs ' + s).boundingBox()));
     assert.ok(first.x > second.x && second.x > third.x && third.x > fourth.x, 'right to left: bots, terminals, factory, Watchpost');
     for (const box of [first, second, third, fourth]) {
