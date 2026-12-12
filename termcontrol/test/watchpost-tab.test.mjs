@@ -57,7 +57,7 @@ test('the tab sits beside bots and terminals, counts what waits, and opens the W
 
 test('no tab when Watchpost is not set up; no count when it does not answer', { timeout: 60000 }, async () => {
   await phone({ watchpost: { setUp: false, pending: null } }, async (page) => assert.equal(await page.locator('[data-watchpost]').count(), 0));
-  await phone({ watchpost: { setUp: true, pending: null } }, async (page) => assert.equal((await tabOf(page).innerText()).trim(), 'Watchpost'));
+  await phone({ watchpost: { setUp: true, pending: null } }, async (page) => { assert.equal(await tabOf(page).count(), 1, 'a set-up Watchpost has its tab'); assert.equal((await tabOf(page).innerText()).trim(), 'Watchpost'); });
 });
 
 test('the factory shows only when it has a decision for him', { timeout: 60000 }, async () => {
