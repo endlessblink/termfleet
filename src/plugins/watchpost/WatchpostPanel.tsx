@@ -4,7 +4,7 @@
 // outlined actions only (nothing filled), and no English labels.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CaretDown, ChatCircle, Check, CheckCircle, CloudSlash, GearSix, MagnifyingGlass, PaperPlaneTilt, X,
+  CaretDown, CaretLeft, CaretRight, ChatCircle, Check, CloudSlash, GearSix, MagnifyingGlass, PaperPlaneTilt, X,
 } from "@phosphor-icons/react";
 import {
   ALL_SCREENS, api, cleanBase, hhmm, startOfToday, useWatchpostSettings,
@@ -13,9 +13,7 @@ import {
 import { plainTitle, projectHasTasks, readRecent, rememberRecent, statusTone, timeAgo } from "./watchpostText";
 import "./WatchpostPanel.css";
 
-type View = WatchpostScreen | "settings";
 
-const SCREEN_LABEL: Record<WatchpostScreen, string> = { today: "היום", decisions: "החלטות", tasks: "משימות", factory: "מפעל" };
 
 const FALLBACK_STATUSES: TaskStatus[] = [
   { value: "planned", label: "מתוכנן", open: true },
@@ -127,9 +125,7 @@ function DecisionCard({ d, reload }: { d: Decision; reload: () => void }) {
 
 // ---------- Today ----------
 
-function TodayScreen({ decisions, reloadDecisions, onDecisions, onSettings }: {
-  decisions: Decision[]; reloadDecisions: () => void; onDecisions: () => void; onSettings: () => void;
-}) {
+function TodayScreen({ onSettings }: { onSettings: () => void }) {
   const url = useWatchpostSettings((s) => s.settings.url);
   const [res] = useLoad(() => api.today(startOfToday()), [url]);
   const data: TodayData | null = res.data;
@@ -144,17 +140,6 @@ function TodayScreen({ decisions, reloadDecisions, onDecisions, onSettings }: {
             <section data-testid="wp-receipt">
               <h2 className="wp-sec">הלילה<span>{hhmm(audit.at)}</span></h2>
               <p className="wp-note">{audit.summary}</p>
-            </section>
-          )}
-          {decisions.length > 0 && (
-            <section>
-              <h2 className="wp-sec">מחכה לך</h2>
-              <DecisionCard d={decisions[0]} reload={reloadDecisions} />
-              {decisions.length > 1 && (
-                <button type="button" className="wp-more" onClick={onDecisions} data-testid="wp-go-decisions">
-                  {decisions.length === 2 ? "ועוד החלטה אחת" : `ועוד ${decisions.length - 1} החלטות`}
-                </button>
-              )}
             </section>
           )}
           <section>
@@ -172,21 +157,40 @@ function TodayScreen({ decisions, reloadDecisions, onDecisions, onSettings }: {
   );
 }
 
-// ---------- Decisions ----------
+// ---------- Home: only what needs Noam now (option A, 12 Dec 2026: "still super cluttered") ----------
 
-function DecisionsScreen({ res, reload, onSettings }: { res: Loaded<{ decisions: Decision[]; pending: number }>; reload: () => void; onSettings: () => void }) {
+function HomeScreen({ res, reload, onSettings, links }: {
+  res: Loaded<{ decisions: Decision[]; pending: number }>; reload: () => void; onSettings: () => void;
+  links: { id: string; label: string; hint?: string; go: () => void }[];
+}) {
   const list = res.data?.decisions ?? [];
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 3);
   return (
-    <div className="wp-scroll wp-pad-top" data-testid="wp-decisions">
-      <Quiet state={res.state} onSettings={onSettings} />
-      {res.state === "ok" && list.length === 0 && (
-        <div className="wp-empty" data-testid="wp-no-decisions">
-          <CheckCircle size={40} aria-hidden="true" />
-          <b>אין החלטות שמחכות לך</b>
-          <p>כשמשהו יצטרך אותך, הוא יופיע כאן.</p>
-        </div>
+    <div className="wp-scroll" data-testid="wp-home">
+      {res.state !== "ok" ? <Quiet state={res.state} onSettings={onSettings} /> : (
+        <>
+          <h2 className="wp-big" data-testid="wp-status">
+            {list.length === 0 ? "אין החלטות שמחכות לך" : list.length === 1 ? "החלטה אחת מחכה לך" : `${list.length} החלטות מחכות לך`}
+          </h2>
+          {shown.length > 0 && <div className="wp-cards wp-gap">{shown.map((d) => <DecisionCard key={d.id} d={d} reload={reload} />)}</div>}
+          {list.length > shown.length && (
+            <button type="button" className="wp-more" onClick={() => setAll(true)} data-testid="wp-go-decisions">
+              {list.length - shown.length === 1 ? "ועוד החלטה אחת" : `ועוד ${list.length - shown.length} החלטות`}
+            </button>
+          )}
+        </>
       )}
-      <div className="wp-cards">{list.map((d) => <DecisionCard key={d.id} d={d} reload={reload} />)}</div>
+      {links.length > 0 && (
+        <nav className="wp-links" aria-label="עוד ב-Watchpost">
+          {links.map((l) => (
+            <button key={l.id} type="button" className="wp-link-row" onClick={l.go} data-testid={`wp-tab-${l.id}`}>
+              <span>{l.label}</span>
+              <span className="wp-link-hint">{l.hint}<CaretLeft size={18} aria-hidden="true" /></span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
@@ -358,9 +362,12 @@ function SettingsScreen({ base, keyState, screens, serverAddress, onBack }: { ba
 
 // ---------- Shell ----------
 
+type Sub = "home" | "today" | "tasks" | "settings";
+const SUB_TITLE: Record<Exclude<Sub, "home">, string> = { today: "מה קרה היום", tasks: "משימות", settings: "הגדרות" };
+
 export function WatchpostPanel({ onClose, onFactory, serverAddress = false, decisionsRes, reloadDecisions, logoSrc = "/brand/boat-glyph.svg" }: {
   onClose: () => void;
-  /** Opens the app's Factory view; without it the panel has no Factory tab (the phone page). */
+  /** Opens the app's Factory view; without it the panel has no Factory link (the phone page). */
   onFactory?: () => void;
   /** The server decides where Watchpost is, so Settings has no address field (the phone page). */
   serverAddress?: boolean;
@@ -371,10 +378,7 @@ export function WatchpostPanel({ onClose, onFactory, serverAddress = false, deci
 }) {
   const show = useWatchpostSettings((s) => s.settings.show);
   const available = onFactory ? ALL_SCREENS : ALL_SCREENS.filter((s) => s !== "factory");
-  const screens = available.filter((s) => show[s]);
-  const [view, setView] = useState<View>(screens[0] ?? "settings");
-  const decisions = decisionsRes.data?.decisions ?? [];
-  const pending = decisionsRes.data?.pending ?? decisions.length;
+  const [view, setView] = useState<Sub>("home");
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -389,11 +393,12 @@ export function WatchpostPanel({ onClose, onFactory, serverAddress = false, deci
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  const go = (s: WatchpostScreen) => {
-    if (s === "factory") { onFactory?.(); onClose(); return; }
-    setView(s);
-  };
-  const toSettings = () => setView(view === "settings" ? (screens[0] ?? "settings") : "settings");
+  const links = [
+    ...(show.tasks ? [{ id: "tasks", label: "משימות", go: () => setView("tasks") }] : []),
+    ...(show.today ? [{ id: "today", label: "מה קרה היום", go: () => setView("today") }] : []),
+    ...(onFactory && show.factory ? [{ id: "factory", label: "מסך המפעל", go: () => { onFactory(); onClose(); } }] : []),
+  ];
+  const home = () => setView("home");
 
   return (
     <div className="wp-backdrop" onClick={onClose}>
@@ -402,26 +407,19 @@ export function WatchpostPanel({ onClose, onFactory, serverAddress = false, deci
           <img className="wp-logo" src={logoSrc} alt="" width={40} height={40} />
           <h1 className="wp-sr">Watchpost</h1>
           <span className="wp-grow" />
-          <button type="button" className={`wp-icon${view === "settings" ? " is-on" : ""}`} aria-label="הגדרות" title="הגדרות" onClick={toSettings} data-testid="wp-open-settings"><GearSix size={22} /></button>
+          <button type="button" className={`wp-icon${view === "settings" ? " is-on" : ""}`} aria-label="הגדרות" title="הגדרות" onClick={() => setView(view === "settings" ? "home" : "settings")} data-testid="wp-open-settings"><GearSix size={22} /></button>
           <button type="button" className="wp-icon wp-close" aria-label="סגירה" title="סגירה" onClick={onClose}><X size={22} /></button>
         </header>
-        <p className="wp-status" data-testid="wp-status">
-          {pending > 0 ? <b>{pending === 1 ? "החלטה אחת מחכה לך" : `${pending} החלטות מחכות לך`}</b> : decisionsRes.state === "ok" ? "הכל רגוע" : ""}
-        </p>
-        {screens.length > 0 && (
-          <nav className="wp-tabs" aria-label="מסכי Watchpost">
-            {screens.map((s) => (
-              <button key={s} type="button" className={`wp-tab${view === s ? " is-on" : ""}`} aria-current={view === s ? "page" : undefined} onClick={() => go(s)} data-testid={`wp-tab-${s}`}>
-                {SCREEN_LABEL[s]}{s === "decisions" && pending > 0 && <span className="wp-count">{pending}</span>}
-              </button>
-            ))}
-          </nav>
+        {view !== "home" && (
+          <button type="button" className="wp-back" onClick={home} data-testid="wp-back">
+            <CaretRight size={20} aria-hidden="true" /><span>{SUB_TITLE[view]}</span>
+          </button>
         )}
         <div className="wp-body">
-          {view === "today" && <TodayScreen decisions={decisions} reloadDecisions={reloadDecisions} onDecisions={() => go(show.decisions ? "decisions" : "today")} onSettings={toSettings} />}
-          {view === "decisions" && <DecisionsScreen res={decisionsRes} reload={reloadDecisions} onSettings={toSettings} />}
-          {view === "tasks" && <TasksScreen onSettings={toSettings} />}
-          {view === "settings" && <SettingsScreen base={decisionsRes.base} keyState={decisionsRes.key} screens={available} serverAddress={serverAddress} onBack={() => setView(screens[0] ?? "settings")} />}
+          {view === "home" && <HomeScreen res={decisionsRes} reload={reloadDecisions} onSettings={() => setView("settings")} links={links} />}
+          {view === "today" && <TodayScreen onSettings={() => setView("settings")} />}
+          {view === "tasks" && <TasksScreen onSettings={() => setView("settings")} />}
+          {view === "settings" && <SettingsScreen base={decisionsRes.base} keyState={decisionsRes.key} screens={available} serverAddress={serverAddress} onBack={home} />}
         </div>
       </div>
     </div>

@@ -54,7 +54,7 @@ test("the phone page shows the panel, fits the screen, and has no factory tab", 
   const { errors } = await openPhonePage(page);
   const panel = page.locator(".wp-panel");
   await expect(panel).toBeVisible();
-  await expect(panel.getByText("בוט הסיפור סיים עמוד 3")).toBeVisible();
+  await expect(panel.getByTestId("wp-status")).toHaveText("2 החלטות מחכות לך");
   await shot(page, "phone-1-today");
   const box = (await panel.boundingBox())!;
   expect(Math.round(box.width)).toBe(390);
@@ -73,7 +73,6 @@ test("the phone page shows the panel, fits the screen, and has no factory tab", 
 
 test("a decision is answered through the phone server", async ({ page }) => {
   const { asks } = await openPhonePage(page);
-  await page.getByTestId("wp-tab-decisions").click();
   await expect(page.getByText("לאשר את טיוטת עמוד 4 של הסיפור?")).toBeVisible();
   await shot(page, "phone-2-decisions");
   await page.getByTestId("wp-approve").first().click();
