@@ -82,7 +82,7 @@ async function serve(run, { holdPanes = false } = {}) {
 test('the first loading screen shows the ship in its place, no words, right to left', { timeout: 60000 }, async () => {
   await serve(async (page, base) => {
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-    await page.locator('.tf-loader').waitFor();
+    await page.locator('#main').waitFor();
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
     assert.deepEqual(strip(await page.evaluate(ships)), SPEC, 'one ship, in its place');
