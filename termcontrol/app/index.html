@@ -821,7 +821,7 @@ body.chat main .busyorb i:nth-child(2){animation-delay:.15s}body.chat main .busy
 body.chat main .busytext{font-size:14px;font-weight:400;color:var(--muted);background:none;animation:busy-breathe 2s ease-in-out infinite}
 @keyframes busy-breathe{50%{opacity:.5}}@keyframes busy-fade{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .composer{padding:6px;border-radius:22px;gap:4px}
-:root:dir(rtl) .composer textarea:placeholder-shown{direction:rtl;text-align:start}
+:root:dir(rtl) :is(input,textarea):not([dir=ltr]):placeholder-shown{direction:rtl;text-align:start}
 .composer-menu{flex:none;width:44px;height:44px;color:var(--muted)}
 .composer-menu>summary{display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;list-style:none;cursor:pointer;border-radius:50%}
 .composer-menu:has(.mic.rec)>summary{color:var(--waiting);animation:mic-pulse 1.1s ease-in-out infinite}.composer-menu:has(.mic.busy)>summary{opacity:.5;animation:mic-pulse 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.composer-menu>summary{animation:none!important}}
