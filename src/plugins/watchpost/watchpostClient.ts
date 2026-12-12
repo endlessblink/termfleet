@@ -147,6 +147,27 @@ export interface Project { name: string }
 export interface Task { id: string; title: string; status: string; priority?: string; updated_at?: string }
 export interface TaskStatus { value: string; label: string; open: boolean }
 
+/** The nightly "no request is missed" check (Noam, 12 Dec 2026): TermFleet's own file, served by TermFleet. */
+export interface RequestCheck {
+  date: string; checked_at?: string; requests: number; tracked: number;
+  added?: { title: string }[]; stuck?: { title: string; note?: string }[];
+}
+
+/** 404 = no check yet, 204 = empty: both mean "nothing to show". */
+export async function getRequestCheck(): Promise<RequestCheck | null> {
+  try {
+    const r = await watchpostRequest("GET", "/api/request-check");
+    if (r.status !== 200 || !r.body) return null;
+    const v = JSON.parse(r.body) as RequestCheck;
+    return v && typeof v.date === "string" && Number.isFinite(Number(v.requests)) ? v : null;
+  } catch { return null; }
+}
+
+/** Local calendar day, "YYYY-MM-DD", to hide a check that is not from today. */
+export function localDay(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 const q = encodeURIComponent;
 
 export const api = {

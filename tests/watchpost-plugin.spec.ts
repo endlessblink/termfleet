@@ -8,7 +8,7 @@ const SHOTS = process.env.WATCHPOST_SHOTS_DIR;
 
 type Posted = { path: string; body: unknown };
 
-async function fakeWatchpost(page: Page, opts: { today404?: boolean } = {}) {
+async function fakeWatchpost(page: Page, opts: { today404?: boolean; requestCheck?: unknown } = {}) {
   const posted: Posted[] = [];
   let decisions = [
     { id: "fq:1", source: "factory_question", project: "TermFleet", task_id: "R1-3", title: "לאשר את טיוטת עמוד 4 של הסיפור?", body: "הבוט כתב את העמוד והכין תמונה. אחרי אישור הוא ממשיך לעמוד 5.", created_at: "2026-12-09T07:20:00Z" },
@@ -50,6 +50,7 @@ async function fakeWatchpost(page: Page, opts: { today404?: boolean } = {}) {
         ],
       });
     }
+    if (path === "/api/request-check") return opts.requestCheck ? json(route, 200, opts.requestCheck) : json(route, 404, {});
     if (path === "/api/decisions") return json(route, 200, { decisions, pending: decisions.length });
     if (path === "/api/projects") return json(route, 200, { projects: [{ name: "TermFleet" }, { name: "Watchpost" }, { name: "Contractor" }, { name: "Empty", task_count: 0 }] });
     if (path === "/api/project-tasks") return json(route, 200, { tasks });
@@ -137,6 +138,40 @@ test.describe("on a phone screen", () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-today.png` });
     await panel.getByTestId("wp-back").tap();
     await expect(panel.getByTestId("wp-home")).toBeVisible();
+  });
+
+  test("the nightly requests check sits on top: one green line when all is fine, the misses and stuck ones otherwise, nothing when old", async ({ page }) => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 21, 0).toISOString();
+    await fakeWatchpost(page, { requestCheck: { date: today, checked_at: at, requests: 13, tracked: 13, added: [], stuck: [] } });
+    await freshApp(page, { ...ON, ...URL_SET });
+    await page.getByTestId("wp-header-button").click();
+    const panel = page.getByTestId("wp-panel");
+    const rc = panel.getByTestId("wp-request-check");
+    await expect(rc).toContainText("13 בקשות, כולן במעקב. שום דבר לא תקוע.");
+    await expect(rc).toContainText("21:00");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/8-requests-fine.png` });
+
+    await page.unrouteAll();
+    await fakeWatchpost(page, { requestCheck: { date: today, checked_at: at, requests: 13, tracked: 11,
+      added: [{ title: "להציג את הבדיקה היומית בטאב Watchpost" }, { title: "לוגו קטן זהה בכל המסכים" }],
+      stuck: [{ title: "בוט הסיפור: עמודים 4-6", note: "בעבודה, בלי התקדמות מאתמול" }] } });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("wp-header-button").click();
+    await expect(rc).toContainText("13 בקשות. 2 לא נרשמו, הוספתי אותן עכשיו:");
+    await expect(rc.locator(".wp-accent")).toHaveText("2 לא נרשמו");
+    await expect(rc).toContainText("נוספה עכשיו");
+    await expect(rc).toContainText("לא זזו יותר מיום");
+    await expect(rc).toContainText("בעבודה, בלי התקדמות מאתמול");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/9-requests-missed.png` });
+
+    await page.unrouteAll();
+    await fakeWatchpost(page, { requestCheck: { date: "2020-01-01", requests: 3, tracked: 3 } });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("wp-header-button").click();
+    await expect(panel.getByTestId("wp-status")).toBeVisible();
+    await expect(rc).toHaveCount(0);
   });
 
   test("reject sits behind reply", async ({ page }) => {

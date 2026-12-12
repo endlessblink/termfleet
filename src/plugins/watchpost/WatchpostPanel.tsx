@@ -4,10 +4,10 @@
 // outlined actions only (nothing filled), and no English labels.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CaretDown, CaretLeft, CaretRight, ChatCircle, Check, CloudSlash, GearSix, MagnifyingGlass, PaperPlaneTilt, X,
+  CaretDown, CaretLeft, CaretRight, ChatCircle, Check, CheckCircle, CloudSlash, GearSix, MagnifyingGlass, PaperPlaneTilt, X,
 } from "@phosphor-icons/react";
 import {
-  ALL_SCREENS, api, cleanBase, hhmm, startOfToday, useWatchpostSettings,
+  ALL_SCREENS, api, cleanBase, getRequestCheck, hhmm, localDay, startOfToday, useWatchpostSettings, type RequestCheck,
   type Decision, type Loaded, type LoadState, type Project, type Task, type TaskStatus, type TodayData, type WatchpostScreen,
 } from "./watchpostClient";
 import { plainTitle, projectHasTasks, readRecent, rememberRecent, statusTone, timeAgo } from "./watchpostText";
@@ -157,6 +157,41 @@ function TodayScreen({ onSettings }: { onSettings: () => void }) {
   );
 }
 
+// ---------- Requests check: did every request of Noam's become a task? (12 Dec 2026, mockup request-check/) ----------
+
+function RequestCheckSection() {
+  const [check, setCheck] = useState<RequestCheck | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => void getRequestCheck().then((c) => { if (live) setCheck(c); });
+    load();
+    const t = window.setInterval(load, 10 * 60_000);
+    return () => { live = false; window.clearInterval(t); };
+  }, []);
+  if (!check || check.date !== localDay()) return null;
+  const added = check.added ?? [];
+  const stuck = check.stuck ?? [];
+  const n = Number(check.requests) || 0;
+  const fine = added.length === 0 && stuck.length === 0;
+  return (
+    <section data-testid="wp-request-check">
+      <h2 className="wp-sec">הבקשות שלך היום<span>{check.checked_at ? hhmm(check.checked_at) : ""}</span></h2>
+      {fine ? (
+        <p className="wp-note wp-rc-ok"><CheckCircle size={22} aria-hidden="true" />{`${n} בקשות, כולן במעקב. שום דבר לא תקוע.`}</p>
+      ) : (
+        <p className="wp-note">
+          {added.length > 0
+            ? <>{`${n} בקשות. `}<b className="wp-accent">{added.length === 1 ? "אחת לא נרשמה" : `${added.length} לא נרשמו`}</b>{added.length === 1 ? ", הוספתי אותה עכשיו:" : ", הוספתי אותן עכשיו:"}</>
+            : `${n} בקשות, כולן במעקב.`}
+        </p>
+      )}
+      {added.map((a, i) => <Row key={`a${i}`} title={plainTitle(a.title)} sub="נוספה עכשיו" tone="new" />)}
+      {stuck.length > 0 && <h2 className="wp-sec">לא זזו יותר מיום</h2>}
+      {stuck.map((s, i) => <Row key={`s${i}`} title={plainTitle(s.title)} sub={s.note || "בלי התקדמות מאתמול"} tone="wait" />)}
+    </section>
+  );
+}
+
 // ---------- Home: only what needs Noam now (option A, 12 Dec 2026: "still super cluttered") ----------
 
 function HomeScreen({ res, reload, onSettings, links }: {
@@ -173,6 +208,7 @@ function HomeScreen({ res, reload, onSettings, links }: {
           <h2 className="wp-big" data-testid="wp-status">
             {list.length === 0 ? "אין החלטות שמחכות לך" : list.length === 1 ? "החלטה אחת מחכה לך" : `${list.length} החלטות מחכות לך`}
           </h2>
+          <RequestCheckSection />
           {shown.length > 0 && <div className="wp-cards wp-gap">{shown.map((d) => <DecisionCard key={d.id} d={d} reload={reload} />)}</div>}
           {list.length > shown.length && (
             <button type="button" className="wp-more" onClick={() => setAll(true)} data-testid="wp-go-decisions">

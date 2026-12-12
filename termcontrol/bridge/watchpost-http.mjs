@@ -15,7 +15,7 @@ import path from 'node:path';
  * while that file is private to its owner.
  */
 const CALLS = [
-  ['GET', /^\/api\/(today|decisions|projects|project-tasks|task-statuses)$/],
+  ['GET', /^\/api\/(today|decisions|projects|project-tasks|task-statuses|request-check)$/],
   ['POST', /^\/api\/decisions\/[^/]+\/answer$/],
   ['POST', /^\/api\/task\/[^/]+\/(status|comment)$/],
 ];
@@ -57,11 +57,28 @@ export function watchpostConfig({ home = os.homedir(), env = process.env } = {})
   return { base, source, key, keyState };
 }
 
+/**
+ * The nightly request check (Noam, 12 Dec 2026) is TermFleet's own file on this computer, not Watchpost's, so the
+ * bridge answers GET /api/request-check from it (as src-tauri/src/watchpost_api.rs does on the desktop).
+ * 404 when there is none; 204 when it is empty, too big or not an object.
+ */
+export const REQUEST_CHECK_FILE = '.local/share/termfleet/request-check.json';
+export function readRequestCheck({ home = os.homedir() } = {}) {
+  let text;
+  try { text = fs.readFileSync(path.join(home, REQUEST_CHECK_FILE), 'utf8'); } catch { return { status: 404, body: '' }; }
+  if (text.length > 64 * 1024) return { status: 204, body: '' };
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length ? { status: 200, body: text } : { status: 204, body: '' };
+  } catch { return { status: 204, body: '' }; }
+}
+
 /** Returns true when it answered the request. */
-export function createWatchpostHttp({ readJson, json, currentUser, config = watchpostConfig, fetchImpl = fetch }) {
+export function createWatchpostHttp({ readJson, json, currentUser, config = watchpostConfig, fetchImpl = fetch, requestCheck = readRequestCheck }) {
   async function callWatchpost(method, target, body) {
     const { base, source, key, keyState } = config();
     const reply = { status: 0, body: '', base, source, key: keyState };
+    if (method === 'GET' && target === '/api/request-check') return { ...reply, ...requestCheck() };
     if (base) {
       try {
         const answer = await fetchImpl(base + target, {
