@@ -80,7 +80,7 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    }
    }else{
     assert(size.when>0 && Math.abs(size.whenTop-size.titleBottom)<40,'Timestamp remains next to compact row');
-    assert(size.row>=44 && size.row<=72);
+    assert(size.row>=44 && size.row<=(width<768?96:72)); // phone rows are 88 high since Noam approved the big characters (12 Dec 2026)
     const title=page.locator('main .pane[data-id=long] .project');
     assert.equal(await title.evaluate(el=>getComputedStyle(el).textOverflow),'ellipsis');
     assert.equal(await short.locator('.row2').isVisible(),false,'idle metadata stays quiet');

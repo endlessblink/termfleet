@@ -2335,7 +2335,7 @@ const server = http.createServer((req, res) => {
     res.setHeader('connection','close');
     return json(res,503,maintenanceRefusal());
   }
-  const stream = req.url?.startsWith('/api/session-events') || req.url === BOTS_PREFIX + 'api/events';
+  const stream = req.url?.startsWith('/api/session-events') || req.url === '/app/bots/api/events' /* BOTS_PREFIX + 'api/events', written out so this block stands alone */;
   if (stream) { streams.add(res); res.on('close', () => streams.delete(res)); }
   else { inFlight++; res.on('close', () => { inFlight--; }); }
   handle(req, res).catch((error) => {

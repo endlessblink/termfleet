@@ -45,7 +45,7 @@
  .mobile-create-dock .mobile-create:is(:hover,:focus-visible){background:none;color:var(--text)}
  .mobile-create-dock .mobile-create span{margin:0;width:18px;height:18px;font-size:0;background:linear-gradient(currentColor,currentColor) center/18px 1.8px no-repeat,linear-gradient(currentColor,currentColor) center/1.8px 18px no-repeat}
  /* Tabs at the thumb. */
- main>.fleet-content.mobile-inbox{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+ body:not(.chat) #main:has(>.fleet-content){padding-bottom:calc(96px + env(safe-area-inset-bottom))!important} /* on the scroller itself, so Back can place a row near the end before the list redraws */
  main>.fleet-content.mobile-inbox>.fleet-tabs{position:fixed;inset:auto 0 0;z-index:9;margin:0;width:auto;justify-self:stretch;padding:0 0 env(safe-area-inset-bottom);grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;border:0;border-top:1px solid var(--q-line);background:var(--bg)}
  main>.fleet-content.mobile-inbox>.fleet-tabs button{position:relative;width:100%;min-width:0;height:72px;padding:0;border:0;border-radius:0;background:none;display:grid;justify-items:center;align-content:center;gap:4px;color:var(--muted);font:400 14px/20px var(--ui)}
  main>.fleet-content.mobile-inbox>.fleet-tabs [data-tab=health],main>.fleet-content.mobile-inbox>.fleet-tabs .tab-count{display:none}
@@ -62,8 +62,8 @@
  .mobile-inbox .mobile-inbox-waiting h2,.mobile-inbox .mobile-inbox-recent h2{font:500 14px/20px var(--ui);color:var(--muted);margin:0 0 8px}
  /* Big characters, little else (Noam, 12 Dec 2026: "שבעיקר נראה את האייקונים גדולים"): no lines between rows, no progress bar;
     a working row says so in one short line under its name. */
- .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row){min-height:88px;padding:12px 0;gap:16px;border:0!important;border-radius:0;background:none;box-shadow:none}
- .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row)::before,.mobile-inbox .mobile-inbox-recent .bot-progress{display:none}
+ .mobile-inbox .mobile-inbox-recent .pane{min-height:88px;padding:12px 0;gap:16px;border:0!important;border-radius:0;background:none;box-shadow:none}
+ .mobile-inbox .mobile-inbox-recent .pane::before,.mobile-inbox .mobile-inbox-recent .bot-progress{display:none}
  .mobile-inbox .mobile-inbox-recent .pane-copy{gap:4px 16px!important}
  .mobile-inbox .mobile-inbox-recent .pane .row2:not(:has(.row-state:is([data-s=working],[data-s=needs-you],[data-s=agents]))){display:none}
  .mobile-inbox .mobile-inbox-recent .pane .row2 .provider{display:none}
@@ -72,7 +72,7 @@
  .mobile-inbox .archive-compact{border-top:0}
  .mobile-inbox .mobile-inbox-recent .pane .project,.mobile-inbox .mobile-inbox-recent .room-name{font:500 16px/24px var(--ui)}
  .mobile-inbox .mobile-inbox-recent .pane .row2 .task{font:400 14px/20px var(--ui);color:var(--muted)}
- .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row) :is(.avatar-slot,.avatar-slot svg.creature,.creature){width:56px!important;height:56px!important;flex:none}
+ .mobile-inbox .mobile-inbox-recent .pane :is(.avatar-slot,.avatar-slot svg.creature,.creature){width:56px!important;height:56px!important;flex:none}
  .mobile-inbox .mobile-inbox-recent .pane .project{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
  .mobile-inbox .mobile-inbox-recent .pane-copy .when{font:400 14px/20px var(--ui);color:var(--muted)}
  .mobile-inbox .mobile-waiting-list{border-color:var(--look-soft);border-radius:16px}
