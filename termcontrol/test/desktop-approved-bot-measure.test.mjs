@@ -39,8 +39,8 @@ test('desktop bot renders a compact matching feed and composer with a quiet send
                 round:getComputedStyle(c).borderRadius,
                 background:getComputedStyle(c.querySelector('button.send')).backgroundColor};
       });
-      assert.ok(size.composer<=640 && size.feed<=640,JSON.stringify(size));
-      assert.equal(size.round,'14px');
+      assert.ok(size.composer<=760 && size.feed<=760,JSON.stringify(size));   // v4 chat width approved by Noam 12 Dec 2026
+      assert.equal(size.round,'24px');
       assert.equal(size.background,'rgba(0, 0, 0, 0)');
       const compare=p.locator('[data-qid="q1"] .bot-q-link');
       assert.equal(await compare.getAttribute('href'),'https://example.test/compare');

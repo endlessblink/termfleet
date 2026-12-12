@@ -36,7 +36,7 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    if(width>=1000){
     await page.locator('main .pane[data-id=short]').click();await page.locator('.composer textarea').waitFor();
     const layout=await page.evaluate(()=>{const m=document.querySelector('#main'),c=document.querySelector('.composer'),s=c.querySelector('button.send');return {main:m.getBoundingClientRect().width,composer:c.getBoundingClientRect().width,rail:!!document.querySelector('#fleet-side'),send:getComputedStyle(s).backgroundColor};});
-    assert.ok(layout.main<=640 && layout.composer<=640,JSON.stringify(layout));
+    assert.ok(layout.main<=760 && layout.composer<=760,JSON.stringify(layout));   // v4 chat width approved by Noam 12 Dec 2026
     assert.ok(layout.rail,'native fleet sidebar remains present');
     assert.equal(layout.send,'rgba(0, 0, 0, 0)');
    }
