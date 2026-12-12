@@ -39,3 +39,28 @@ test('a plain terminal can be opened in a project from the phone, with or withou
     assert.equal(fs.existsSync(log), false);
   } finally { bridge.kill(); await new Promise((r) => bridge.once('exit', r)); fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('the New agent sheet offers טרמינל and lets it start with nothing typed (approved design, Noam 12 Dec 2026)', { timeout: 90000 }, async () => {
+  const { chromium } = await import('playwright'); const http = await import('node:http');
+  const app = path.resolve(import.meta.dirname, '../app') + '/';
+  const server = http.createServer((q, r) => { const p = new URL(q.url, 'http://f').pathname, f = path.resolve(app, p === '/' ? 'index.html' : p.replace(/^\/app\//, '').replace(/^\//, '')); if (!f.startsWith(app) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.setHeader('content-type', ({ '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' })[path.extname(f)] || 'text/javascript'); r.end(fs.readFileSync(f)); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 412, height: 860 }, locale: 'he-IL', serviceWorkers: 'block' });
+    await page.addInitScript(() => { localStorage.setItem('termcontrol-fleet-tab', 'terminals'); localStorage.setItem('termcontrol-language', 'he'); });
+    await page.route('**/*', (route) => { const u = new URL(route.request().url()); if (u.origin !== base) return route.abort(); if (!u.pathname.startsWith('/api/')) return route.continue();
+      if (u.pathname === '/api/projects') return route.fulfill({ json: { ready: true, capabilityVersion: 2, projects: [{ id: 'p1', name: 'paper', cwd: '/x/paper' }], providers: [{ id: 'claude', name: 'Claude' }, { id: 'codex', name: 'Codex' }, { id: 'shell', name: 'Terminal' }] } });
+      return route.fulfill({ json: { ok: true, bots: [], groups: [], panes: [], rooms: [], items: [], daemon: true } }); });
+    await page.goto(base + '/'); await page.locator('.fleet-content.mobile-inbox').waitFor({ timeout: 20000 });
+    await page.locator('.addagent,[data-managed-terminal-entry]').first().click();
+    const form = page.locator('form.newagent'); await form.locator('.providers label').nth(2).waitFor();
+    await form.locator('select').selectOption('p1');
+    assert.equal(await form.locator('.go').isDisabled(), true, 'an agent with no task cannot start');
+    const terminal = form.locator('.providers label', { hasText: 'טרמינל' });
+    assert.equal(await terminal.count(), 1, 'the choice reads טרמינל');
+    await terminal.click();
+    assert.equal(await form.locator('textarea').getAttribute('placeholder'), 'פקודה ראשונה (לא חובה)');
+    assert.equal(await form.locator('.go').isDisabled(), false, 'a terminal starts with nothing typed');
+  } finally { await browser.close(); server.close(); }
+});

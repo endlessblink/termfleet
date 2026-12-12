@@ -2696,14 +2696,18 @@ document.addEventListener('click',async e=>{
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
   const updateNeeded=mobileGlobal?ui('Global project creation needs the updated TermFleet app.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
   const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;paintPicker();providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
-  const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
+  const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';
+    // A plain terminal (Noam 12 Dec 2026) needs no task: the field becomes an optional first command.
+    const shell=form.querySelector('[name=provider]:checked')?.value==='shell';task.required=!shell;
+    task.placeholder=shell?ui('First command (optional)','פקודה ראשונה (לא חובה)'):ui('What should it work on?','על מה הסוכן יעבוד?');task.dir=shell?'ltr':'auto';
+    go.disabled=starting || unconfirmed || !catalog?.ready || !selected || (!shell && !task.value.trim()) || !form.querySelector('[name=provider]:checked');};
   const legacyChoices=()=>legacyLaunchProjects([...fleetPaneRecords.values()],{
     groupId:plus.dataset.projectId,name:plus.dataset.project,allowPicker:mobileGlobal
   });
   const paintCatalog=()=>{
     picker.replaceChildren(new Option(ui('Choose a project','בחירת פרויקט'),''),...catalog.projects.map(project=>new Option(project.name,project.id)));
     picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;paintPicker();
-    for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.name));providers.append(label);}
+    for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.id==='shell'?ui('Terminal','טרמינל'):provider.name));providers.append(label);}
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
   };
