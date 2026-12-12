@@ -101,3 +101,34 @@ test('every file the phone page asks for is in the release', () => {
   assert.ok(files.includes('watchpost.js') && files.length >= 4);
   for (const file of files) assert.ok(fs.existsSync(path.join(dir, file)), file);
 });
+
+test('the nightly request check is read from TermFleet\'s own file, never from Watchpost (12 Dec 2026)', async () => {
+  const { readRequestCheck, createWatchpostHttp, REQUEST_CHECK_FILE, allowedCall } = await load();
+  assert.equal(allowedCall('GET', '/api/request-check'), '/api/request-check');
+  assert.equal(allowedCall('POST', '/api/request-check'), null);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-wp-rc-'));
+  try {
+    assert.equal(readRequestCheck({ home }).status, 404);
+    const file = path.join(home, REQUEST_CHECK_FILE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}');
+    assert.equal(readRequestCheck({ home }).status, 204);
+    fs.writeFileSync(file, 'nope');
+    assert.equal(readRequestCheck({ home }).status, 204);
+    const data = { date: '2026-12-12', requests: 13, tracked: 13, added: [], stuck: [] };
+    fs.writeFileSync(file, JSON.stringify(data));
+    assert.deepEqual(JSON.parse(readRequestCheck({ home }).body), data);
+    // Through the route: Watchpost is never called for it.
+    let called = 0, answer;
+    const handle = createWatchpostHttp({
+      readJson: async () => ({ method: 'GET', path: '/api/request-check' }), json: (_res, status, body) => { answer = { status, body }; },
+      currentUser: () => 'noam', config: () => ({ base: 'http://wp.test', source: 'env', key: '', keyState: 'missing' }),
+      fetchImpl: async () => { called++; throw new Error('no'); }, requestCheck: () => readRequestCheck({ home }),
+    });
+    assert.equal(await handle({ method: 'POST' }, {}, new URL('http://x/api/watchpost/request')), true);
+    assert.equal(called, 0);
+    assert.equal(answer.status, 200);
+    assert.equal(answer.body.status, 200);
+    assert.deepEqual(JSON.parse(answer.body.body), data);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

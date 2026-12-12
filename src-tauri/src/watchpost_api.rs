@@ -123,6 +123,22 @@ fn call(base: &str, method: &str, path: &str, body: Option<&str>, key: Option<&s
     }
 }
 
+/// The nightly request check (Noam, 12 Dec 2026) is TermFleet's own file on this computer, not Watchpost's:
+/// GET /api/request-check answers from it here. 404 when there is none; 204 when it is empty or not an object.
+pub const REQUEST_CHECK_FILE: &str = ".local/share/termfleet/request-check.json";
+pub const REQUEST_CHECK_PATH: &str = "/api/request-check";
+
+pub fn request_check(home: &std::path::Path) -> (u16, String) {
+    let Ok(text) = std::fs::read_to_string(home.join(REQUEST_CHECK_FILE)) else { return (404, String::new()) };
+    if text.len() > 64 * 1024 {
+        return (204, String::new());
+    }
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(v) if v.as_object().is_some_and(|o| !o.is_empty()) => (200, text),
+        _ => (204, String::new()),
+    }
+}
+
 #[tauri::command]
 pub async fn watchpost_request(method: String, path: String, body: Option<String>, plugin_url: Option<String>) -> Result<WatchpostReply, String> {
     let method = method.to_ascii_uppercase();
@@ -142,6 +158,10 @@ pub async fn watchpost_request(method: String, path: String, body: Option<String
             return WatchpostReply { status: 0, body: String::new(), base: String::new(), source: String::new(), key: String::new() };
         };
         let (key, key_state) = home.as_deref().map(read_key).unwrap_or((None, "missing"));
+        if method == "GET" && path == REQUEST_CHECK_PATH {
+            let (status, body) = home.as_deref().map(request_check).unwrap_or((404, String::new()));
+            return WatchpostReply { status, body, base, source: source.into(), key: key_state.into() };
+        }
         let (status, body) = call(&base, &method, &path, body.as_deref(), key.as_deref());
         WatchpostReply { status, body, base, source: source.into(), key: key_state.into() }
     })
@@ -151,6 +171,24 @@ pub async fn watchpost_request(method: String, path: String, body: Option<String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn request_check_reads_its_own_file() {
+        let dir = std::env::temp_dir().join(format!("wp-rc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(super::request_check(&dir).0, 404);
+        let file = dir.join(super::REQUEST_CHECK_FILE);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "{}").unwrap();
+        assert_eq!(super::request_check(&dir).0, 204);
+        std::fs::write(&file, "not json").unwrap();
+        assert_eq!(super::request_check(&dir).0, 204);
+        std::fs::write(&file, r#"{"date":"2026-12-12","requests":13,"tracked":13}"#).unwrap();
+        let (status, body) = super::request_check(&dir);
+        assert_eq!(status, 200);
+        assert!(body.contains("\"requests\":13"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
