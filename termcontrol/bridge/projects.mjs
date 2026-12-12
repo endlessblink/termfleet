@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';
 import { PATHS } from './paths.mjs';
-export const PROJECT_PROVIDERS=[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'},{id:'opencode',name:'OpenCode'}];
+export const PROJECT_PROVIDERS=[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'},{id:'opencode',name:'OpenCode'},{id:'shell',name:'Terminal'}];
 const normalized=root=>typeof root==='string' && path.isAbsolute(root) && !root.includes('\0')?path.resolve(root):null;
 export function projectCatalog(workspace){
  return (workspace?.groups || []).filter(group=>group?.id && normalized(group.projectRoot)).map(group=>({id:group.id,name:group.name || group.id,cwd:normalized(group.projectRoot)}));

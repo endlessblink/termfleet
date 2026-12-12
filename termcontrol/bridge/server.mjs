@@ -1905,7 +1905,8 @@ const handle = async (req, res) => {
     maintenanceAdmission.assertCurrent(req);
     let body;try{body=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid request.'});}
     const provider=PROJECT_PROVIDERS.some(p=>p.id===body.provider)?body.provider:null;
-    const task=typeof body.task==='string'?body.task.trim():'';
+    // A plain terminal (Noam 12 Dec 2026) needs no task: an optional first command, else just a clean prompt.
+    const task=(typeof body.task==='string'?body.task.trim():'') || (provider==='shell'?'clear':'');
     if(!provider)return json(res,400,{error:'Choose an available agent provider.'});
     if(!task)return json(res,400,{error:'Say what the new agent should do.'});
     try{assertProviderLaunch(provider,{surface:'web-spawn'});}catch(error){return json(res,403,{error:error.message,code:error.code,auditId:error.auditId});}
