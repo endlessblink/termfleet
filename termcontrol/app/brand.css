@@ -1,0 +1,37 @@
+/* One ship, one place (Noam 12 Dec 2026: "למה אין סטנדרטיזציה של איך שהלוגו נראה בכל המסכים? למה הוא משתנה לטקסט?
+   למה הוא זז?"). Every main screen (terminals, bots, Watchpost) and every loading screen shows the same 32px ship,
+   16px from the right edge and 28px below the top, whatever the page's own header does. Chat screens keep their
+   own header (the bot or terminal is the title there). The bots and Watchpost pages repeat these numbers; the
+   test brand-same-place.test.mjs measures all three. */
+:root { --tf-brand-top: calc(28px + env(safe-area-inset-top)); --tf-brand-side: 16px; --tf-brand-size: 32px; }
+
+/* Terminals page: the main list, and the screen before anything has loaded. */
+body:not(.chat):has(main > :is(.fleet-content.mobile-inbox, .spin)) > header #title {
+  display: flex; align-items: center; font-size: 0; letter-spacing: 0; overflow: visible;
+}
+body:not(.chat):has(main > :is(.fleet-content.mobile-inbox, .spin)) > header #title::before {
+  content: ''; position: fixed; top: var(--tf-brand-top); inset-inline-start: var(--tf-brand-side);
+  width: var(--tf-brand-size); height: var(--tf-brand-size); margin: 0;
+  background: url(/app/boat.svg) center / contain no-repeat;
+}
+body:not(.chat):has(main > .spin) > header { height: calc(88px + env(safe-area-inset-top)); min-height: 88px; border: 0; }
+body:not(.chat):has(main > .spin) > header :is(#sub, .theme-toggle) { visibility: hidden; }
+
+/* The loading ship: the approved B3 boat, alone, rocking on a line of sea while its cursor blinks and its
+   light comes up. It waits 250ms before showing, so a fast load never flashes it. */
+.tf-loader { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 40vh; padding: 40px 16px;
+  color: transparent; font-size: 0; animation: tf-loader-in .3s cubic-bezier(.16, 1, .3, 1) .25s both; }
+.tf-ship { position: relative; width: 72px; height: 72px; }
+.tf-ship .tf-rock { position: absolute; inset: 0; transform-origin: 50% 85%; animation: tf-rock 1.4s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+.tf-ship img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+.tf-ship .tf-acc { animation: tf-light 1.4s ease-in-out infinite alternate; }
+.tf-ship .tf-cur { animation: tf-blink 1.07s steps(1) infinite; }
+.tf-sea { width: 96px; height: 10px; overflow: hidden; }
+.tf-sea svg { width: 192px; height: 10px; display: block; animation: tf-drift 1.8s linear infinite; }
+.tf-sea path { fill: none; stroke: #4a4944; stroke-width: 1.6; stroke-linecap: round; }
+@keyframes tf-loader-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tf-rock { from { transform: translateY(0) rotate(0); } to { transform: translateY(-3px) rotate(-4deg); } }
+@keyframes tf-light { from { opacity: .45; } to { opacity: 1; } }
+@keyframes tf-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes tf-drift { from { transform: translateX(0); } to { transform: translateX(-48px); } }
+@media (prefers-reduced-motion: reduce) { .tf-loader, .tf-loader * { animation: none !important; } }

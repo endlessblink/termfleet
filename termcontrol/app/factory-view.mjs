@@ -111,7 +111,7 @@ export async function mountFactoryView(deps) {
     wire();
     if (atEnd || !main.dataset.factoryShown) { main.scrollTop = main.scrollHeight; main.dataset.factoryShown = '1'; }
   };
-  main.innerHTML = '<div class="spin">loading…</div>';
+  main.innerHTML = document.getElementById('tf-loader')?.innerHTML || '';
   delete main.dataset.factoryShown;
   await render();
   return render;

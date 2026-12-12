@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <!-- TermControl: map-owned fleet, native conversation actions, local theme. -->
 
 <head>
@@ -2270,21 +2270,25 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
 <link rel="stylesheet" href="/app/phone-look.css">
+<link rel="stylesheet" href="/app/brand.css">
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
     <h1 id="title">TermFleet</h1>
-    <div class="sub" id="sub" dir="auto">loading…</div>
+    <div class="sub" id="sub" dir="auto"></div>
     <div class="chatstatus" id="chat-status"></div>
     <div class="routinesline" id="routines-line"></div>
   </div>
 <button class="theme-toggle" type="button" aria-label="Switch to light mode"></button>
 </header>
-<main id="main" role="main" aria-live="polite" aria-relevant="additions text"><div class="spin">loading…</div></main>
+<main id="main" role="main" aria-live="polite" aria-relevant="additions text"><div class="spin tf-loader" role="status" aria-label="טוען"><div class="tf-ship" aria-hidden="true"><div class="tf-rock"><img src="/app/brand/boat-base.svg" alt=""><img class="tf-acc" src="/app/brand/boat-accent.svg" alt=""><img class="tf-cur" src="/app/brand/boat-cursor.svg" alt=""></div></div><div class="tf-sea" aria-hidden="true"><svg viewBox="0 0 192 10" preserveAspectRatio="none"><path d="M0 5 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0"/></svg></div></div></main>
+<template id="tf-loader"><div class="spin tf-loader" role="status" aria-label="טוען"><div class="tf-ship" aria-hidden="true"><div class="tf-rock"><img src="/app/brand/boat-base.svg" alt=""><img class="tf-acc" src="/app/brand/boat-accent.svg" alt=""><img class="tf-cur" src="/app/brand/boat-cursor.svg" alt=""></div></div><div class="tf-sea" aria-hidden="true"><svg viewBox="0 0 192 10" preserveAspectRatio="none"><path d="M0 5 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0 q12 -4 24 0 q12 4 24 0"/></svg></div></div></template>
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <link rel="stylesheet" href="/app/desktop-bot-chrome.css">
 <script type="module">
+// The ship loader, the same one the page starts with (Noam 12 Dec 2026: a loading animation with the ship, never "loading…").
+const TF_LOADER=document.getElementById('tf-loader').innerHTML;
 import { usesQuietDesktopChrome,renderQuietDesktopStatus,wireQuietDesktopMenu } from "/app/desktop-bot-chrome.mjs";
 import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting, renderArchive, legacyLaunchProjects } from '/app/mobile-inbox.mjs';
 import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
@@ -4074,7 +4078,7 @@ async function openInbox(){
   nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   nav.querySelector('.back').onclick=()=>{history.pushState({},'',location.pathname);fleet();};
   title.textContent=ui('Needs you','דורשים מענה');sub.textContent='';routinesLine.innerHTML='';chatStatus.innerHTML=matchMedia('(pointer:fine)').matches?`<span class="inbox-keys">${ui('J / K move · 1–9 answer · Enter recommended · R reply in words','J / K מעבר · 1–9 מענה · Enter המומלץ · R תשובה במילים')}</span>`:'';
-  main.innerHTML='<div class="spin">loading…</div>';
+  main.innerHTML=TF_LOADER;
   let signature='',busy=false,focusIndex=0;
   const cards=()=>[...main.querySelectorAll('.inbox-card')];
   const focusCard=i=>{const list=cards();if(!list.length)return;focusIndex=(i+list.length)%list.length;list.forEach((card,n)=>card.classList.toggle('focused',n===focusIndex));list[focusIndex].focus({preventScroll:false});};
@@ -5029,7 +5033,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   // Opened from the list: step back to it, so the list returns to where the bot was.
   nav.querySelector('.back').onclick=()=>{if(history.state?.openedFromAgents){history.back();}else{history.pushState({},'',location.pathname);fleet();}};
-  main.innerHTML='<div class="spin">loading…</div>';chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Bot','בוט');sub.textContent='';
+  main.innerHTML=TF_LOADER;chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Bot','בוט');sub.textContent='';
   let following=true,signature='',current=null,attentionRequested=attention;
   let selectedPendingQuestion=attentionQuestion;
   const pendingSends=[];   // {text, state:'sending'|'failed'} until the server shows it
@@ -5892,7 +5896,7 @@ async function openGroup(id){
   fleetTimer=setInterval(()=>{if(otherView==='group')fleet(true);},15000);setTimeout(()=>{if(otherView==='group')fleet(true);},0);
   nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   nav.querySelector('.back').onclick=()=>{history.pushState({},'',location.pathname);fleet();};
-  main.innerHTML='<div class="spin">loading…</div>';chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Group','קבוצה');sub.textContent='';
+  main.innerHTML=TF_LOADER;chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Group','קבוצה');sub.textContent='';
   let following=true,signature='',group=null;
   const onScroll=()=>{following=main.scrollHeight-main.scrollTop-main.clientHeight<=80;};
   main.addEventListener('scroll',onScroll,{passive:true});
@@ -5992,7 +5996,7 @@ async function openRoom(id){
   document.body.classList.add('chat');
   nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   nav.querySelector('.back').onclick=()=>{history.pushState({},'',location.pathname);fleet();};
-  main.innerHTML='<div class="spin">loading…</div>';chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Room','חדר');sub.textContent='';
+  main.innerHTML=TF_LOADER;chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Room','חדר');sub.textContent='';
   let following=true,signature='',members=[];
   const onScroll=()=>{following=main.scrollHeight-main.scrollTop-main.clientHeight<=80;};
   main.addEventListener('scroll',onScroll,{passive:true});
@@ -6369,7 +6373,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
     nav.append(showMap);
   }
   nav.setAttribute('aria-label',ui('Chat navigation','ניווט בין שיחות'));paintChatNavigation();
-  main.innerHTML = '<div class="spin">loading…</div>';
+  main.innerHTML = TF_LOADER;
   chatStatus.innerHTML = '';routinesLine.innerHTML = '';loadRoutines(id);
 
   let lastSignature = '';
