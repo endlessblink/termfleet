@@ -6,26 +6,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 .wp-backdrop { background: var(--surface-base); }
 .wp-panel { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+/* The ship sits where it sits on every phone screen (builder spec, 12 Dec 2026, termcontrol/app/brand.css):
+   /app/boat.svg, 32x32, 28px under the safe area, 16px from the start edge; the header is 88px so the gear lines up. */
+.wp-head { height: 88px; padding-top: 8px; }
+.wp-logo { position: fixed; top: calc(28px + env(safe-area-inset-top)); inset-inline-start: 16px; width: 32px; height: 32px; }
+.wp-tabs { margin-top: 8px; }
 /* As a tab it has no close button, and it ends where the tab bar starts. */
 .has-tabs .wp-backdrop { bottom: calc(73px + env(safe-area-inset-bottom)); }
 .has-tabs .wp-panel { height: 100%; padding-bottom: 0; }
-.has-tabs .wp-panel [aria-label="סגירה"] { display: none; }
+.has-tabs .wp-close { display: none; }
 .has-tabs .phone-tabs { position: fixed; inset: auto 0 0; z-index: calc(var(--z-splash) * 2 + 1); }
-/* Its own three screens move up, in words, so the phone never shows two tab bars stacked (Noam, 11 Dec 2026). */
-.has-tabs .wp-bar { order: -2; border: 0; height: 64px; padding: 0 16px; }
-.has-tabs .wp-name { font-size: var(--font-size-xl); }
-.has-tabs .wp-tabs { order: -1; display: flex; gap: 24px; height: auto; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border-default); background: none; }
-.has-tabs .wp-tab { position: relative; flex: none; width: auto; min-width: 44px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); font: 400 16px var(--font-ui); }
-.has-tabs .wp-tab svg { display: none; }
-.has-tabs .wp-tab::before { content: attr(aria-label); }
-.has-tabs .wp-tab.is-on { color: var(--text-1); font-weight: 500; }
-.has-tabs .wp-tab.is-on::after { content: ""; position: absolute; inset: auto 0 0; width: auto; height: 2px; background: var(--accent); }
-.has-tabs .wp-bdg { position: static; order: 2; min-width: 0; height: auto; padding: 0; background: none; color: var(--accent); font: 500 14px var(--font-ui); }
-.has-tabs .wp-tabs { justify-content: flex-start; }
-.has-tabs .wp-scroll { padding-inline: 16px; }
-.has-tabs .wp-primary:not(.wp-primary-inline) { inset-inline: 16px; }
-/* The tab already names the screen; the heading stays for screen readers. */
-.has-tabs .wp-titlerow h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* Actions are outlines (Noam: no filled buttons). */
-.wp-primary { background: var(--surface-base); color: var(--accent); border: 1px solid var(--accent); }
-.wp-stamp { background: var(--surface-base); color: var(--accent); border-color: var(--accent); outline-color: transparent; box-shadow: none; }

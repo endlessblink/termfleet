@@ -1,19 +1,21 @@
-// Watchpost plugin panel: design "B in TermFleet style" approved by Noam on 9 Dec 2026
-// (night receipt on Today, ticket + "approved" stamp on Decisions). One primary action per screen.
+// Watchpost panel, redesigned 12 Dec 2026. Noam had called the old screens "really bad and unusable"; he approved the
+// mockups in /mnt/project-files/watchpost-phone/. The same panel serves the desktop plugin and the phone tab.
+// App-wide rules: the small ship as the logo, Hebrew RTL, one line per row, a thin underline for selection,
+// outlined actions only (nothing filled), and no English labels.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChatCircle, Check, Factory, GearSix, ListChecks, Receipt, Ticket, X, PaperPlaneTilt, ArrowLeft,
+  CaretDown, ChatCircle, Check, CheckCircle, CloudSlash, GearSix, MagnifyingGlass, PaperPlaneTilt, X,
 } from "@phosphor-icons/react";
 import {
   ALL_SCREENS, api, cleanBase, hhmm, startOfToday, useWatchpostSettings,
-  type Decision, type Loaded, type LoadState, type Task, type TaskStatus, type TodayData, type WatchpostScreen,
+  type Decision, type Loaded, type LoadState, type Project, type Task, type TaskStatus, type TodayData, type WatchpostScreen,
 } from "./watchpostClient";
+import { plainTitle, projectHasTasks, readRecent, rememberRecent, statusTone, timeAgo } from "./watchpostText";
 import "./WatchpostPanel.css";
 
 type View = WatchpostScreen | "settings";
 
-const SCREEN_LABEL: Record<WatchpostScreen, string> = { today: "הבוקר", decisions: "החלטות", tasks: "משימות", factory: "מפעל" };
-const SCREEN_ICON = { today: Receipt, decisions: Ticket, tasks: ListChecks, factory: Factory } as const;
+const SCREEN_LABEL: Record<WatchpostScreen, string> = { today: "היום", decisions: "החלטות", tasks: "משימות", factory: "מפעל" };
 
 const FALLBACK_STATUSES: TaskStatus[] = [
   { value: "planned", label: "מתוכנן", open: true },
@@ -22,22 +24,24 @@ const FALLBACK_STATUSES: TaskStatus[] = [
   { value: "done", label: "הושלם", open: false },
 ];
 
-const STATE_TEXT: Record<Exclude<LoadState, "ok" | "loading">, string> = {
-  "not-set-up": "Watchpost עוד לא מחובר. הכתובת נלקחת מ-WATCHPOST_URL במחשב, או מההגדרות כאן.",
-  offline: "Watchpost לא עונה כרגע. ננסה שוב בעוד דקה.",
-  "not-ready": "המסך הזה מחכה לעדכון בצד של Watchpost.",
-  error: "משהו השתבש בקריאה מ-Watchpost.",
+const QUIET: Record<Exclude<LoadState, "ok" | "loading">, { title: string; text: string }> = {
+  "not-set-up": { title: "Watchpost עוד לא מחובר", text: "אפשר לחבר אותו בהגדרות." },
+  offline: { title: "אין חיבור ל-Watchpost", text: "המחשב כבוי או מחוץ לרשת. ננסה שוב לבד." },
+  "not-ready": { title: "המסך הזה עוד לא מוכן", text: "הוא מחכה לעדכון בצד של Watchpost." },
+  error: { title: "משהו השתבש", text: "ננסה שוב בעוד דקה." },
 };
 
+/** One calm sentence instead of a screen: loading, empty, offline. */
 function Quiet({ state, onSettings }: { state: LoadState; onSettings?: () => void }) {
-  if (state === "loading") return <p className="wp-quiet" role="status">טוען…</p>;
   if (state === "ok") return null;
+  if (state === "loading") return <p className="wp-loading" role="status" aria-label="טוען" />;
+  const q = QUIET[state];
   return (
-    <div className="wp-quiet" role="status" data-testid={`wp-state-${state}`}>
-      <p>{STATE_TEXT[state]}</p>
-      {state === "not-set-up" && onSettings && (
-        <button type="button" className="wp-link" onClick={onSettings}>להגדרות</button>
-      )}
+    <div className="wp-empty" role="status" data-testid={`wp-state-${state}`}>
+      <CloudSlash size={40} aria-hidden="true" />
+      <b>{q.title}</b>
+      <p>{q.text}</p>
+      {state === "not-set-up" && onSettings && <button type="button" className="wp-btn" onClick={onSettings}>להגדרות</button>}
     </div>
   );
 }
@@ -50,218 +54,268 @@ function useLoad<T>(fn: () => Promise<Loaded<T>>, deps: unknown[], everyMs = 60_
     const t = window.setInterval(run, everyMs);
     return () => window.clearInterval(t);
   }, [run, everyMs]);
-  return [res, run, setRes] as const;
+  return [res, run] as const;
 }
 
-// ---------- Today ----------
-
-function TodayScreen({ pending, onDecisions, onSettings }: { pending: number; onDecisions: () => void; onSettings: () => void }) {
-  const url = useWatchpostSettings((s) => s.settings.url);
-  const [res] = useLoad(() => api.today(startOfToday()), [url]);
-  const data: TodayData | null = res.data;
-  const audit = data?.audit ?? null;
-  const date = new Date();
-  return (
+function Row({ title, sub, time, tone, onClick, testId }: { title: string; sub: string; time?: string; tone?: string; onClick?: () => void; testId?: string }) {
+  const body = (
     <>
-      <div className="wp-scroll">
-        <div className="wp-titlerow"><h1>הבוקר</h1><span className="wp-mono">{`${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}`}</span></div>
-        <Quiet state={res.state} onSettings={onSettings} />
-        {res.state === "ok" && (
-          <>
-            <section className="wp-receipt" aria-label="קבלת הלילה" data-testid="wp-receipt">
-              <header><b>קבלת הלילה</b><small className="wp-mono">{audit ? `AUDIT ${hhmm(audit.at)}` : "NO AUDIT YET"}</small></header>
-              {audit ? (
-                <>
-                  {audit.summary && <p className="wp-receipt-sum">{audit.summary}</p>}
-                  {audit.closed != null && <div className="wp-ln"><span>משימות שנסגרו</span><span className="wp-mono">{audit.closed}</span></div>}
-                  {audit.stuck != null && <div className="wp-ln"><span>נתקעו</span><span className="wp-mono">{audit.stuck}</span></div>}
-                  {audit.created != null && <div className="wp-ln"><span>משימות חדשות</span><span className="wp-mono">{audit.created}</span></div>}
-                  {!!audit.problems && <div className="wp-ln wp-red"><span>תקלות</span><span className="wp-mono">{audit.problems}</span></div>}
-                </>
-              ) : <p className="wp-receipt-sum">האודיט הלילי עוד לא רץ.</p>}
-              <div className="wp-tot"><span>מחכה לך</span><span className="wp-mono" data-testid="wp-pending-total">{pending}</span></div>
-            </section>
-            <ul className="wp-feed">
-              {(data?.items ?? []).slice(0, 20).map((it) => (
-                <li key={it.id} className="wp-fr">
-                  <span className={`wp-tag wp-tag-${it.kind}`}>{TAG[it.kind]}</span>
-                  <span className="wp-fr-t">{it.title}<small>{it.project}</small></span>
-                  <span className="wp-mono wp-time">{hhmm(it.at)}</span>
-                </li>
-              ))}
-              {data && data.items.length === 0 && <li className="wp-quiet">שקט מאז הבוקר.</li>}
-            </ul>
-          </>
-        )}
-      </div>
-      {pending > 0 && (
-        <button type="button" className="wp-primary" onClick={onDecisions} data-testid="wp-go-decisions">
-          <span>לתלוש ההחלטות</span><span className="wp-mono">{pending} <ArrowLeft size={16} weight="bold" aria-hidden="true" /></span>
-        </button>
-      )}
+      <span className="wp-row-m">
+        <b dir="auto">{title}</b>
+        <i>{tone && <span className={`wp-dot wp-dot-${tone}`} aria-hidden="true" />}<bdi>{sub}</bdi></i>
+      </span>
+      {time && <span className="wp-row-t">{time}</span>}
     </>
   );
+  return onClick
+    ? <button type="button" className="wp-row" onClick={onClick} data-testid={testId}>{body}</button>
+    : <div className="wp-row" data-testid={testId}>{body}</div>;
 }
 
-const TAG: Record<string, string> = { task_done: "נגמר", task_new: "חדש", failure: "תקלה", waiting: "מחכה", note: "הערה" };
+// ---------- Decision card (Today + Decisions) ----------
 
-// ---------- Decisions ----------
-
-function DecisionsScreen({ res, reload, onSettings }: { res: Loaded<{ decisions: Decision[]; pending: number }>; reload: () => void; onSettings: () => void }) {
-  const list = res.data?.decisions ?? [];
-  const [index, setIndex] = useState(0);
+function DecisionCard({ d, reload }: { d: Decision; reload: () => void }) {
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
-  const [stamped, setStamped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const d = list[Math.min(index, Math.max(0, list.length - 1))];
-
-  useEffect(() => { if (index >= list.length && list.length) setIndex(list.length - 1); }, [list.length, index]);
-
-  const approveValue = d?.options?.find((o) => o.value === "approve")?.value ?? d?.options?.[0]?.value ?? "approve";
-  const rejectValue = d?.options?.find((o) => o.value === "reject")?.value ?? (d?.options?.length ? null : "reject");
+  const opts = d.options ?? [];
+  const approve = opts.find((o) => o.value === "approve")?.value ?? opts[0]?.value ?? "approve";
+  const reject = opts.find((o) => o.value === "reject")?.value ?? (opts.length ? null : "reject");
+  const picks = opts.filter((o) => o.value !== approve && o.value !== reject && o.value !== "later");
 
   const send = async (value: string, withText?: string) => {
-    if (!d || busy) return;
+    if (busy) return;
     setBusy(true); setFailed(false);
     const ok = await api.answer(d.id, value, withText);
     setBusy(false);
     if (!ok) { setFailed(true); return; }
-    if (value === approveValue) {
-      setStamped(true);
-      await new Promise((r) => window.setTimeout(r, 450));
-      setStamped(false);
-    }
     setReplying(false); setText("");
     reload();
   };
 
   return (
-    <div className="wp-scroll wp-decisions">
-      <div className="wp-titlerow"><h1>החלטות</h1>{list.length > 0 && <span data-testid="wp-count">{`${Math.min(index, list.length - 1) + 1} מתוך ${list.length}`}</span>}</div>
-      <Quiet state={res.state} onSettings={onSettings} />
-      {res.state === "ok" && list.length === 0 && <p className="wp-quiet" data-testid="wp-no-decisions">אין החלטות שמחכות לך.</p>}
-      {d && (
-        <div className="wp-ticket-wrap">
-          <div className="wp-ticket-stack">
-          {list.length > 1 && <><div className="wp-under2" /><div className="wp-under" /></>}
-          <article className={`wp-ticket${stamped ? " is-stamped" : ""}`} data-testid="wp-ticket" aria-label={d.title}>
-            <div className="wp-tk">
-              <div className="wp-no"><span className="wp-mono">{[d.project, d.task_id].filter(Boolean).join(" · ")}</span><span>{SOURCE[d.source] ?? d.source}</span></div>
-              <h2>{d.title}</h2>
-              {d.body && <p>{d.body}</p>}
-            </div>
-            <div className="wp-perf" aria-hidden="true" />
-            {replying ? (
-              <form className="wp-reply" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send("comment", text.trim()); }}>
-                <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="תגובה…" aria-label="תגובה להחלטה" rows={2} />
-                <div className="wp-reply-row">
-                  <button type="button" className="wp-round" aria-label="ביטול" onClick={() => setReplying(false)}><X size={20} /></button>
-                  <button type="submit" className="wp-round wp-send" aria-label="שליחה" disabled={!text.trim() || busy}><PaperPlaneTilt size={20} /></button>
-                </div>
-              </form>
-            ) : (
-              <div className="wp-stub">
-                <button type="button" className="wp-round" aria-label="תגובה" title="תגובה" onClick={() => setReplying(true)}><ChatCircle size={22} /></button>
-                <button type="button" className="wp-stamp" aria-label="אישור" title="אישור" disabled={busy} onClick={() => void send(approveValue)} data-testid="wp-approve">
-                  <Check size={30} weight="bold" aria-hidden="true" /><b>מאושר</b>
-                </button>
-                {rejectValue
-                  ? <button type="button" className="wp-round" aria-label="דחייה" title="דחייה" disabled={busy} onClick={() => void send(rejectValue)} data-testid="wp-reject"><X size={22} /></button>
-                  : <span className="wp-round wp-ghost" aria-hidden="true" />}
-              </div>
-            )}
-            {d.options && d.options.length > 2 && !replying && (
-              <div className="wp-options">
-                {d.options.slice(2).map((o) => <button key={o.value} type="button" className="wp-chip" onClick={() => void send(o.value)}>{o.label}</button>)}
-              </div>
-            )}
-          </article>
-          </div>
-          {failed && <p className="wp-quiet wp-red" role="alert">התשובה לא נשמרה. אפשר לנסות שוב.</p>}
-          {list.length > 1 && (
-            <div className="wp-pager">
-              <button type="button" className="wp-link" onClick={() => setIndex((i) => (i + 1) % list.length)}>הבאה</button>
-            </div>
-          )}
+    <article className="wp-card" data-testid="wp-ticket" aria-label={plainTitle(d.title)}>
+      {d.project && <div className="wp-card-pr"><bdi>{d.project}</bdi></div>}
+      <h3>{plainTitle(d.title)}</h3>
+      {d.body && <p>{d.body}</p>}
+      {picks.length > 0 && (
+        <div className="wp-picks">
+          {picks.map((o) => <button key={o.value} type="button" className="wp-opt" disabled={busy} onClick={() => void send(o.value)}>{o.label}</button>)}
         </div>
+      )}
+      {replying ? (
+        <form className="wp-reply" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send("comment", text.trim()); }}>
+          <textarea autoFocus dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder="לכתוב תגובה" aria-label="תגובה להחלטה" rows={2} />
+          <div className="wp-btns">
+            <button type="submit" className="wp-btn wp-btn-main" disabled={!text.trim() || busy} data-testid="wp-send-reply"><PaperPlaneTilt size={18} aria-hidden="true" />לשלוח</button>
+            {reject && <button type="button" className="wp-btn" disabled={busy} onClick={() => void send(reject)} data-testid="wp-reject">לדחות</button>}
+            <button type="button" className="wp-icon wp-push" aria-label="ביטול" onClick={() => setReplying(false)}><X size={20} /></button>
+          </div>
+        </form>
+      ) : (
+        <div className="wp-btns">
+          <button type="button" className="wp-btn wp-btn-main" disabled={busy} onClick={() => void send(approve)} data-testid="wp-approve">לאשר</button>
+          <button type="button" className="wp-btn" disabled={busy} onClick={() => void send("later")} data-testid="wp-later">לא עכשיו</button>
+          <button type="button" className="wp-icon wp-push" aria-label="תגובה" title="תגובה" onClick={() => setReplying(true)} data-testid="wp-reply"><ChatCircle size={22} /></button>
+        </div>
+      )}
+      {failed && <p className="wp-err" role="alert">התשובה לא נשמרה. אפשר לנסות שוב.</p>}
+    </article>
+  );
+}
+
+// ---------- Today ----------
+
+function TodayScreen({ decisions, reloadDecisions, onDecisions, onSettings }: {
+  decisions: Decision[]; reloadDecisions: () => void; onDecisions: () => void; onSettings: () => void;
+}) {
+  const url = useWatchpostSettings((s) => s.settings.url);
+  const [res] = useLoad(() => api.today(startOfToday()), [url]);
+  const data: TodayData | null = res.data;
+  const audit = data?.audit ?? null;
+  const items = data?.items ?? [];
+  return (
+    <div className="wp-scroll" data-testid="wp-today">
+      <Quiet state={res.state} onSettings={onSettings} />
+      {res.state === "ok" && (
+        <>
+          {audit?.summary && (
+            <section data-testid="wp-receipt">
+              <h2 className="wp-sec">הלילה<span>{hhmm(audit.at)}</span></h2>
+              <p className="wp-note">{audit.summary}</p>
+            </section>
+          )}
+          {decisions.length > 0 && (
+            <section>
+              <h2 className="wp-sec">מחכה לך</h2>
+              <DecisionCard d={decisions[0]} reload={reloadDecisions} />
+              {decisions.length > 1 && (
+                <button type="button" className="wp-more" onClick={onDecisions} data-testid="wp-go-decisions">
+                  {decisions.length === 2 ? "ועוד החלטה אחת" : `ועוד ${decisions.length - 1} החלטות`}
+                </button>
+              )}
+            </section>
+          )}
+          <section>
+            <h2 className="wp-sec">חדש היום</h2>
+            {items.length === 0
+              ? <p className="wp-note wp-soft">שקט מאז הבוקר.</p>
+              : items.slice(0, 30).map((it) => (
+                <Row key={it.id} title={plainTitle(it.title)} sub={it.project} time={hhmm(it.at)}
+                  tone={it.kind === "failure" ? "bad" : it.kind === "task_new" ? "new" : it.kind === "waiting" ? "wait" : undefined} />
+              ))}
+          </section>
+        </>
       )}
     </div>
   );
 }
 
-const SOURCE: Record<string, string> = { factory_question: "מפעל", approval: "אישור", inbox: "תיבה" };
+// ---------- Decisions ----------
+
+function DecisionsScreen({ res, reload, onSettings }: { res: Loaded<{ decisions: Decision[]; pending: number }>; reload: () => void; onSettings: () => void }) {
+  const list = res.data?.decisions ?? [];
+  return (
+    <div className="wp-scroll wp-pad-top" data-testid="wp-decisions">
+      <Quiet state={res.state} onSettings={onSettings} />
+      {res.state === "ok" && list.length === 0 && (
+        <div className="wp-empty" data-testid="wp-no-decisions">
+          <CheckCircle size={40} aria-hidden="true" />
+          <b>אין החלטות שמחכות לך</b>
+          <p>כשמשהו יצטרך אותך, הוא יופיע כאן.</p>
+        </div>
+      )}
+      <div className="wp-cards">{list.map((d) => <DecisionCard key={d.id} d={d} reload={reload} />)}</div>
+    </div>
+  );
+}
 
 // ---------- Tasks ----------
 
-function TasksScreen({ onSettings }: { onSettings: () => void }) {
-  const url = useWatchpostSettings((s) => s.settings.url);
-  const [projects] = useLoad(() => api.projects(), [url], 300_000);
-  const [statuses] = useLoad(() => api.statuses(), [url], 600_000);
-  const names = useMemo(() => (projects.data?.projects ?? []).map((p) => p.name), [projects.data]);
-  const [project, setProject] = useState<string>("");
-  useEffect(() => { if (!project && names.length) setProject(names.includes("TermFleet") ? "TermFleet" : names[0]); }, [names, project]);
-  const [tasks, reloadTasks] = useLoad(() => (project ? api.tasks(project) : Promise.resolve({ state: "loading" as const, data: null, base: "" })), [project, url]);
-  const [open, setOpen] = useState<Task | null>(null);
+function Sheet({ label, onClose, children, testId, tall }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string; tall?: boolean }) {
+  return (
+    <div className="wp-dim" onClick={onClose}>
+      <div className={`wp-sheet${tall ? " is-tall" : ""}`} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()} data-testid={testId}>
+        <div className="wp-grab" aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ProjectPicker({ projects, current, onPick, onClose }: { projects: Project[]; current: string; onPick: (n: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const names = projects.map((p) => p.name);
+  const recent = readRecent().filter((n) => names.includes(n)).slice(0, 3);
+  const hit = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
+  const row = (n: string) => (
+    <button key={n} type="button" className={`wp-opt-row${n === current ? " is-on" : ""}`} role="option" aria-selected={n === current} onClick={() => onPick(n)}>
+      <bdi>{n}</bdi>{n === current && <Check size={20} aria-hidden="true" />}
+    </button>
+  );
+  return (
+    <Sheet label="בחירת פרויקט" onClose={onClose} testId="wp-project-sheet" tall>
+      <label className="wp-field">
+        <MagnifyingGlass size={20} aria-hidden="true" />
+        <input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder="לחפש פרויקט" aria-label="לחפש פרויקט" data-testid="wp-project-search" />
+      </label>
+      <div className="wp-sheet-scroll" role="listbox" aria-label="פרויקטים">
+        {!q && recent.length > 0 && <><div className="wp-lbl">אחרונים</div>{recent.map(row)}</>}
+        {!q && recent.length > 0 && <div className="wp-lbl">כולם</div>}
+        {names.filter((n) => hit(n) && (q || !recent.includes(n))).map(row)}
+        {q && !names.some(hit) && <p className="wp-note wp-soft">אין פרויקט בשם הזה.</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+function TaskSheet({ task, project, statuses, onStatus, onClose }: {
+  task: Task; project: string; statuses: TaskStatus[]; onStatus: (v: string) => Promise<boolean>; onClose: () => void;
+}) {
+  const [status, setStatus] = useState(task.status);
   const [comment, setComment] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const statusList = (statuses.data?.statuses?.length ? statuses.data.statuses : FALLBACK_STATUSES);
-  const label = (v: string) => statusList.find((s) => s.value === v)?.label ?? v;
+  const [busy, setBusy] = useState(false);
+  const changed = status !== task.status;
+  const save = async () => {
+    if (busy || (!changed && !comment.trim())) return;
+    setBusy(true); setNote(null);
+    let ok = true;
+    if (changed) ok = await onStatus(status);
+    if (ok && comment.trim()) ok = await api.comment(project, task.id, comment.trim());
+    setBusy(false);
+    if (ok) onClose(); else setNote("לא נשמר. אפשר לנסות שוב.");
+  };
+  const when = timeAgo(task.updated_at);
+  return (
+    <Sheet label={plainTitle(task.title)} onClose={onClose} testId="wp-task-sheet">
+      <h3 className="wp-sheet-title">{plainTitle(task.title)}</h3>
+      <p className="wp-sheet-sub"><bdi>{project}</bdi>{when && ` · עודכן ${when}`}</p>
+      <div className="wp-lbl">מצב</div>
+      <div role="radiogroup" aria-label="מצב">
+        {statuses.map((s) => (
+          <button key={s.value} type="button" role="radio" aria-checked={status === s.value} className={`wp-opt-row${status === s.value ? " is-on" : ""}`} onClick={() => setStatus(s.value)}>
+            {s.label}{status === s.value && <Check size={20} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <div className="wp-lbl">תגובה</div>
+      <label className="wp-field">
+        <input dir="auto" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="לכתוב תגובה" aria-label="תגובה למשימה" data-testid="wp-task-comment" />
+      </label>
+      {note && <p className="wp-err" role="alert">{note}</p>}
+      <button type="button" className="wp-btn wp-btn-main wp-btn-wide" disabled={busy || (!changed && !comment.trim())} onClick={() => void save()} data-testid="wp-task-save">לשמור</button>
+    </Sheet>
+  );
+}
 
-  const setStatus = async (value: string) => {
-    if (!open) return;
-    const ok = await api.setStatus(project, open.id, value);
-    setNote(ok ? "הסטטוס עודכן" : "הסטטוס לא נשמר");
-    if (ok) { setOpen({ ...open, status: value }); reloadTasks(); }
-  };
-  const sendComment = async () => {
-    if (!open || !comment.trim()) return;
-    const ok = await api.comment(project, open.id, comment.trim());
-    setNote(ok ? "התגובה נשמרה" : "התגובה לא נשמרה");
-    if (ok) setComment("");
-  };
+function TasksScreen({ onSettings }: { onSettings: () => void }) {
+  const url = useWatchpostSettings((s) => s.settings.url);
+  const [projectsRes] = useLoad(() => api.projects(), [url], 300_000);
+  const [statusesRes] = useLoad(() => api.statuses(), [url], 600_000);
+  const projects = useMemo(() => (projectsRes.data?.projects ?? []).filter(projectHasTasks), [projectsRes.data]);
+  const [project, setProject] = useState("");
+  useEffect(() => {
+    if (project || !projects.length) return;
+    const names = projects.map((p) => p.name);
+    setProject(readRecent().find((n) => names.includes(n)) ?? (names.includes("TermFleet") ? "TermFleet" : names[0]));
+  }, [projects, project]);
+  const [tasks, reloadTasks] = useLoad(() => (project ? api.tasks(project) : Promise.resolve({ state: "loading" as const, data: null, base: "" })), [project, url]);
+  const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState<Task | null>(null);
+  const statuses = statusesRes.data?.statuses?.length ? statusesRes.data.statuses : FALLBACK_STATUSES;
+  const openValues = new Set(statuses.filter((s) => s.open).map((s) => s.value));
+  const isOpen = (t: Task) => (openValues.size ? openValues.has(t.status) : true);
+  const all = tasks.data?.tasks ?? [];
+  const openTasks = all.filter(isOpen);
+  const groups = statuses.filter((s) => s.open).map((s) => ({ s, list: openTasks.filter((t) => t.status === s.value) })).filter((g) => g.list.length);
+  const unknown = openTasks.filter((t) => !statuses.some((s) => s.value === t.status));
 
   return (
-    <div className="wp-scroll">
-      <div className="wp-titlerow"><h1>משימות</h1></div>
-      <Quiet state={projects.state} onSettings={onSettings} />
-      {names.length > 0 && (
-        <div className="wp-choice wp-choice-scroll" role="radiogroup" aria-label="פרויקט">
-          {names.map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={n === project} onClick={() => setProject(n)}>{n}</button>
-          ))}
-        </div>
+    <div className="wp-scroll" data-testid="wp-tasks">
+      <Quiet state={projectsRes.state} onSettings={onSettings} />
+      {project && (
+        <button type="button" className="wp-pick" onClick={() => setPicking(true)} data-testid="wp-project-pick">
+          <bdi>{project}</bdi><CaretDown size={18} aria-hidden="true" />
+          {tasks.state === "ok" && <span>{openTasks.length === 1 ? "פתוחה אחת" : `${openTasks.length} פתוחות`}</span>}
+        </button>
       )}
       {project && <Quiet state={tasks.state} />}
-      <ul className="wp-tasks">
-        {(tasks.data?.tasks ?? []).map((t) => (
-          <li key={t.id}>
-            <button type="button" className="wp-task" onClick={() => { setOpen(t); setNote(null); }} data-testid={`wp-task-${t.id}`}>
-              <span className={`wp-dot wp-st-${t.status}`} aria-hidden="true" />
-              <span className="wp-fr-t">{t.title}<small><span className="wp-mono">{t.id}</span> · {label(t.status)}</small></span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {tasks.state === "ok" && openTasks.length === 0 && <p className="wp-note wp-soft wp-gap">אין משימות פתוחות בפרויקט הזה.</p>}
+      {[...groups, ...(unknown.length ? [{ s: { value: "", label: "אחר", open: true }, list: unknown }] : [])].map(({ s, list }) => (
+        <section key={s.value || "other"}>
+          <h2 className="wp-sec">{s.label}<span>{list.length}</span></h2>
+          {list.map((t) => (
+            <Row key={t.id} title={plainTitle(t.title)} sub={timeAgo(t.updated_at) ? `עודכן ${timeAgo(t.updated_at)}` : s.label}
+              tone={statusTone(t.status)} onClick={() => setOpen(t)} testId={`wp-task-${t.id}`} />
+          ))}
+        </section>
+      ))}
+      {picking && <ProjectPicker projects={projects} current={project} onClose={() => setPicking(false)} onPick={(n) => { rememberRecent(n); setProject(n); setPicking(false); }} />}
       {open && (
-        <div className="wp-sheet-dim" onClick={() => setOpen(null)}>
-          <div className="wp-sheet" role="dialog" aria-label={open.title} onClick={(e) => e.stopPropagation()} data-testid="wp-task-sheet">
-            <div className="wp-grab" />
-            <h3>{open.title}</h3>
-            <div className="wp-sub"><span className="wp-mono">{open.id}</span> · {project}</div>
-            <div className="wp-choice" role="radiogroup" aria-label="סטטוס">
-              {statusList.map((s) => (
-                <button key={s.value} type="button" role="radio" aria-checked={open.status === s.value} onClick={() => void setStatus(s.value)}>{s.label}</button>
-              ))}
-            </div>
-            <form className="wp-field" onSubmit={(e) => { e.preventDefault(); void sendComment(); }}>
-              <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="תגובה למשימה…" aria-label="תגובה למשימה" />
-              <button type="submit" className="wp-send-ic" aria-label="שליחה" disabled={!comment.trim()}><PaperPlaneTilt size={20} /></button>
-            </form>
-            {note && <p className="wp-quiet" role="status">{note}</p>}
-          </div>
-        </div>
+        <TaskSheet task={open} project={project} statuses={statuses} onClose={() => { setOpen(null); reloadTasks(); }}
+          onStatus={(v) => api.setStatus(project, open.id, v)} />
       )}
     </div>
   );
@@ -269,66 +323,67 @@ function TasksScreen({ onSettings }: { onSettings: () => void }) {
 
 // ---------- Settings ----------
 
-function SettingsScreen({ base, source, keyState, screens, serverAddress, onBack }: { base: string; source: string; keyState?: string; screens: readonly WatchpostScreen[]; serverAddress: boolean; onBack: () => void }) {
+function SettingsScreen({ base, keyState, screens, serverAddress, onBack }: { base: string; keyState?: string; screens: readonly WatchpostScreen[]; serverAddress: boolean; onBack: () => void }) {
   const { settings, update } = useWatchpostSettings();
   const [draft, setDraft] = useState(settings.url);
   const valid = draft.trim() === "" || cleanBase(draft) !== null;
-  const where = settings.url ? "מההגדרה כאן" : source === "env" || source === "agent.env" ? "מ-WATCHPOST_URL במחשב" : "";
   return (
-    <div className="wp-scroll">
-      <div className="wp-titlerow"><h1>הגדרות</h1></div>
+    <div className="wp-scroll wp-pad-top" data-testid="wp-settings">
       {!serverAddress && <>
-        <label className="wp-lbl" htmlFor="wp-url">כתובת Watchpost</label>
-        <div className="wp-field">
-          <input id="wp-url" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="WATCHPOST_URL" aria-invalid={!valid} data-testid="wp-url" />
-        </div>
+        <div className="wp-lbl">כתובת Watchpost</div>
+        <label className="wp-field">
+          <input dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="WATCHPOST_URL" aria-label="כתובת Watchpost" aria-invalid={!valid} data-testid="wp-url" />
+        </label>
       </>}
-      <p className="wp-hint">{serverAddress ? (base ? "מחובר דרך המחשב שלך" : "Watchpost לא מחובר במחשב שלך") : base ? `מחובר ל-${base} ${where}` : "ריק = הכתובת מ-WATCHPOST_URL במחשב"}</p>
+      <p className="wp-note wp-soft wp-gap-s">{base ? "מחובר." : serverAddress ? "Watchpost לא מחובר במחשב שלך." : "ריק: הכתובת נלקחת מהמחשב."}</p>
       {keyState && (
-        <p className={`wp-hint${keyState === "ok" ? "" : " wp-red"}`} data-testid="wp-key-state">
-          {keyState === "ok" ? "מפתח כתיבה: נמצא" : keyState === "unsafe" ? "מפתח הכתיבה פתוח לאחרים במחשב ולכן לא בשימוש (צריך chmod 600)" : "אין מפתח כתיבה, אז אפשר רק לצפות"}
+        <p className={`wp-note wp-gap-s${keyState === "ok" ? " wp-soft" : " wp-err"}`} data-testid="wp-key-state">
+          {keyState === "ok" ? "אפשר לאשר ולשנות מכאן." : keyState === "unsafe" ? "מפתח הכתיבה פתוח לאחרים במחשב, ולכן אפשר רק לצפות." : "אין מפתח כתיבה, ולכן אפשר רק לצפות."}
         </p>
       )}
       <div className="wp-lbl">מה להציג</div>
-      <div className="wp-toggles">
-        {screens.map((s) => {
-          const Icon = SCREEN_ICON[s];
-          const on = settings.show[s];
-          return (
-            <label key={s} className="wp-toggle">
-              <Icon size={18} aria-hidden="true" />
-              <span>{s === "today" ? "מה חדש היום + אודיט לילה" : s === "decisions" ? "החלטות שמחכות לי" : s === "tasks" ? "משימות לפי פרויקט" : "מסך המפעל"}</span>
-              <input className="wp-sw-input" type="checkbox" role="switch" checked={on} onChange={() => update({ show: { ...settings.show, [s]: !on } })} data-testid={`wp-show-${s}`} />
-              <i className="wp-sw" aria-hidden="true" />
-            </label>
-          );
-        })}
-      </div>
-      <button type="button" className="wp-primary wp-primary-inline" disabled={!valid} onClick={() => { update({ url: cleanBase(draft) ?? "" }); onBack(); }} data-testid="wp-save">שמירה</button>
+      {screens.map((s) => {
+        const on = settings.show[s];
+        return (
+          <button key={s} type="button" role="switch" aria-checked={on} className={`wp-opt-row${on ? " is-on" : ""}`} onClick={() => update({ show: { ...settings.show, [s]: !on } })} data-testid={`wp-show-${s}`}>
+            {s === "today" ? "מה חדש היום" : s === "decisions" ? "החלטות שמחכות לי" : s === "tasks" ? "משימות לפי פרויקט" : "מסך המפעל"}
+            {on && <Check size={20} aria-hidden="true" />}
+          </button>
+        );
+      })}
+      <button type="button" className="wp-btn wp-btn-main wp-btn-wide" disabled={!valid} onClick={() => { update({ url: cleanBase(draft) ?? "" }); onBack(); }} data-testid="wp-save">לשמור</button>
     </div>
   );
 }
 
 // ---------- Shell ----------
 
-export function WatchpostPanel({ onClose, onFactory, serverAddress = false, decisionsRes, reloadDecisions }: {
+export function WatchpostPanel({ onClose, onFactory, serverAddress = false, decisionsRes, reloadDecisions, logoSrc = "/brand/boat-glyph.svg" }: {
   onClose: () => void;
-  /** Opens the app's Factory view; without it the panel has no Factory screen (the phone page). */
+  /** Opens the app's Factory view; without it the panel has no Factory tab (the phone page). */
   onFactory?: () => void;
   /** The server decides where Watchpost is, so Settings has no address field (the phone page). */
   serverAddress?: boolean;
   decisionsRes: Loaded<{ decisions: Decision[]; pending: number }>;
   reloadDecisions: () => void;
+  /** The small ship, the same file every TermFleet screen uses. */
+  logoSrc?: string;
 }) {
   const show = useWatchpostSettings((s) => s.settings.show);
   const available = onFactory ? ALL_SCREENS : ALL_SCREENS.filter((s) => s !== "factory");
   const screens = available.filter((s) => show[s]);
   const [view, setView] = useState<View>(screens[0] ?? "settings");
-  const pending = decisionsRes.data?.pending ?? decisionsRes.data?.decisions.length ?? 0;
+  const decisions = decisionsRes.data?.decisions ?? [];
+  const pending = decisionsRes.data?.pending ?? decisions.length;
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      if (document.querySelector(".wp-sheet")) return; // a sheet closes first, by its own backdrop
+      onClose();
+    };
     window.addEventListener("keydown", onKey, true);
     root.current?.focus();
     return () => window.removeEventListener("keydown", onKey, true);
@@ -338,35 +393,36 @@ export function WatchpostPanel({ onClose, onFactory, serverAddress = false, deci
     if (s === "factory") { onFactory?.(); onClose(); return; }
     setView(s);
   };
-  const toSettings = () => setView("settings");
+  const toSettings = () => setView(view === "settings" ? (screens[0] ?? "settings") : "settings");
 
   return (
     <div className="wp-backdrop" onClick={onClose}>
       <div ref={root} tabIndex={-1} className="wp-panel" dir="rtl" role="dialog" aria-label="Watchpost" data-testid="wp-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="wp-bar">
-          <span className="wp-name">Watchpost</span>
-          <button type="button" className="wp-ic" aria-label="הגדרות" title="הגדרות" onClick={toSettings} data-testid="wp-open-settings"><GearSix size={18} /></button>
-          <button type="button" className="wp-ic" aria-label="סגירה" title="סגירה" onClick={onClose}><X size={18} /></button>
-        </div>
-        <div className="wp-body">
-          {view === "today" && <TodayScreen pending={pending} onDecisions={() => go(show.decisions ? "decisions" : "today")} onSettings={toSettings} />}
-          {view === "decisions" && <DecisionsScreen res={decisionsRes} reload={reloadDecisions} onSettings={toSettings} />}
-          {view === "tasks" && <TasksScreen onSettings={toSettings} />}
-          {view === "settings" && <SettingsScreen base={decisionsRes.base} source={decisionsRes.base ? "env" : ""} keyState={decisionsRes.key} screens={available} serverAddress={serverAddress} onBack={() => setView(screens[0] ?? "settings")} />}
-        </div>
+        <header className="wp-head">
+          <img className="wp-logo" src={logoSrc} alt="" width={40} height={40} />
+          <h1 className="wp-sr">Watchpost</h1>
+          <span className="wp-grow" />
+          <button type="button" className={`wp-icon${view === "settings" ? " is-on" : ""}`} aria-label="הגדרות" title="הגדרות" onClick={toSettings} data-testid="wp-open-settings"><GearSix size={22} /></button>
+          <button type="button" className="wp-icon wp-close" aria-label="סגירה" title="סגירה" onClick={onClose}><X size={22} /></button>
+        </header>
+        <p className="wp-status" data-testid="wp-status">
+          {pending > 0 ? <b>{pending === 1 ? "החלטה אחת מחכה לך" : `${pending} החלטות מחכות לך`}</b> : decisionsRes.state === "ok" ? "הכל רגוע" : ""}
+        </p>
         {screens.length > 0 && (
           <nav className="wp-tabs" aria-label="מסכי Watchpost">
-            {screens.map((s) => {
-              const Icon = SCREEN_ICON[s];
-              return (
-                <button key={s} type="button" className={`wp-tab${view === s ? " is-on" : ""}`} aria-label={SCREEN_LABEL[s]} title={SCREEN_LABEL[s]} aria-current={view === s ? "page" : undefined} onClick={() => go(s)} data-testid={`wp-tab-${s}`}>
-                  {s === "decisions" && pending > 0 && <span className="wp-bdg">{pending}</span>}
-                  <Icon size={21} aria-hidden="true" />
-                </button>
-              );
-            })}
+            {screens.map((s) => (
+              <button key={s} type="button" className={`wp-tab${view === s ? " is-on" : ""}`} aria-current={view === s ? "page" : undefined} onClick={() => go(s)} data-testid={`wp-tab-${s}`}>
+                {SCREEN_LABEL[s]}{s === "decisions" && pending > 0 && <span className="wp-count">{pending}</span>}
+              </button>
+            ))}
           </nav>
         )}
+        <div className="wp-body">
+          {view === "today" && <TodayScreen decisions={decisions} reloadDecisions={reloadDecisions} onDecisions={() => go(show.decisions ? "decisions" : "today")} onSettings={toSettings} />}
+          {view === "decisions" && <DecisionsScreen res={decisionsRes} reload={reloadDecisions} onSettings={toSettings} />}
+          {view === "tasks" && <TasksScreen onSettings={toSettings} />}
+          {view === "settings" && <SettingsScreen base={decisionsRes.base} keyState={decisionsRes.key} screens={available} serverAddress={serverAddress} onBack={() => setView(screens[0] ?? "settings")} />}
+        </div>
       </div>
     </div>
   );
