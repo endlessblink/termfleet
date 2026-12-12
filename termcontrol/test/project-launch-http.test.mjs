@@ -13,7 +13,7 @@ test('authenticated project launch resolves dormant exact map ownership and pres
   const post=(body,headers={cookie})=>fetch(base+'/api/spawn',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
   const body={projectId:'paper-id',provider:'codex',task:'Synthetic task'};
   assert.equal((await post(body,{})).status,401);assert.equal((await post(body,{cookie,origin:'https://other.test'})).status,403);
-  const projects=await (await fetch(base+'/api/projects',{headers:{cookie}})).json();assert.equal(projects.ready,true);assert.equal(projects.projects[0].id,'paper-id');assert.deepEqual(projects.providers.map(p=>p.id),['claude','codex','opencode']);
+  const projects=await (await fetch(base+'/api/projects',{headers:{cookie}})).json();assert.equal(projects.ready,true);assert.equal(projects.projects[0].id,'paper-id');assert.deepEqual(projects.providers.map(p=>p.id),['claude','codex','opencode','shell']);
   assert.equal((await post({...body,project:'Paper Bot',projectId:undefined})).status,503);assert.equal((await post({...body,provider:'unknown'})).status,400);
   const response=await post({...body,cwd:'/wrong-desk'});assert.equal(response.status,200);assert.equal((await response.json()).childPaneId,'synthetic-paper-pane');const args=JSON.parse(fs.readFileSync(log,'utf8'));assert.equal(args[args.indexOf('--cwd')+1],cwd);assert.equal(args[args.indexOf('--project-id')+1],'paper-id');assert.equal(args.includes('--near'),false);
   // Recover an accepted launch through a new request, without another spawn.
