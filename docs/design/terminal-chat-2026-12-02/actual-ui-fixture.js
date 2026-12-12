@@ -32,6 +32,18 @@ events[panes[0].id]=previewHebrew?[
  {kind:'user',text:'Make sure longer conversations are comfortable too, not just a two-sentence sample.',at:now-60000},
  {kind:'assistant',text:'The preview now includes a populated list and a longer reply to expose crowding. You can switch conversations and return: the draft and terminal identity remain attached to the same conversation.\n\nThe existing message menu, attachment, recording and send controls remain available. This preview is isolated and cannot send anything to your running terminals.',at:now-30000}
 ];
+
+// v4 chat preview: a Hebrew terminal conversation with work steps and a waiting question.
+if(previewHebrew){events[panes[3].id]=[
+ {kind:'user',text:'מה המצב?',at:now-900000},
+ {kind:'assistant',text:'סיימתי את פרק 2. הכתוביות שם היו תקינות.',at:now-880000},
+ {kind:'user',text:'תתקן את התזמון של הכתוביות בפרק 3',at:now-300000},
+ {kind:'tool',name:'Read',summary:'subtitles/ep03.srt',at:now-290000},
+ {kind:'tool',name:'Bash',summary:'npm run sync-check ep03',at:now-280000},
+ {kind:'tool',name:'Edit',summary:'src/sync.ts',at:now-270000},
+ {kind:'assistant',text:'מצאתי את הבעיה: הכתוביות מקדימות בחצי שנייה מהדקה השנייה.\n\nאפשר להריץ בדיקה על כל הפרק כדי לוודא שהתיקון תופס בכל המקומות.',at:now-260000}
+];panes[3].attention=true;}
+window.__previewAsk=previewHebrew?{[panes[3].id]:{id:'ask-preview-1',kind:'question',title:'להריץ את הבדיקה על כל הפרק?',detail:'זה ייקח בערך דקה.',options:[{key:'1',label:'כן, להריץ'},{key:'2',label:'כן, ולא לשאול שוב'},{key:'3',label:'לא, רק לתקן'}]}}:{};
 window.__previewRequests=[];
 window.fetch=async(input,options={})=>{
   const url=new URL(typeof input==='string'?input:input.url,location.href);
@@ -44,7 +56,7 @@ window.fetch=async(input,options={})=>{
   ]}};
   else if(url.pathname==='/api/feed'){
     const pane=panes.find(p=>p.id===url.searchParams.get('pane'))||panes[0];
-    data={pane,events:events[pane.id],reachedStart:true,producing:!!pane.producing};
+    data={pane,events:events[pane.id],reachedStart:true,producing:!!pane.producing,...(window.__previewAsk[pane.id]?{ask:window.__previewAsk[pane.id]}:{})};
   }else if(url.pathname==='/api/send'){
     const body=JSON.parse(options.body||'{}');
     const id=body.pane||body.id||panes[0].id;

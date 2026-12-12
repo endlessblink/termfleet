@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const app=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../app/terminal-chat.css',import.meta.url),'utf8');
-test('terminal chat can use more width than its still-compact composer',()=>{
- assert.match(css,/body\.chat:not\(\.bot-view\) main\{max-width:860px/);
- assert.match(css,/body\.chat:not\(\.bot-view\) \.composer\{max-width:640px/);
+// Approved chat design v4 (Noam, 12 Dec 2026): the input lines up with the conversation, 32px below the last message.
+test('terminal chat input lines up with the conversation and leaves room above it',()=>{
+ assert.match(css,/body\.chat:not\(\.bot-view\) main\{max-width:860px;padding:24px 20px 32px/);
+ assert.match(css,/body\.chat:not\(\.bot-view\) \.composer\{max-width:820px;width:calc\(100% - 40px\)/);
  assert.match(css,/body\.chat:not\(\.bot-view\) \.composer button\.send\{border-radius:50%!important\}/);
 });
 test('fallback output stays visible and the raw screen preserves the original without a decorative label',()=>{

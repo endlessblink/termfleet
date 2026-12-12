@@ -1,8 +1,40 @@
 /* Approved soft terminal chat; native renderers, identity icons and controls remain unchanged. */
-body.chat:not(.bot-view) main{max-width:860px;padding:24px 24px 20px}
-body.chat:not(.bot-view) main .msg{margin-bottom:26px}
-body.chat:not(.bot-view) main .rich{line-height:1.7}
-body.chat:not(.bot-view) .composer{max-width:640px;margin-bottom:14px}
+/* v4 chat design, approved by Noam 12 Dec 2026 (project files chat-scenarios/v4).
+   Rhythm: 12px inside a question/answer pair, 32px between pairs, 32px above the input. */
+body.chat:not(.bot-view) main{max-width:860px;padding:24px 20px 32px}
+body.chat:not(.bot-view) #main .bot-feed .msg{grid-template-columns:minmax(0,1fr) 32px;column-gap:4px;margin:0;padding-bottom:0;border-bottom:0}
+body.chat:not(.bot-view) #main .bot-feed .msg .rich>:first-child{margin-top:0}
+body.chat:not(.bot-view) #main .bot-feed .msg .rich>:last-child{margin-bottom:0}
+body.chat:not(.bot-view) #main .bot-feed .msg::before{content:none}
+body.chat:not(.bot-view) #main .bot-feed .msg+.msg,body.chat:not(.bot-view) #main .bot-feed .msg+.activity-details,body.chat:not(.bot-view) #main .bot-feed .activity-details+.msg{margin-top:12px}
+body.chat:not(.bot-view) #main .bot-feed .msg.assistant+.msg.user,body.chat:not(.bot-view) #main .bot-feed .msg.assistant+.activity-details+.msg.user{margin-top:32px}
+body.chat:not(.bot-view) #main .bot-feed .msg>.bubble{grid-column:1}
+body.chat:not(.bot-view) #main .bot-feed .msg.user>.bubble{justify-self:start;width:fit-content;max-width:85%;min-height:0;background:var(--surface-2);border-radius:18px;padding:10px 14px;font-size:15.5px;line-height:1.55}
+body.chat:not(.bot-view) #main .bot-feed .msg.assistant>.bubble{font-size:15.5px;line-height:1.7}
+body.chat:not(.bot-view) #main .bot-feed .msg>:is(.msg-time,.reply-of,.handoff-from,.delivery-details,.pending-delivery,.copy-fallback){grid-column:1}
+/* Times stay in the message menu and on hover; they are not a line under every message. */
+body.chat:not(.bot-view) #main .bot-feed .msg>.msg-time{display:none}
+@media(hover:hover){body.chat:not(.bot-view) #main .bot-feed .msg:hover>.msg-time{display:block;font:12px var(--ui);margin-top:6px}}
+body.chat:not(.bot-view) #main .bot-feed .msg>.message-menu:not([open]){grid-column:2}
+@media(hover:none){body.chat:not(.bot-view) #main .bot-feed .msg>.message-menu:not([open])>summary{opacity:.4}}
+body.chat:not(.bot-view) main .rich p+p{margin-top:10px}
+body.chat:not(.bot-view) main .activity-details>summary{font-size:14px;color:var(--muted);border:0;padding:4px 0;background:transparent}
+/* Questions and permissions: one bordered card, choices as quiet numbered rows, small text actions. */
+body.chat:not(.bot-view) main .askbox{margin:12px 0 0;padding:18px 18px 10px;border:1px solid var(--line);border-radius:16px;background:transparent;counter-reset:opt}
+body.chat:not(.bot-view) main .askbox.slim .ask-q{font-size:16px;font-weight:500;margin:0 0 4px;padding-inline-end:28px}
+body.chat:not(.bot-view) main .askbox .askbody>p:not(.ask-q){font-size:14px;color:var(--muted);margin:0 0 12px}
+body.chat:not(.bot-view) main .askbox .opts{display:flex;flex-direction:column;gap:0;margin-top:8px}
+body.chat:not(.bot-view) main .askbox .opts button,body.chat:not(.bot-view) main .askbox .opts button:is(:first-child,:focus,:hover){counter-increment:opt;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:15px;font-weight:400;display:flex;align-items:center;gap:12px;text-align:start}
+body.chat:not(.bot-view) main .askbox .opts button::before{content:counter(opt);width:20px;flex:none;text-align:center;font-size:14px;color:var(--muted)}
+body.chat:not(.bot-view) main .askbox .opts button>svg{display:none}
+body.chat:not(.bot-view) main .askbox .answer-tools{display:flex;align-items:center;gap:20px;min-height:44px;border-top:1px solid var(--line);margin-top:0;padding-top:4px}
+body.chat:not(.bot-view) main .askbox .answer-tools :is(button,summary){font-size:14px;color:var(--muted);background:transparent;border:0;padding:0;min-height:44px}
+body.chat:not(.bot-view) main .askbox .asktoggle{opacity:.6}
+/* Input: 48px outlined field; the send arrow is an outline mark, never a filled disc. */
+body.chat:not(.bot-view) .composer{max-width:820px;width:calc(100% - 40px);margin:0 auto calc(20px + env(safe-area-inset-bottom));min-height:48px;padding:2px 6px 2px 10px;border-radius:24px;background:transparent;border-color:var(--line)}
+body.chat:not(.bot-view) .composer textarea{font-size:15.5px;min-height:42px;padding:9px 4px}
+body.chat:not(.bot-view) .composer button.send{background:transparent!important;border-color:transparent!important;color:var(--muted);width:44px;height:44px}
+body.chat:not(.bot-view) .composer button.send:not(:disabled){color:var(--accent)}
 body.chat:not(.bot-view) .composer button.send{border-radius:50%!important}
 /* Reserve both toolbar rows before the terminal list. */
 .fleet-content[data-tab=terminals]>*{order:2}
@@ -39,8 +71,7 @@ body.chat:not(.bot-view) .composer button.send{border-radius:50%!important}
  body.chat:not(.bot-view) header .chat-project{text-align:start;font-size:14px;line-height:1.35}
  body.chat:not(.bot-view) header .head-avatar,body.chat:not(.bot-view) header .head-avatar svg.creature{width:32px;height:32px}
  body.chat:not(.bot-view) header .sub{margin-top:6px;line-height:1.5}
- body.chat:not(.bot-view) main{padding:20px 12px 16px}
- body.chat:not(.bot-view) main .msg{margin-bottom:22px}
+ body.chat:not(.bot-view) main{padding:20px 20px 32px}
 }
 
 /* Mobile controls reuse the existing TermControl colors and typography. */
@@ -127,7 +158,7 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
 
 /* Approved desktop conversation scale. Do not restyle the native app's outer rails. */
 @media (min-width:1000px) {
- body.chat {--tf-desktop-measure:640px;--tf-composer-radius:14px;--tf-composer-inset:5px}
+ body.chat {--tf-desktop-measure:760px;--tf-composer-radius:24px;--tf-composer-inset:4px}
  body.chat:not(.bot-view) #main{
    box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
    padding-inline:0;margin-inline:auto;
@@ -151,7 +182,6 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
  body.chat:not(.bot-view) #main .msg:not(.user) .bubble{
    background:transparent;border-color:transparent;
  }
- body.chat:not(.bot-view) #main .msg:not(.user){border-bottom:1px solid var(--line);padding-bottom:14px}
 }
 
 .bot-question .compare-icon,.bot-answered-time{display:none}
