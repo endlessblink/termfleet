@@ -9,7 +9,7 @@ import path from "node:path";
 const BASE = "http://phone.test";
 const APP = path.resolve("termcontrol/app");
 const SHOTS = process.env.WATCHPOST_SHOTS_DIR;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml" };
 
 type Ask = { method: string; path: string; body?: unknown };
 
@@ -61,6 +61,12 @@ test("the phone page shows the panel, fits the screen, and has no factory tab", 
   expect(Math.round(box.height)).toBe(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByTestId("wp-tab-factory")).toHaveCount(0);
+  // The ship, same file and place as every phone screen (/app/boat.svg, 32x32, 16px from the start edge); no visible "Watchpost" word.
+  const logo = page.locator(".wp-logo");
+  await expect(logo).toHaveAttribute("src", "/app/boat.svg");
+  const lb = (await logo.boundingBox())!;
+  expect([Math.round(lb.width), Math.round(lb.height), Math.round(lb.y), Math.round(390 - lb.x - lb.width)]).toEqual([32, 32, 28, 16]);
+  expect(await page.locator(".wp-head h1").evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.fonts.check("16px Rubik", "א"))).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -70,14 +76,14 @@ test("a decision is answered through the phone server", async ({ page }) => {
   await page.getByTestId("wp-tab-decisions").click();
   await expect(page.getByText("לאשר את טיוטת עמוד 4 של הסיפור?")).toBeVisible();
   await shot(page, "phone-2-decisions");
-  await page.getByTestId("wp-approve").click();
+  await page.getByTestId("wp-approve").first().click();
   await expect.poll(() => asks.filter((a) => a.method === "POST").length).toBe(1);
   expect(asks.find((a) => a.method === "POST")!.path).toBe("/api/decisions/fq%3A1/answer");
 });
 
 test("signed out goes to sign-in; close goes back to the chats", async ({ page }) => {
   await openPhonePage(page);
-  await page.getByRole("button", { name: "סגירה" }).click();
+  await page.locator(".wp-close").click();
   await page.waitForURL(`${BASE}/`);
   await page.unrouteAll();
   await openPhonePage(page, { signedIn: false });

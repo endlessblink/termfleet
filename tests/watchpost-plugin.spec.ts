@@ -13,7 +13,7 @@ async function fakeWatchpost(page: Page, opts: { today404?: boolean } = {}) {
   let decisions = [
     { id: "fq:1", source: "factory_question", project: "TermFleet", task_id: "R1-3", title: "לאשר את טיוטת עמוד 4 של הסיפור?", body: "הבוט כתב את העמוד והכין תמונה. אחרי אישור הוא ממשיך לעמוד 5.", created_at: "2026-12-09T07:20:00Z" },
     { id: "fq:2", source: "approval", project: "Contractor", title: "לפרסם את הצעת המחיר?", created_at: "2026-12-09T08:00:00Z" },
-    { id: "fq:3", source: "inbox", project: "Watchpost", title: "להריץ שוב את הגיבוי?", created_at: "2026-12-09T08:10:00Z" },
+    { id: "fq:3", source: "inbox", project: "Watchpost", title: "להריץ שוב את הגיבוי?", options: [{ value: "approve", label: "אישור" }, { value: "reject", label: "דחייה" }], created_at: "2026-12-09T08:10:00Z" },
   ];
   const tasks = [
     { id: "R1-3", title: "בוט הסיפור: עמודים 4-6", status: "in_progress" },
@@ -41,8 +41,9 @@ async function fakeWatchpost(page: Page, opts: { today404?: boolean } = {}) {
     if (path === "/api/today") {
       if (opts.today404) return json(route, 404, { error: "not found" });
       return json(route, 200, {
-        audit: { at: "2026-12-09T01:17:00Z", summary: "", closed: 14, stuck: 2, created: 5, problems: 1 },
+        audit: { at: "2026-12-09T01:17:00Z", summary: "בדיקה לילית: 6 דברים לבדוק, 3 חדשים. אחד נפתר מאז הפעם הקודמת.", closed: 0, stuck: 0, created: 0, problems: 0 },
         items: [
+          { id: "z", project: "flow-state", kind: "task_new", title: "Canvas groups disappeared after 🔄 restart into v1.4.229 (BUG-1899 boot-load class; DB rows intact, display-side)", at: "2026-12-09T07:40:00Z" },
           { id: "a", project: "TermFleet", kind: "task_done", title: "בוט הסיפור סיים עמוד 3", at: "2026-12-09T06:40:00Z" },
           { id: "b", project: "Contractor", kind: "task_new", title: "2 משימות חדשות", at: "2026-12-09T05:55:00Z" },
           { id: "c", project: "Watchpost", kind: "failure", title: "הגיבוי הלילי נכשל פעם אחת", at: "2026-12-09T01:17:00Z" },
@@ -50,7 +51,7 @@ async function fakeWatchpost(page: Page, opts: { today404?: boolean } = {}) {
       });
     }
     if (path === "/api/decisions") return json(route, 200, { decisions, pending: decisions.length });
-    if (path === "/api/projects") return json(route, 200, { projects: [{ name: "TermFleet" }, { name: "Watchpost" }, { name: "Contractor" }] });
+    if (path === "/api/projects") return json(route, 200, { projects: [{ name: "TermFleet" }, { name: "Watchpost" }, { name: "Contractor" }, { name: "Empty", task_count: 0 }] });
     if (path === "/api/project-tasks") return json(route, 200, { tasks });
     if (path === "/api/task-statuses") return json(route, 200, { statuses: [
       { value: "planned", label: "מתוכנן", open: true }, { value: "in_progress", label: "בעבודה", open: true },
@@ -90,7 +91,7 @@ test("off by default, also for existing users, and listed in Add-ons", async ({ 
 test.describe("on a phone screen", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
 
-  test("today receipt, then decisions: stamp approves, reject and reply post answers", async ({ page }) => {
+  test("today: one plain line per item, the first decision inline; decisions: approve, later, reply and reject post answers", async ({ page }) => {
     const posted = await fakeWatchpost(page);
     await freshApp(page, { ...ON, ...URL_SET });
     await expect(page.getByTestId("wp-header-badge")).toHaveText("3");
@@ -100,54 +101,85 @@ test.describe("on a phone screen", () => {
     const box = await panel.boundingBox();
     expect(box?.width).toBe(390);
 
-    const receipt = panel.getByTestId("wp-receipt");
-    await expect(receipt).toContainText("קבלת הלילה");
-    await expect(receipt).toContainText("14");
-    await expect(panel.getByTestId("wp-pending-total")).toHaveText("3");
-    await expect(panel).toContainText("הגיבוי הלילי נכשל פעם אחת");
+    // Noam 12 Dec: no receipt of zeros, no "AUDIT", no "חדש" badges, no emoji or bug ids, one line per row.
+    await expect(panel.getByTestId("wp-status")).toHaveText("3 החלטות מחכות לך");
+    await expect(panel.getByTestId("wp-receipt")).toContainText("6 דברים לבדוק");
+    await expect(panel).not.toContainText("AUDIT");
+    await expect(panel.getByText("Canvas groups disappeared after restart into v1.4.229", { exact: true })).toBeVisible();
+    await expect(panel).not.toContainText("BUG-1910");
+    await expect(panel).not.toContainText("🔄");
+    const row = panel.getByTestId("wp-today").locator(".wp-row-m b").first();
+    expect(await row.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
+    await expect(panel.getByTestId("wp-ticket")).toHaveCount(1);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/1-today.png` });
 
-    await panel.getByTestId("wp-go-decisions").tap();
-    await expect(panel.getByTestId("wp-ticket")).toContainText("לאשר את טיוטת עמוד 4");
-    await expect(panel.getByTestId("wp-count")).toHaveText("1 מתוך 3");
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-decisions.png` });
-
     await panel.getByTestId("wp-approve").tap();
-    await expect(panel.getByTestId("wp-count")).toHaveText("1 מתוך 2");
     expect(posted[0]).toEqual({ path: "/api/decisions/fq%3A1/answer", body: { value: "approve" } });
     await expect(page.getByTestId("wp-header-badge")).toHaveText("2");
 
-    await panel.getByTestId("wp-reject").tap();
-    await expect(panel.getByTestId("wp-count")).toHaveText("1 מתוך 1");
-    expect(posted[1]).toEqual({ path: "/api/decisions/fq%3A2/answer", body: { value: "reject" } });
+    await panel.getByTestId("wp-go-decisions").tap();
+    await expect(panel.getByTestId("wp-ticket")).toHaveCount(2);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-decisions.png` });
+    await panel.getByTestId("wp-later").first().tap();
+    await expect(panel.getByTestId("wp-ticket")).toHaveCount(1);
+    expect(posted[1]).toEqual({ path: "/api/decisions/fq%3A2/answer", body: { value: "later" } });
 
-    await panel.getByRole("button", { name: "תגובה" }).tap();
+    await panel.getByTestId("wp-reply").tap();
     await panel.getByRole("textbox", { name: "תגובה להחלטה" }).fill("רק אחרי 18:00");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-reply.png` });
-    await panel.getByRole("button", { name: "שליחה" }).tap();
+    await panel.getByTestId("wp-send-reply").tap();
     await expect(panel.getByTestId("wp-no-decisions")).toBeVisible();
     expect(posted[2]).toEqual({ path: "/api/decisions/fq%3A3/answer", body: { value: "comment", text: "רק אחרי 18:00" } });
     await expect(page.getByTestId("wp-header-badge")).toHaveCount(0);
+    await expect(panel.getByTestId("wp-status")).toHaveText("הכל רגוע");
   });
 
-  test("tasks by project: change status and comment", async ({ page }) => {
+  test("reject sits behind reply", async ({ page }) => {
+    const posted = await fakeWatchpost(page);
+    await freshApp(page, { ...ON, ...URL_SET });
+    await page.getByTestId("wp-header-button").click();
+    const panel = page.getByTestId("wp-panel");
+    await panel.getByTestId("wp-tab-decisions").tap();
+    await panel.getByTestId("wp-reply").first().tap();
+    await panel.getByTestId("wp-reject").tap();
+    expect(posted[0]).toEqual({ path: "/api/decisions/fq%3A1/answer", body: { value: "reject" } });
+  });
+
+  test("tasks: project picker with search and recents, open tasks grouped, status and comment saved together", async ({ page }) => {
     const posted = await fakeWatchpost(page);
     await freshApp(page, { ...ON, ...URL_SET });
     await page.getByTestId("wp-header-button").click();
     const panel = page.getByTestId("wp-panel");
     await panel.getByTestId("wp-tab-tasks").tap();
-    await expect(panel.getByRole("radio", { name: "TermFleet" })).toHaveAttribute("aria-checked", "true");
+    await expect(panel.getByTestId("wp-project-pick")).toContainText("TermFleet");
+    await expect(panel.getByTestId("wp-project-pick")).toContainText("3 פתוחות");
+    await expect(panel.getByRole("heading", { name: /בעבודה/ })).toBeVisible();
+    await expect(panel).not.toContainText("R1-5");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-tasks.png` });
+
+    await panel.getByTestId("wp-project-pick").tap();
+    const picker = panel.getByTestId("wp-project-sheet");
+    await expect(picker.getByRole("option", { name: "Empty" })).toHaveCount(0); // no task list, no row
+    await picker.getByTestId("wp-project-search").fill("cont");
+    await expect(picker.getByRole("option")).toHaveCount(1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/5-picker.png` });
+    await picker.getByRole("option", { name: "Contractor" }).tap();
+    await expect(panel.getByTestId("wp-project-pick")).toContainText("Contractor");
+    await panel.getByTestId("wp-project-pick").tap();
+    await expect(panel.getByTestId("wp-project-sheet").getByText("אחרונים")).toBeVisible();
+    await panel.getByTestId("wp-project-sheet").getByRole("option", { name: "TermFleet" }).tap();
+
     await panel.getByTestId("wp-task-R1-5").tap();
     const sheet = panel.getByTestId("wp-task-sheet");
     await expect(sheet.getByRole("radio", { name: "לבדיקה" })).toHaveAttribute("aria-checked", "true");
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-task.png` });
     await sheet.getByRole("radio", { name: "הושלם" }).tap();
-    await expect(sheet.getByRole("radio", { name: "הושלם" })).toHaveAttribute("aria-checked", "true");
-    expect(posted[0]).toEqual({ path: "/api/task/R1-5/status?project=TermFleet", body: { status: "done", why: "from TermFleet" } });
     await sheet.getByRole("textbox", { name: "תגובה למשימה" }).fill("נראה טוב בטלפון");
-    await sheet.getByRole("button", { name: "שליחה" }).tap();
-    await expect(sheet).toContainText("התגובה נשמרה");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/6-task.png` });
+    await sheet.getByTestId("wp-task-save").tap();
+    await expect(sheet).toHaveCount(0);
+    expect(posted[0]).toEqual({ path: "/api/task/R1-5/status?project=TermFleet", body: { status: "done", why: "from TermFleet" } });
     expect(posted[1]).toEqual({ path: "/api/task/R1-5/comment?project=TermFleet", body: { text: "נראה טוב בטלפון", by: "noam" } });
+    await expect(panel.getByTestId("wp-task-R1-5")).toHaveCount(0); // done is closed, so it leaves the list
   });
 
   test("settings: address and what to show; plain states when Watchpost is missing or not updated", async ({ page }) => {
@@ -159,8 +191,8 @@ test.describe("on a phone screen", () => {
 
     await panel.getByTestId("wp-open-settings").tap();
     await panel.getByTestId("wp-url").fill(WP);
-    await panel.getByText("משימות לפי פרויקט").tap();
-    await expect(panel.getByTestId("wp-show-tasks")).not.toBeChecked();
+    await panel.getByTestId("wp-show-tasks").tap();
+    await expect(panel.getByTestId("wp-show-tasks")).toHaveAttribute("aria-checked", "false");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/5-settings.png` });
     await panel.getByTestId("wp-save").tap();
     await expect(panel.getByTestId("wp-tab-tasks")).toHaveCount(0);

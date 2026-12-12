@@ -38,7 +38,7 @@ function Page() {
     const t = window.setInterval(reload, 30_000);
     return () => window.clearInterval(t);
   }, [reload]);
-  return <WatchpostPanel onClose={back} decisionsRes={res} reloadDecisions={() => void reload()} serverAddress />;
+  return <WatchpostPanel onClose={back} decisionsRes={res} reloadDecisions={() => void reload()} serverAddress logoSrc="/app/boat.svg" />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(<Page />);
