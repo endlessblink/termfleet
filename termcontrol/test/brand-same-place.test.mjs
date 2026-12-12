@@ -25,10 +25,17 @@ function ships() {
       if (cs.display === 'none' || cs.visibility === 'hidden' || (pseudo && cs.content === 'none')) continue;
       let r;
       if (pseudo) {
-        if (cs.position !== 'fixed') { out.push({ where: el.id || el.className, notFixed: true }); continue; }
-        const w = parseFloat(cs.width), h = parseFloat(cs.height), top = parseFloat(cs.top);
-        const x = cs.right !== 'auto' ? innerWidth - parseFloat(cs.right) - w : parseFloat(cs.left);
-        r = { x, y: top, width: w, height: h };
+        const w = parseFloat(cs.width), h = parseFloat(cs.height);
+        if (cs.position === 'fixed') {
+          const x = cs.right !== 'auto' ? innerWidth - parseFloat(cs.right) - w : parseFloat(cs.left);
+          r = { x, y: parseFloat(cs.top), width: w, height: h };
+        } else {
+          // A ship drawn in flow sits at its element's start corner (RTL: the right edge).
+          const box = el.getBoundingClientRect(), own = getComputedStyle(el), rtl = own.direction === 'rtl';
+          const edge = rtl ? box.right - parseFloat(own.paddingRight) - parseFloat(cs.marginRight)
+            : box.left + parseFloat(own.paddingLeft) + parseFloat(cs.marginLeft);
+          r = { x: rtl ? edge - w : edge, y: box.top + (box.height - h) / 2, width: w, height: h };
+        }
       } else r = el.getBoundingClientRect();
       if (r.width) out.push({ where: el.id || el.className, right: Math.round(innerWidth - r.x - r.width), top: Math.round(r.y), size: Math.round(r.width) });
     }

@@ -5,17 +5,26 @@
    test brand-same-place.test.mjs measures all three. */
 :root { --tf-brand-top: calc(28px + env(safe-area-inset-top)); --tf-brand-side: 16px; --tf-brand-size: 32px; }
 
-/* Terminals page: the main list, and the screen before anything has loaded. */
-body:not(.chat):has(main > :is(.fleet-content.mobile-inbox, .spin)) > header #title {
-  display: flex; align-items: center; font-size: 0; letter-spacing: 0; overflow: visible;
+/* Terminals page. The list keeps its own ship in the header (phone-look.css), moved 1px so it sits exactly 16px from the
+   edge like everywhere else. The screen before anything has loaded draws the same ship in the same spot; there the
+   title itself is the ship's box, so a tap on the ship is a tap on the title. */
+@media (max-width: 640px) {
+body:not(.chat):has(main > .fleet-content.mobile-inbox) > header #title::before { margin-inline-start: -8px; }
 }
-body:not(.chat):has(main > :is(.fleet-content.mobile-inbox, .spin)) > header #title::before {
-  content: ''; position: fixed; top: var(--tf-brand-top); inset-inline-start: var(--tf-brand-side);
+@media (max-width: 899px) {
+body:not(.chat):has(main > .spin) > header #title {
+  position: fixed; top: var(--tf-brand-top); inset-inline-start: var(--tf-brand-side); z-index: 2;
+  display: block; width: var(--tf-brand-size); height: var(--tf-brand-size); margin: 0; padding: 0;
+  font-size: 0; letter-spacing: 0; overflow: visible;
+}
+body:not(.chat):has(main > .spin) > header #title::before {
+  content: ''; position: static; display: block;
   width: var(--tf-brand-size); height: var(--tf-brand-size); margin: 0;
   background: url(/app/boat.svg) center / contain no-repeat;
 }
 body:not(.chat):has(main > .spin) > header { height: calc(88px + env(safe-area-inset-top)); min-height: 88px; border: 0; }
 body:not(.chat):has(main > .spin) > header :is(#sub, .theme-toggle) { visibility: hidden; }
+}
 
 /* The loading ship: the approved B3 boat, alone, rocking on a line of sea while its cursor blinks and its
    light comes up. It waits 250ms before showing, so a fast load never flashes it. */
