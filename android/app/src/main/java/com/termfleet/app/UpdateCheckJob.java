@@ -26,19 +26,25 @@ public class UpdateCheckJob extends JobService {
 
     /** Called on every app open: one check now, and makes sure the 6-hourly check exists. */
     public static void schedule(Context context) {
-        JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (scheduler == null) return;
-        ComponentName service = new ComponentName(context, UpdateCheckJob.class);
-        scheduler.schedule(new JobInfo.Builder(JOB_NOW, service)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setOverrideDeadline(60_000)
-                .build());
-        if (scheduler.getPendingJob(JOB_PERIODIC) == null) {
-            scheduler.schedule(new JobInfo.Builder(JOB_PERIODIC, service)
+        // The update check must never stop the app from opening: any problem here is ignored.
+        try {
+            JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null) return;
+            ComponentName service = new ComponentName(context, UpdateCheckJob.class);
+            scheduler.schedule(new JobInfo.Builder(JOB_NOW, service)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPeriodic(6 * 60 * 60 * 1000L)
-                    .setPersisted(true)
                     .build());
+            if (scheduler.getPendingJob(JOB_PERIODIC) == null) {
+                // Persisted (survives a phone restart) needs RECEIVE_BOOT_COMPLETED in the manifest;
+                // without it Android throws, which crashed the app on open (12 Dec 2026).
+                scheduler.schedule(new JobInfo.Builder(JOB_PERIODIC, service)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPeriodic(6 * 60 * 60 * 1000L)
+                        .setPersisted(true)
+                        .build());
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("TermFleetUpdate", "Could not schedule the update check", e);
         }
     }
 
