@@ -17,7 +17,7 @@ async function phone({ watchpost, factory = { pending: 0, cards: [{ id: 'x' }] }
     r.setHeader('content-type', { '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' }[path.extname(f)] || 'text/javascript'); r.end(fs.readFileSync(f));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch();
+  const base = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch(process.env.TC_CHROME ? { executablePath: process.env.TC_CHROME } : {});
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'he-IL' });
     await page.addInitScript(() => { localStorage.setItem('termcontrol-fleet-tab', 'bots'); });
@@ -41,9 +41,9 @@ test('the tab sits beside bots and terminals, counts what waits, and opens the W
   await phone({ watchpost: { setUp: true, pending: 2 } }, async (page, base) => {
     assert.equal(await tabOf(page).count(), 1, 'the tab bar has a Watchpost tab');
     assert.match(await tabOf(page).innerText(), /Watchpost[\s\S]*2/);
-    const [first, second, third] = await Promise.all(['[data-tab=bots]', '[data-tab=terminals]', '[data-watchpost]'].map((s) => page.locator('.fleet-tabs ' + s).boundingBox()));
-    assert.ok(first.x > second.x && second.x > third.x, 'right to left: bots, terminals, Watchpost');
-    for (const box of [first, second, third]) {
+    const [first, second, third, fourth] = await Promise.all(['[data-tab=bots]', '[data-tab=terminals]', '[data-factory-tab]', '[data-watchpost]'].map((s) => page.locator('.fleet-tabs ' + s).boundingBox()));
+    assert.ok(first.x > second.x && second.x > third.x && third.x > fourth.x, 'right to left: bots, terminals, factory, Watchpost');
+    for (const box of [first, second, third, fourth]) {
       assert.deepEqual([box.y, box.height], [first.y, first.height], 'one straight line');
       assert.ok(box.height >= 44 && box.width >= 44, 'big enough to tap');
       assert.ok(box.y > 700 && box.y + box.height <= 844, 'at the thumb');
@@ -60,6 +60,17 @@ test('no tab when Watchpost is not set up; no count when it does not answer', { 
   await phone({ watchpost: { setUp: true, pending: null } }, async (page) => { assert.equal(await tabOf(page).count(), 1, 'a set-up Watchpost has its tab'); assert.equal((await tabOf(page).innerText()).trim(), 'Watchpost'); });
 });
 
-test('the factory shows only when it has a decision for him', { timeout: 60000 }, async () => {
-  await phone({ watchpost: { setUp: true, pending: 0 }, factory: { pending: 1, cards: [{ id: 'x' }] } }, async (page) => assert.equal(await page.locator('[data-factory]').count(), 1));
+// The factory has a tab of its own (Noam, 12 Dec 2026), never a row in the bots list.
+test('the factory is a tab with the count of its decisions, and opens its own page', { timeout: 60000 }, async (t) => {
+  await phone({ watchpost: { setUp: true, pending: 0 }, factory: { pending: 1, cards: [{ id: 'x', state: 'pending' }] } }, async (page, base) => {
+    const tab = page.locator('.fleet-tabs [data-factory-tab]');
+    assert.equal(await tab.count(), 1);
+    assert.match(await tab.innerText(), /מפעל[\s\S]*1/);
+    assert.equal(await page.locator('.room-row[data-factory]').count(), 0, 'no factory row in the list');
+    await tab.click();
+    await page.waitForURL(base + '/app/factory/index.html');
+  });
+  await phone({ watchpost: { setUp: false, pending: null }, factory: { pending: 0, cards: [] } }, async (page) => {
+    assert.equal((await page.locator('.fleet-tabs [data-factory-tab]').innerText()).trim(), 'מפעל', 'there even without Watchpost, with no number');
+  });
 });

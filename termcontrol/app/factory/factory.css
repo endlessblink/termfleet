@@ -1,0 +1,38 @@
+/* The phone's factory tab (Noam approved the design on 12 Dec 2026). Same scale as phone-look.css:
+   edge 16, gaps 8/16/24, controls 48, text 20 title, 16 main, 14 secondary. Actions are outlines. */
+@font-face{font-family:Rubik;src:url(/app/watchpost/rubik-hebrew-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0590-05FF}
+@font-face{font-family:Rubik;src:url(/app/watchpost/rubik-hebrew-500-normal.woff2) format('woff2');font-weight:500;unicode-range:U+0590-05FF}
+@font-face{font-family:Rubik;src:url(/app/watchpost/rubik-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Rubik;src:url(/app/watchpost/rubik-latin-500-normal.woff2) format('woff2');font-weight:500}
+:root{--bg:#141413;--line:#2c2c28;--text:#f0eee6;--muted:#a3a29b;--accent:#d97757;--accent-text:#f0a98e;--working:#7aa6b8;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:400 16px/24px Rubik,system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 24px}
+.fx-head{height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.fx-head h1{font:500 20px/28px Rubik,system-ui,sans-serif}
+.fx-state{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:var(--muted);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}.dot.working{background:var(--working)}.dot.waiting{background:var(--accent)}
+.fx-body{display:flex;flex-direction:column;gap:24px;padding-top:8px}
+.fx-sec h2{display:flex;justify-content:space-between;font:400 14px/20px Rubik,system-ui,sans-serif;color:var(--muted);margin-bottom:8px}
+.fx-sec h2 em{font-style:normal;color:var(--accent-text)}
+.fx-card{border:1px solid var(--line);border-radius:16px;padding:16px}.fx-card+.fx-card{margin-top:8px}
+.fx-from{font-size:14px;line-height:20px;color:var(--muted)}
+.fx-q{font-weight:500;margin-top:4px;white-space:pre-line}
+.fx-why{font-size:14px;line-height:20px;color:var(--muted);margin-top:4px;white-space:pre-line}
+.fx-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.fx-opts button{flex:1 1 40%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--text);font:400 16px/24px Rubik,system-ui,sans-serif;padding:8px 12px}
+.fx-opts button.rec{border-color:var(--accent);color:var(--accent-text)}
+.fx-opts button:disabled{opacity:.6}
+.fx-opts button:focus-visible,.fx-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fx-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.fx-row:last-child{border-bottom:0}
+.fx-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;color:#141413;font:500 14px/20px Rubik,system-ui,sans-serif}
+.fx-tx{flex:1;min-width:0}
+.fx-tx b{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-tx i{display:flex;align-items:center;gap:8px;font-style:normal;font-size:14px;line-height:20px;color:var(--muted);margin-top:2px}
+.fx-tm{font-size:14px;line-height:20px;color:var(--muted);flex:none}
+.fx-empty{text-align:center;padding:24px 8px 8px}
+.fx-empty b{display:block;font:500 18px/26px Rubik,system-ui,sans-serif}
+.fx-empty p{color:var(--muted);margin-top:8px}
+.fx-note{font-size:14px;line-height:20px;color:var(--muted);text-align:center}
+.fx-link{color:var(--accent-text);text-decoration:underline;text-underline-offset:4px}

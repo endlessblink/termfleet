@@ -1,4 +1,5 @@
-import { factoryRowHtml, factorySummaryNow } from './factory-view.mjs';
+import { factorySummaryNow } from './factory-view.mjs';
+import { FACTORY_PAGE } from './phone-nav.mjs';
 
 /**
  * What sits above the bots: nothing, unless the factory has a decision for him (Noam, 11 Dec 2026: the factory "takes up
@@ -20,9 +21,11 @@ export function homeRowsNow(onChange = () => {}, fetchImpl = fetch) {
   return { factory: factorySummaryNow(onChange, fetchImpl), watchpost };
 }
 
-export const homeRowsHtml = (rows, tools) => rows.factory?.pending ? factoryRowHtml(rows.factory, tools) : '';
+// The factory has its own tab now (Noam, 12 Dec 2026), so nothing of it sits in the bots list.
+export const homeRowsHtml = () => '';
 
 export function wireHomeRows(container, { openFactory }) {
   container.querySelectorAll('[data-factory]').forEach((el) => { el.onclick = () => { history.pushState({ factory: true }, '', '#factory'); openFactory(); }; });
+  container.querySelectorAll('[data-factory-tab]').forEach((el) => { el.onclick = () => location.assign(FACTORY_PAGE); });
   container.querySelectorAll('[data-watchpost]').forEach((el) => { el.onclick = () => location.assign('/app/watchpost/index.html'); });
 }
