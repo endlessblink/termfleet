@@ -35,12 +35,11 @@ test('thin and invalid task inputs keep their existing refusal', t => {
   assert.throws(() => resolveTask({ task: ' ' }, f), /empty/);
 });
 
-test('a plain terminal runs its task file as the command itself, never as a "Read <file>" pointer', () => {
-  const root = fs.mkdtempSync(path.join(path.dirname(new URL(import.meta.url).pathname), '.tmp-shell-task-'));
-  try {
+test('a plain terminal runs its task file as the command itself, never as a "Read <file>" pointer', t => {
+  const { root, fail } = fixture(t);
+  {
     const file = path.join(root, 'task.md');
     fs.writeFileSync(file, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi\n");
-    const fail = (message) => { throw new Error(message); };
     const shell = resolveTask({ 'task-file': file, provider: 'shell', 'as-command': true, title: 'paper · new shell' }, { root, fail, usage: '' });
     assert.equal(shell.task, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi");
     assert.equal(shell.title, 'paper · new shell');
@@ -48,7 +47,7 @@ test('a plain terminal runs its task file as the command itself, never as a "Rea
     assert.match(agent.task, /^Goal: paper · new codex\nFull instructions: Read /, 'agents keep the private-file pointer');
     const unmarked = resolveTask({ 'task-file': file, provider: 'shell', title: 'paper · new shell' }, { root, fail, usage: '' });
     assert.match(unmarked.task, /Read /, 'only the phone launch marks its file as the command');
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
 });
 
 test('the phone marks a Terminal launch file as the command itself, and only for a plain terminal', async () => {
