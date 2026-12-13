@@ -41,10 +41,22 @@ test('a plain terminal runs its task file as the command itself, never as a "Rea
     const file = path.join(root, 'task.md');
     fs.writeFileSync(file, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi\n");
     const fail = (message) => { throw new Error(message); };
-    const shell = resolveTask({ 'task-file': file, provider: 'shell', title: 'paper · new shell' }, { root, fail, usage: '' });
+    const shell = resolveTask({ 'task-file': file, provider: 'shell', 'as-command': true, title: 'paper · new shell' }, { root, fail, usage: '' });
     assert.equal(shell.task, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi");
     assert.equal(shell.title, 'paper · new shell');
     const agent = resolveTask({ 'task-file': file, provider: 'codex', title: 'paper · new codex' }, { root, fail, usage: '' });
     assert.match(agent.task, /^Goal: paper · new codex\nFull instructions: Read /, 'agents keep the private-file pointer');
+    const unmarked = resolveTask({ 'task-file': file, provider: 'shell', title: 'paper · new shell' }, { root, fail, usage: '' });
+    assert.match(unmarked.task, /Read /, 'only the phone launch marks its file as the command');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the phone marks a Terminal launch file as the command itself, and only for a plain terminal', async () => {
+  const { projectLaunchArgs } = await import('../bridge/projects.mjs');
+  const { spawnArgs } = await import('../bridge/spawn.mjs');
+  const project = { id: 'p', name: 'paper', cwd: '/synthetic/paper' };
+  assert.ok(projectLaunchArgs(project, 'shell', '/x/t.md').includes('--as-command'));
+  assert.ok(!projectLaunchArgs(project, 'codex', '/x/t.md').includes('--as-command'));
+  assert.ok(spawnArgs({ project: 'paper', cwd: '/synthetic/paper' }, 'shell', '/x/t.md').includes('--as-command'));
+  assert.ok(!spawnArgs({ project: 'paper', cwd: '/synthetic/paper' }, 'claude', '/x/t.md').includes('--as-command'));
 });

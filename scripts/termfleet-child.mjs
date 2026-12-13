@@ -95,7 +95,7 @@ function fail(message, code = 1) {
   process.exit(code);
 }
 
-const BOOLEAN_FLAGS = new Set(["no-start-app", "separate", "replace", "allow-thin", "allow-no-words", "json"]);
+const BOOLEAN_FLAGS = new Set(["no-start-app", "separate", "replace", "allow-thin", "allow-no-words", "json", "as-command"]);
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;

@@ -15,7 +15,7 @@ export function resolveProject(workspace,id){
 }
 export function projectLaunchArgs(project,provider,taskFile){
  if(!PROJECT_PROVIDERS.some(p=>p.id===provider))throw new Error('Choose an available agent provider.');
- return ['spawn','--provider',provider,'--cwd',project.cwd,'--task-file',taskFile,'--title',`${project.name} · new ${provider}`,'--project-id',project.id,'--no-start-app'];
+ return ['spawn','--provider',provider,'--cwd',project.cwd,'--task-file',taskFile,'--title',`${project.name} · new ${provider}`,'--project-id',project.id,'--no-start-app',...(provider==='shell'?['--as-command']:[])];
 }
 export function legacyProjectChoice(panes,workspace,project){
  const matches=panes.filter(pane=>pane.project===project && pane.cwd && pane.alive!==false);

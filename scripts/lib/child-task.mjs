@@ -96,9 +96,9 @@ export function resolveTask(options, { root, fail, usage }) {
     if (!existsSync(file) || !statSync(file).isFile()) fail(`--task-file not found: ${file}`);
     const fullTask = readFileSync(file, "utf8"), text = fullTask.trim();
     if (!text) fail("--task-file is empty");
-    // A plain terminal runs its file as the command itself: a "Read <file>" pointer is prose to an
-    // agent but "Goal: command not found" to a shell (found 13 Dec 2026 on the phone's Terminal launch).
-    if (options.provider === "shell") return { task: text, fullTask, title: options.title ?? text.split("\n")[0].slice(0, 80) };
+    // A plain terminal opened from the phone runs its file as the command itself (--as-command): a "Read <file>" pointer
+    // is prose to an agent but "Goal: command not found" to a shell (found 13 Dec 2026 on the phone's Terminal launch).
+    if (options.provider === "shell" && options["as-command"] === true) return { task: text, fullTask, title: options.title ?? text.split("\n")[0].slice(0, 80) };
     const store = join(root, "child-tasks");
     const staged = dirname(file) === store && basename(file).startsWith(HELPER_TASK_PREFIX) && !lstatSync(file).isSymbolicLink() ? file : null;
     return { ...stash(text, options.title ?? text.split("\n")[0].slice(0, 80), staged), fullTask };
