@@ -97,6 +97,7 @@ import { resolveLocalImage, resolveLocalFile, learnLocalPaths } from './local-im
 import { resolveView, learnView } from './question-view.mjs';
 import { learnRequestFolders } from './folder-access.mjs';
 import { PASTE_ROOTS, readCopiedPictureFiles } from './clipboard-files.mjs';
+import { installShellIntegration, shellStartCommand } from './shell-status.mjs';
 import { projectCatalog, resolveProject, projectLaunchArgs, projectLaunchReady, projectLaunchCapabilityPath, PROJECT_PROVIDERS, legacyProjectChoice } from './projects.mjs';
 import { spawnArgs } from './spawn.mjs';
 import { mobileLaunchReceipts, validMobileAttempt } from './mobile-launch-receipts.mjs';
@@ -1938,7 +1939,9 @@ const handle = async (req, res) => {
       return json(res,status,result);
     };
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tc-spawn-'));const file=path.join(dir,'task.md');
-    fs.writeFileSync(file,task,{mode:0o600});
+    // A plain terminal runs bash with TermFleet's startup file so it reports its own commands (Q.27).
+    const launchText=provider==='shell'?shellStartCommand(task==='clear'&&!String(body.task||'').trim()?'':task,installShellIntegration()):task;
+    fs.writeFileSync(file,launchText,{mode:0o600});
     const args=legacy?spawnArgs(legacy,provider,file):projectLaunchArgs(project,provider,file);
     return new Promise((resolve, reject) => {
       execFile('termfleet-child',args,{timeout:60000},(err,stdout,stderr)=>{

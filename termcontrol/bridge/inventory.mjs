@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { PATHS } from './paths.mjs';
+import { shellStatusOf } from './shell-status.mjs';
 
 const readJson = (p) => {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
@@ -575,6 +576,13 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
   } catch (error) { return result('unknown', { reason: error?.reason || 'unreadable' }); }
 }
 
+function shellTurn(provider, id) {
+  const shell = provider === 'shell' ? shellStatusOf(id) : null;
+  if (!shell) return { turn: 'idle', turnReason: null, task: null, updatedAt: 0 };
+  return { turn: shell.turn, turnReason: shell.turnReason, task: shell.command, updatedAt: shell.updatedAt,
+    shellCommand: { command: shell.command, lastExit: shell.lastExit, startedAt: shell.startedAt, endedAt: shell.turn === 'idle' ? shell.updatedAt : null } };
+}
+
 /**
  * Status hooks describe agent conversations, not terminal ownership. Merge the
  * daemon's complete live set back in so ordinary shells and newly created
@@ -640,10 +648,8 @@ export function reconcileLivePanes(panes, liveById, workspace = readWorkspace(),
       ...(agent?.vendorStatus ? { vendorStatus: agent.vendorStatus } : {}),
       cwd,
       project,
-      turn: 'idle',
-      turnReason: null,
-      task: null,
-      updatedAt: 0,
+      // A plain terminal started from the phone reports its own commands (Q.27); others stay idle.
+      ...shellTurn(provider, id),
       todos: [],
     });
     known.add(id);

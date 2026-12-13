@@ -27,12 +27,13 @@ test('a plain terminal can be opened in a project from the phone, with or withou
     let run = JSON.parse(fs.readFileSync(log, 'utf8'));
     assert.equal(run.args[run.args.indexOf('--provider') + 1], 'shell');
     assert.equal(run.args[run.args.indexOf('--cwd') + 1], cwd, 'it opens in the project folder');
-    assert.equal(run.task.trim(), 'clear', 'with nothing typed it just opens a clean prompt');
+    assert.match(run.task, /^if \[ -r '[^']+\/terminal-workspace\/shell\/termfleet\.bash' \]; then exec bash --rcfile '[^']+' -i; else clear; fi$/, 'with nothing typed it opens a reporting shell, nothing else runs');
+    assert.ok(fs.existsSync(path.join(data, 'terminal-workspace', 'shell', 'termfleet.bash')), 'the startup file is installed for the terminal');
 
     fs.unlinkSync(log);
     assert.equal((await post({ projectId: 'paper-id', provider: 'shell', task: 'git status' })).status, 200);
     run = JSON.parse(fs.readFileSync(log, 'utf8'));
-    assert.equal(run.task, 'git status', 'a typed first command runs as is');
+    assert.match(run.task, /TERMFLEET_SHELL_FIRST='git status' exec bash --rcfile /, 'a typed first command runs once inside the reporting shell');
 
     fs.unlinkSync(log);
     assert.equal((await post({ projectId: 'paper-id', provider: 'codex', task: '' })).status, 400, 'an agent still needs to be told what to do');

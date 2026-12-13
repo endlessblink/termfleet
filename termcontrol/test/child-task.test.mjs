@@ -34,3 +34,17 @@ test('thin and invalid task inputs keep their existing refusal', t => {
   assert.throws(() => resolveTask({ task: ' ', 'task-file': file }, f), /exactly one/);
   assert.throws(() => resolveTask({ task: ' ' }, f), /empty/);
 });
+
+test('a plain terminal runs its task file as the command itself, never as a "Read <file>" pointer', () => {
+  const root = fs.mkdtempSync(path.join(path.dirname(new URL(import.meta.url).pathname), '.tmp-shell-task-'));
+  try {
+    const file = path.join(root, 'task.md');
+    fs.writeFileSync(file, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi\n");
+    const fail = (message) => { throw new Error(message); };
+    const shell = resolveTask({ 'task-file': file, provider: 'shell', title: 'paper · new shell' }, { root, fail, usage: '' });
+    assert.equal(shell.task, "if [ -r '/x/termfleet.bash' ]; then exec bash --rcfile '/x/termfleet.bash' -i; else clear; fi");
+    assert.equal(shell.title, 'paper · new shell');
+    const agent = resolveTask({ 'task-file': file, provider: 'codex', title: 'paper · new codex' }, { root, fail, usage: '' });
+    assert.match(agent.task, /^Goal: paper · new codex\nFull instructions: Read /, 'agents keep the private-file pointer');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
