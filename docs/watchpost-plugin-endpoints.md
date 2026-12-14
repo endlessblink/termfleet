@@ -52,9 +52,9 @@ CORS is already open (`app.use(cors())`).
    `{ "statuses": [ { "value": "planned", "label": "מתוכנן", "open": true }, ... ] }`
    So the plugin never breaks on a new status (as `superseded` broke the screen on 8 Dec).
 
-## Auth for writes (phone via Tailscale, later the VPS)
+## Auth for writes (everywhere, localhost included)
 
-Writes (3, 4, the status change, question answer) accept `Authorization: Bearer <key>` when the caller is not localhost. Key made with the existing `watchpost-factory key add NAME`. TermFleet reads it only from its own file `~/.config/termfleet/watchpost-key`, and only when that file is `chmod 600`. It is never read from the shared `agent.env`, and it is passed to curl through stdin, never on the command line. Reads stay open on localhost/Tailscale as today.
+Every write made in Noam's name (3, 4, the status change, the question answer) must carry `Authorization: Bearer <key>` with the `termfleet` key, from every caller, localhost included. A write without it is refused (401). Known gap (10 Dec 2026): Watchpost checks the key on the decision answer and the task comment, but the status change (`POST /api/task/:id/status`) does not check it yet; that fix belongs to the AI factory project. TermFleet already sends the key on every write. Keys are made with the existing `watchpost-factory key add NAME`. TermFleet reads it only from its own file `~/.config/termfleet/watchpost-key`, and only when that file is `chmod 600`. It is never read from the shared `agent.env`, and it is passed to curl through stdin, never on the command line. Reads stay open on localhost/Tailscale. The plugin reads the key file on every call, so a new or changed key takes effect without a restart.
 
 ## How TermFleet calls these
 
