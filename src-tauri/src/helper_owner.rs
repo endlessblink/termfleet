@@ -1026,8 +1026,18 @@ sys.stderr.write('local fixture stderr only\n')
         let created=manager.start_scoped_process(&launch).unwrap();
         assert_eq!(manager.start_scoped_process(&launch).unwrap(),created);
         assert_eq!(manager.session_events().iter().filter(|event|event.id==request.target_pane_id&&event.kind=="spawned").count(),1);
-        let observed_receipt=manager.read_helper_creation(SpawnPreparedHelperRequest {version:1,authority_id:request.authority_id.clone(),
-            creation_request_id:request.creation_request_id.clone(),reservation_id:created.reservation_id.clone()}).unwrap();
+        // "scoped_observation_busy" is the read's transient answer while the stdout observer thread holds its lock
+        // (try_lock under the registry lock, never a wait); a caller asks again. Seen on the PC runner's loaded full
+        // run (14.12, 1 of 404) when the read landed while the observer was busy.
+        let read=SpawnPreparedHelperRequest {version:1,authority_id:request.authority_id.clone(),
+            creation_request_id:request.creation_request_id.clone(),reservation_id:created.reservation_id.clone()};
+        let busy_until=std::time::Instant::now()+std::time::Duration::from_secs(5);
+        let observed_receipt=loop{
+            match manager.read_helper_creation(read.clone()){
+                Err(error) if error=="scoped_observation_busy"&&std::time::Instant::now()<busy_until=>std::thread::sleep(std::time::Duration::from_millis(2)),
+                other=>break other.unwrap(),
+            }
+        };
         assert_eq!(observed_receipt.provider_observation.as_ref().unwrap()["session_id"],serde_json::Value::Null);
         assert_eq!(observed_receipt.provider_observation.as_ref().unwrap()["prompt_received"],"unknown");
         let observed=Path::new(&request.scope_policy.checkout).join("observed.json");
