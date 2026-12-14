@@ -605,7 +605,7 @@ export function PaneContextMenu({
         borderRadius: "var(--radius-md)",
         padding: 4,
         minWidth: 180,
-        zIndex: 1000,
+        zIndex: "var(--z-splash)",
         boxShadow: "var(--elev-menu)",
         animation: "workbench-popover-in var(--motion-med)",
       }}

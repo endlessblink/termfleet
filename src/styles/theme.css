@@ -121,6 +121,12 @@
   --elev-menu:   0 8px 24px rgba(0, 0, 0, 0.6);   /* popover/menu/palette: --surface-raised + 1px --border-strong */
   --elev-dialog: 0 16px 48px rgba(0, 0, 0, 0.6);  /* dialog: --surface-raised + 1px --border-strong + --scrim */
 
+  /* ---- Edges drawn as inset shadows (same values as the literals they replace) ---- */
+  --edge-selected: inset 2px 0 0 var(--accent-fill);   /* selected row: fill plus accent edge */
+  --edge-tab-active: inset 0 -2px 0 var(--accent);     /* active tab underline */
+  --hairline-start: inset 1px 0 0 var(--border-subtle);
+  --hairline-end: inset -1px 0 0 var(--border-subtle);
+
   /* ---- z-index scale ---- */
   --z-base: 0; --z-raised: 1; --z-sticky: 10; --z-rail: 20; --z-popover: 100;
   --z-menu: 200; --z-dialog: 300; --z-toast: 400; --z-tooltip: 500; --z-splash: 1000;

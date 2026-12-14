@@ -65,7 +65,7 @@
 .termfleet-board .excalidraw .Island {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: 6px;
 }
 

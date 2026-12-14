@@ -1,4 +1,5 @@
 import type { GridSnapshot } from "../lib/gridSnapshot";
+import { XTERM_THEME_FALLBACK } from "../lib/tokens";
 import type {
   TerminalActivitySummary,
   TerminalRuntimeStatus,
@@ -249,31 +250,32 @@ export function resolveCssToken(
 
 export function terminalThemeFromTokens(element: HTMLElement) {
   const styles = getComputedStyle(element);
+  const f = XTERM_THEME_FALLBACK;
   const color = (token: string, fallback: string) =>
     resolveCssToken(styles, token, fallback);
 
   return {
-    background: color("--terminal-bg", "#080c10"),
-    foreground: color("--terminal-fg", "#d8dee7"),
-    cursor: color("--terminal-cursor", "#c4ccd2"),
-    cursorAccent: color("--terminal-bg", "#080c10"),
-    selectionBackground: color("--terminal-selection-bg", "#2a3a50"),
-    selectionForeground: color("--terminal-selection-fg", "#f1f5f9"),
-    black: color("--terminal-ansi-black", "#0b0e12"),
-    red: color("--terminal-ansi-red", "#ef6f72"),
-    green: color("--terminal-ansi-green", "#7fc681"),
-    yellow: color("--terminal-ansi-yellow", "#dcb875"),
-    blue: color("--terminal-ansi-blue", "#6ea8fe"),
-    magenta: color("--terminal-ansi-magenta", "#ad8fcb"),
-    cyan: color("--terminal-ansi-cyan", "#7dbac3"),
-    white: color("--terminal-ansi-white", "#d8dee7"),
-    brightBlack: color("--terminal-ansi-bright-black", "#667383"),
-    brightRed: color("--terminal-ansi-bright-red", "#f48b8d"),
-    brightGreen: color("--terminal-ansi-bright-green", "#95d996"),
-    brightYellow: color("--terminal-ansi-bright-yellow", "#dcb875"),
-    brightBlue: color("--terminal-ansi-bright-blue", "#8bb9ff"),
-    brightMagenta: color("--terminal-ansi-bright-magenta", "#bea4d8"),
-    brightCyan: color("--terminal-ansi-bright-cyan", "#91cbd2"),
-    brightWhite: color("--terminal-ansi-bright-white", "#f1f5f9"),
+    background: color("--terminal-bg", f.background),
+    foreground: color("--terminal-fg", f.foreground),
+    cursor: color("--terminal-cursor", f.cursor),
+    cursorAccent: color("--terminal-bg", f.cursorAccent),
+    selectionBackground: color("--terminal-selection-bg", f.selectionBackground),
+    selectionForeground: color("--terminal-selection-fg", f.selectionForeground),
+    black: color("--terminal-ansi-black", f.black),
+    red: color("--terminal-ansi-red", f.red),
+    green: color("--terminal-ansi-green", f.green),
+    yellow: color("--terminal-ansi-yellow", f.yellow),
+    blue: color("--terminal-ansi-blue", f.blue),
+    magenta: color("--terminal-ansi-magenta", f.magenta),
+    cyan: color("--terminal-ansi-cyan", f.cyan),
+    white: color("--terminal-ansi-white", f.white),
+    brightBlack: color("--terminal-ansi-bright-black", f.brightBlack),
+    brightRed: color("--terminal-ansi-bright-red", f.brightRed),
+    brightGreen: color("--terminal-ansi-bright-green", f.brightGreen),
+    brightYellow: color("--terminal-ansi-bright-yellow", f.brightYellow),
+    brightBlue: color("--terminal-ansi-bright-blue", f.brightBlue),
+    brightMagenta: color("--terminal-ansi-bright-magenta", f.brightMagenta),
+    brightCyan: color("--terminal-ansi-bright-cyan", f.brightCyan),
+    brightWhite: color("--terminal-ansi-bright-white", f.brightWhite),
   };
 }

@@ -94,7 +94,7 @@ export const styles: Record<string, CSSProperties> = {
     gap: 1,
   },
   titleName: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 500,
     letterSpacing: 0,
     overflow: "hidden",
@@ -443,7 +443,7 @@ export const styles: Record<string, CSSProperties> = {
     position: "absolute",
     right: 6,
     top: "50%",
-    zIndex: 1,
+    zIndex: "var(--z-raised)",
     display: "flex",
     alignItems: "center",
     gap: 3,
@@ -884,7 +884,7 @@ export const styles: Record<string, CSSProperties> = {
   },
   contextMenu: {
     position: "fixed",
-    zIndex: 1000,
+    zIndex: "var(--z-splash)",
     width: 272,
     padding: 8,
     border: "1px solid var(--border-strong)",

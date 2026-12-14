@@ -348,7 +348,7 @@ export const styles: Record<string, CSSProperties> = {
   },
   menuRowActive: {
     background: "var(--surface-selected)",
-    boxShadow: "inset 2px 0 0 var(--accent-fill)",
+    boxShadow: "var(--edge-selected)",
     color: "var(--text-primary)",
   },
   emptyResult: {
@@ -410,7 +410,7 @@ export const styles: Record<string, CSSProperties> = {
     color: "var(--text-secondary)",
     fontSize: 11,
     minWidth: 0,
-    zIndex: 1,
+    zIndex: "var(--z-raised)",
   },
   context: {
     overflow: "hidden",

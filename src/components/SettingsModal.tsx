@@ -83,11 +83,11 @@ const iconBadgeStyle = {
   width: 32,
   height: 32,
   borderRadius: 8,
-  background: "var(--surface-sunken, #121214)",
-  border: "1px solid var(--border-subtle, #2a2a30)",
+  background: "var(--surface-sunken)",
+  border: "1px solid var(--border-subtle)",
   display: "grid",
   placeItems: "center",
-  color: "var(--text-secondary, #b0b0ba)",
+  color: "var(--text-secondary)",
   flexShrink: 0,
 } as const;
 
@@ -143,10 +143,10 @@ export function SettingsModal({
         key={plugin.id}
         data-testid={`plugin-row-${plugin.id}`}
         style={{
-          border: "1px solid var(--border-subtle, #2a2a2e)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           padding: "11px 13px",
-          background: "var(--surface-elevated, #1c1c20)",
+          background: "var(--surface-raised)",
           display: "grid",
           gap: 8,
         }}
@@ -155,17 +155,17 @@ export function SettingsModal({
           <div
             style={{
               ...iconBadgeStyle,
-              color: on ? "var(--accent-fill, #d97757)" : "var(--text-secondary, #7e7e88)",
+              color: on ? "var(--accent-fill)" : "var(--text-secondary)",
             }}
           >
             <PluginIcon size={16} aria-hidden="true" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 500 }}>{plugin.hebrewName}</div>
+            <div style={{ fontSize: 13, fontWeight: 500 }}>{plugin.hebrewName}</div>
             <div
               style={{
                 fontSize: 12,
-                color: "var(--text-secondary, #9a9aa2)",
+                color: "var(--text-secondary)",
                 marginTop: 2,
               }}
             >
@@ -184,9 +184,9 @@ export function SettingsModal({
               borderRadius: 999,
               border: on
                 ? "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))"
-                : "1px solid var(--border-subtle, #343430)",
-              background: on ? "var(--btn-primary-bg, #1a1917)" : "#232320",
-              color: on ? "var(--btn-primary-fg, #f0b49a)" : "#8f8e88",
+                : "1px solid var(--border-subtle)",
+              background: on ? "var(--btn-primary-bg)" : "var(--surface-selected)",
+              color: on ? "var(--btn-primary-fg)" : "var(--text-3)",
               fontSize: 12,
               fontWeight: 500,
               cursor: "pointer",
@@ -205,7 +205,7 @@ export function SettingsModal({
                   width: 6,
                   height: 6,
                   borderRadius: "50%",
-                  background: "var(--accent, #e8a283)",
+                  background: "var(--accent)",
                 }}
               />
             )}
@@ -220,9 +220,9 @@ export function SettingsModal({
               alignItems: "center",
               justifyContent: "space-between",
               paddingTop: 8,
-              borderTop: "1px dashed var(--border-subtle, #2c2c32)",
+              borderTop: "1px dashed var(--border-subtle)",
               fontSize: 12,
-              color: "var(--text-secondary, #b0b0b8)",
+              color: "var(--text-secondary)",
             }}
           >
             <span>
@@ -237,10 +237,10 @@ export function SettingsModal({
                 minWidth: 52,
                 height: 24,
                 borderRadius: 999,
-                border: "1px solid var(--border-subtle, #3a3a40)",
+                border: "1px solid var(--border-subtle)",
                 background: projectMasterPlanOn ? "#4e8a6b" : "#26262a",
                 color: projectMasterPlanOn ? "#f5f5f5" : "#9a9aa2",
-                fontSize: 11.5,
+                fontSize: 11,
                 cursor: "pointer",
                 padding: "0 9px",
               }}
@@ -276,10 +276,10 @@ export function SettingsModal({
         style={{
           width: "min(780px, 96vw)",
           height: "min(580px, 86vh)",
-          background: "var(--surface-panel, #161618)",
-          border: "1px solid var(--border-subtle, #2c2c30)",
+          background: "var(--surface-panel)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 14,
-          color: "var(--text-primary, #ececee)",
+          color: "var(--text-primary)",
           boxShadow: "0 24px 70px rgba(0, 0, 0, 0.6)",
           display: "grid",
           gridTemplateColumns: "204px 1fr",
@@ -289,8 +289,8 @@ export function SettingsModal({
         {/* Navigation column */}
         <aside
           style={{
-            background: "var(--surface-sunken, #121214)",
-            borderLeft: "1px solid var(--border-subtle, #26262a)",
+            background: "var(--surface-sunken)",
+            borderLeft: "1px solid var(--border-subtle)",
             padding: "16px 10px",
             display: "flex",
             flexDirection: "column",
@@ -303,12 +303,12 @@ export function SettingsModal({
               alignItems: "center",
               gap: 8,
               padding: "4px 10px 14px",
-              borderBottom: "1px solid var(--border-subtle, #222226)",
+              borderBottom: "1px solid var(--border-subtle)",
               marginBottom: 6,
             }}
           >
             <Settings size={16} aria-hidden="true" />
-            <span style={{ fontSize: 14.5, fontWeight: 500 }}>הגדרות</span>
+            <span style={{ fontSize: 14, fontWeight: 500 }}>הגדרות</span>
           </div>
 
           {TABS.map((tab) => {
@@ -331,11 +331,10 @@ export function SettingsModal({
                   padding: "9px 11px",
                   borderRadius: 8,
                   border: "1px solid",
-                  background: selected ? "var(--surface-elevated, #1d1c1a)" : "transparent",
+                  background: selected ? "var(--surface-raised)" : "transparent",
                   borderColor: selected ? "#35322e" : "transparent",
-                  boxShadow: selected ? "inset -2px 0 0 var(--accent, #e8a283)" : "none",
-                  color: selected ? "var(--text-primary, #f2f2f5)" : "var(--text-secondary, #9a9aa2)",
-                  outline: "none",
+                  boxShadow: selected ? "inset -2px 0 0 var(--accent)" : "none",
+                  color: selected ? "var(--text-primary)" : "var(--text-secondary)",
                   fontSize: 13,
                   fontWeight: selected ? 500 : 400,
                   cursor: "pointer",
@@ -363,17 +362,17 @@ export function SettingsModal({
               alignItems: "center",
               justifyContent: "space-between",
               padding: "16px 20px 12px",
-              borderBottom: "1px solid var(--border-subtle, #26262a)",
+              borderBottom: "1px solid var(--border-subtle)",
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 500 }}>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>
                 {TABS.find((t) => t.id === activeTab)?.label}
               </h2>
               <div
                 style={{
                   fontSize: 12,
-                  color: "var(--text-secondary, #9a9aa2)",
+                  color: "var(--text-secondary)",
                   marginTop: 2,
                 }}
               >
@@ -390,7 +389,7 @@ export function SettingsModal({
               style={{
                 background: "transparent",
                 border: "none",
-                color: "var(--text-secondary, #9a9aa2)",
+                color: "var(--text-secondary)",
                 cursor: "pointer",
                 padding: 6,
                 borderRadius: 8,
@@ -417,10 +416,10 @@ export function SettingsModal({
                 <div style={{ display: "grid", gap: 8 }}>
                   <div
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: 500,
-                      color: "var(--text-secondary, #8e8e98)",
-                      letterSpacing: "0.02em",
+                      color: "var(--text-secondary)",
+                      letterSpacing: 0,
                     }}
                   >
                     תצוגות בסרגל הצד
@@ -431,10 +430,10 @@ export function SettingsModal({
                 <div style={{ display: "grid", gap: 8 }}>
                   <div
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: 500,
-                      color: "var(--text-secondary, #8e8e98)",
-                      letterSpacing: "0.02em",
+                      color: "var(--text-secondary)",
+                      letterSpacing: 0,
                     }}
                   >
                     יכולות סוכנים ופוקוס
@@ -448,10 +447,10 @@ export function SettingsModal({
               <>
                 <div
                   style={{
-                    border: "1px solid var(--border-subtle, #2a2a2e)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 10,
                     padding: "12px 14px",
-                    background: "var(--surface-elevated, #1c1c20)",
+                    background: "var(--surface-raised)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -463,10 +462,10 @@ export function SettingsModal({
                       <ListFilter size={16} aria-hidden="true" />
                     </div>
                     <div>
-                      <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500 }}>
                         סידור רשימת הטרמינלים בסרגל
                       </div>
-                      <div style={{ fontSize: 12, color: "var(--text-secondary, #9a9aa2)", marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                         קיבוץ לפי פרויקטים או רשימה ידנית אחת
                       </div>
                     </div>
@@ -489,9 +488,9 @@ export function SettingsModal({
                             borderRadius: 8,
                             border: active
                               ? "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))"
-                              : "1px solid var(--border-subtle, #3a3a40)",
-                            background: active ? "var(--btn-primary-bg, #1a1917)" : "#242428",
-                            color: active ? "var(--btn-primary-fg, #f0b49a)" : "#c8c8d0",
+                              : "1px solid var(--border-subtle)",
+                            background: active ? "var(--btn-primary-bg)" : "var(--border-default)",
+                            color: active ? "var(--btn-primary-fg)" : "var(--terminal-cursor)",
                             fontSize: 12,
                             fontWeight: 500,
                             cursor: "pointer",
@@ -506,10 +505,10 @@ export function SettingsModal({
 
                 <div
                   style={{
-                    border: "1px solid var(--border-subtle, #2a2a2e)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 10,
                     padding: "12px 14px",
-                    background: "var(--surface-elevated, #1c1c20)",
+                    background: "var(--surface-raised)",
                     display: "grid",
                     gap: 10,
                   }}
@@ -519,10 +518,10 @@ export function SettingsModal({
                       <Globe size={16} aria-hidden="true" />
                     </div>
                     <div>
-                      <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500 }}>
                         כתובת תצוגה מקדימה (Preview URL)
                       </div>
-                      <div style={{ fontSize: 12, color: "var(--text-secondary, #9a9aa2)", marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                         הכתובת שתיפתח בלחיצה על כפתור התצוגה המקדימה
                       </div>
                     </div>
@@ -537,9 +536,9 @@ export function SettingsModal({
                       width: "100%",
                       padding: "8px 10px",
                       borderRadius: 8,
-                      border: "1px solid var(--border-subtle, #34343a)",
-                      background: "var(--surface-sunken, #121214)",
-                      color: "var(--text-primary, #ececee)",
+                      border: "1px solid var(--border-subtle)",
+                      background: "var(--surface-sunken)",
+                      color: "var(--text-primary)",
                       fontSize: 13,
                       boxSizing: "border-box",
                     }}
@@ -562,14 +561,14 @@ export function SettingsModal({
                         textAlign: "right",
                         border: "1px solid",
                         borderColor: selected
-                          ? "var(--accent-fill, #d97757)"
-                          : "var(--border-subtle, #2a2a2e)",
+                          ? "var(--accent-fill)"
+                          : "var(--border-subtle)",
                         borderRadius: 10,
                         padding: "12px 14px",
                         background: selected
                           ? "rgba(217, 119, 87, 0.1)"
-                          : "var(--surface-elevated, #1c1c20)",
-                        color: "var(--text-primary, #ececee)",
+                          : "var(--surface-raised)",
+                        color: "var(--text-primary)",
                         cursor: "pointer",
                         display: "flex",
                         alignItems: "center",
@@ -582,18 +581,18 @@ export function SettingsModal({
                           style={{
                             ...iconBadgeStyle,
                             color: selected
-                              ? "var(--accent-fill, #d97757)"
-                              : "var(--text-secondary, #9a9aa2)",
+                              ? "var(--accent-fill)"
+                              : "var(--text-secondary)",
                           }}
                         >
                           <OptIcon size={16} aria-hidden="true" />
                         </div>
                         <div>
-                          <div style={{ fontSize: 13.5, fontWeight: 500 }}>{opt.label}</div>
+                          <div style={{ fontSize: 13, fontWeight: 500 }}>{opt.label}</div>
                           <div
                             style={{
                               fontSize: 12,
-                              color: "var(--text-secondary, #9a9aa2)",
+                              color: "var(--text-secondary)",
                               marginTop: 2,
                             }}
                           >
@@ -603,10 +602,10 @@ export function SettingsModal({
                       </div>
                       <span
                         style={{
-                          fontSize: 11.5,
+                          fontSize: 11,
                           color: selected
-                            ? "var(--accent-fill, #d97757)"
-                            : "var(--text-secondary, #7a7a82)",
+                            ? "var(--accent-fill)"
+                            : "var(--text-secondary)",
                           fontWeight: 500,
                         }}
                       >
@@ -622,9 +621,9 @@ export function SettingsModal({
             {activeTab === "shortcuts" && (
               <div
                 style={{
-                  border: "1px solid var(--border-subtle, #2a2a2e)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 10,
-                  background: "var(--surface-elevated, #1c1c20)",
+                  background: "var(--surface-raised)",
                   overflow: "hidden",
                 }}
               >
@@ -636,7 +635,7 @@ export function SettingsModal({
                       alignItems: "center",
                       justifyContent: "space-between",
                       padding: "11px 14px",
-                      borderTop: idx === 0 ? "none" : "1px solid var(--border-subtle, #26262a)",
+                      borderTop: idx === 0 ? "none" : "1px solid var(--border-subtle)",
                       gap: 12,
                     }}
                   >
@@ -644,13 +643,13 @@ export function SettingsModal({
                     <kbd
                       dir="ltr"
                       style={{
-                        fontSize: 11.5,
-                        fontFamily: "var(--font-mono, monospace)",
+                        fontSize: 11,
+                        fontFamily: "var(--font-mono)",
                         padding: "3px 8px",
                         borderRadius: 6,
-                        background: "var(--surface-sunken, #121214)",
-                        border: "1px solid var(--border-subtle, #34343a)",
-                        color: "var(--text-primary, #ececee)",
+                        background: "var(--surface-sunken)",
+                        border: "1px solid var(--border-subtle)",
+                        color: "var(--text-primary)",
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -699,10 +698,10 @@ function AgyCommandSettingRow() {
   return (
     <div
       style={{
-        border: "1px solid var(--border-subtle, #2a2a2e)",
+        border: "1px solid var(--border-subtle)",
         borderRadius: 10,
         padding: "12px 14px",
-        background: "var(--surface-elevated, #1c1c20)",
+        background: "var(--surface-raised)",
         display: "flex",
         flexDirection: "column",
         gap: 8,
@@ -710,11 +709,11 @@ function AgyCommandSettingRow() {
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <label htmlFor="agy-launch-command" style={{ fontSize: 13.5, fontWeight: 500 }}>
+        <label htmlFor="agy-launch-command" style={{ fontSize: 13, fontWeight: 500 }}>
           פקודת הפעלה ל-AGY CLI
         </label>
         {status && (
-          <span style={{ fontSize: 11.5, color: "var(--accent-fill, #d97757)" }}>{status}</span>
+          <span style={{ fontSize: 11, color: "var(--accent-fill)" }}>{status}</span>
         )}
       </div>
       <div style={{ display: "flex", gap: 8 }}>
@@ -729,11 +728,11 @@ function AgyCommandSettingRow() {
             flex: 1,
             padding: "8px 10px",
             borderRadius: 8,
-            border: "1px solid var(--border-subtle, #34343a)",
-            background: "var(--surface-sunken, #121214)",
-            color: "var(--text-primary, #ececee)",
-            fontFamily: "var(--font-mono, monospace)",
-            fontSize: 12.5,
+            border: "1px solid var(--border-subtle)",
+            background: "var(--surface-sunken)",
+            color: "var(--text-primary)",
+            fontFamily: "var(--font-mono)",
+            fontSize: 12,
           }}
         />
         <button
@@ -742,10 +741,10 @@ function AgyCommandSettingRow() {
           style={{
             padding: "8px 14px",
             borderRadius: 8,
-            border: "1px solid var(--accent-fill, #d97757)",
+            border: "1px solid var(--accent-fill)",
             background: "rgba(217, 119, 87, 0.14)",
-            color: "var(--text-primary, #ececee)",
-            fontSize: 12.5,
+            color: "var(--text-primary)",
+            fontSize: 12,
             fontWeight: 500,
             cursor: "pointer",
           }}
@@ -753,7 +752,7 @@ function AgyCommandSettingRow() {
           שמור
         </button>
       </div>
-      <div style={{ fontSize: 11.5, color: "var(--text-secondary, #9a9aa2)" }}>
+      <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
         ברירת מחדל: <code dir="ltr">{getProviderCommand("agy", {})}</code> · נשמר ב-
         <code dir="ltr">~/.config/termfleet/providers.json</code>
       </div>

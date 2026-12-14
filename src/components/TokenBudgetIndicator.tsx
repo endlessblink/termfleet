@@ -177,7 +177,7 @@ export function TokenBudgetIndicator({
               position: "fixed",
               left: detailsPosition.left,
               top: detailsPosition.top,
-              zIndex: 1000,
+              zIndex: "var(--z-splash)",
               width: "min(320px, calc(100vw - 16px))",
               display: "grid",
               gap: 7,

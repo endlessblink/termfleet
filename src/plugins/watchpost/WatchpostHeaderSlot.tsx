@@ -37,7 +37,7 @@ export default function WatchpostHeaderSlot() {
         {pending > 0 && (
           <span data-testid="wp-header-badge" style={{
             position: "absolute", top: 1, insetInlineEnd: 1, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 7,
-            background: "var(--accent-fill)", color: "#140c08", fontSize: 10, lineHeight: "14px", fontWeight: 500, textAlign: "center",
+            background: "var(--accent-fill)", color: "#140c08", fontSize: 11, lineHeight: "14px", fontWeight: 500, textAlign: "center",
           }}>{pending}</span>
         )}
       </button>

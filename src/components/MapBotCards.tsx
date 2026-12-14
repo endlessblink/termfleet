@@ -105,10 +105,10 @@ export function BotCardView({ card, now, onOpen }: { card: BotCard; now: number;
     >
       <span dir="ltr" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flex: "none", background: DOT[card.kind] }} />
-        <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: idle ? "var(--text-secondary)" : undefined }}>{card.name}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: idle ? "var(--text-secondary)" : undefined }}>{card.name}</span>
         <span style={{ fontSize: 12, color: needsYou ? "var(--accent-fill)" : "var(--text-tertiary)", whiteSpace: "nowrap" }}>{meta}</span>
       </span>
-      <span dir="rtl" style={{ fontSize: 15, lineHeight: 1.4, color: idle ? "var(--text-secondary)" : undefined, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cardLine(card, now)}</span>
+      <span dir="rtl" style={{ fontSize: 14, lineHeight: 1.4, color: idle ? "var(--text-secondary)" : undefined, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cardLine(card, now)}</span>
       {card.kind === "working" && card.steps > 0 && (
         <span aria-hidden="true" style={{ display: "flex", gap: 4, width: "100%" }}>
           {[0, 1, 2].map((i) => <span key={i} style={{ flex: 1, height: 3, borderRadius: 2, background: i < filled ? "var(--accent-success)" : "var(--border-default)" }} />)}
