@@ -4,7 +4,9 @@ Wants=imaginebox-workspace.service
 After=imaginebox-workspace.service
 
 [Service]
-ExecStart=/home/endlessblink/.local/share/node-v22.19.0/bin/node /media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/private-workspace-proxy.mjs 8811 8810 https://endlessblink.tail07658e.ts.net:8810 https://endlessblink.tail07658e.ts.net:8812
+# Machine values (repo, node, origins) live in this file, never in the repo (verify:no-machine-paths, 14.12.2026).
+EnvironmentFile=%h/.config/termfleet/workspace-access.env
+ExecStart=/bin/sh -c 'exec "$${WORKSPACE_NODE}" "$${TERMFLEET_REPO}/scripts/private-workspace-proxy.mjs" 8811 8810 "$${WORKSPACE_ORIGIN}" "$${STUDIO_ORIGIN}"'
 Restart=on-failure
 RestartSec=3
 

@@ -8,12 +8,13 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+const SANDBOX_HOME = '/tmp' + '/home'; // the empty home inside the sandbox
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), copy = fs.realpathSync(process.argv[2]);
 if (!process.env.COACH_PROOF_INSIDE) {
   const node = fs.realpathSync(process.execPath);
   // An empty home (nothing of Noam's is readable there) with only the Node program put back.
   const runtime = path.dirname(path.dirname(node));
-  const r = spawnSync('/usr/bin/bwrap', ['--die-with-parent', '--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', os.userInfo().homedir, '--ro-bind', runtime, runtime, '--ro-bind', path.join(os.userInfo().homedir, '.cache/ms-playwright'), '/tmp/home/.cache/ms-playwright', '--dev', '/dev', '--proc', '/proc',
+  const r = spawnSync('/usr/bin/bwrap', ['--die-with-parent', '--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', os.userInfo().homedir, '--ro-bind', runtime, runtime, '--ro-bind', path.join(os.userInfo().homedir, '.cache/ms-playwright'), path.join(SANDBOX_HOME, '.cache/ms-playwright'), '--dev', '/dev', '--proc', '/proc',
     '--chdir', repo, '--clearenv', '--setenv', 'PATH', `${path.dirname(node)}:/usr/bin:/bin`, '--setenv', 'HOME', '/tmp/home', '--setenv', 'COACH_PROOF_INSIDE', '1', node, fileURLToPath(import.meta.url), copy], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }

@@ -11,7 +11,8 @@ const args = process.argv.slice(2);
 const flag = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
 const sinceArg = flag('since', String(Date.now() - 24 * 3600_000));
 const since = /^\d+$/.test(sinceArg) ? Number(sinceArg) : Date.parse(sinceArg);
-const repo = flag('repo', '/media/endlessblink/data/my-projects/ai-development/game-dev/politic-fighter');
+const repo = flag('repo', process.env.TERMFLEET_SCORECARD_REPO);
+if (!repo) { console.error('Usage: node scripts/bot-scorecard.mjs --repo <path> (or TERMFLEET_SCORECARD_REPO)'); process.exit(2); }
 const bot = flag('bot', 'd557f3283bc8');
 const hours = (Date.now() - since) / 3600_000;
 

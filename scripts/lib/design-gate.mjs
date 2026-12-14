@@ -6,10 +6,11 @@ import { relativeLinks } from '../build-mockup.mjs';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { mainRepo } from './main-repo.mjs';
 
 export const MARKER = process.env.TERMFLEET_DESIGN_MARKER || path.join(homedir(), '.local/share/termfleet/design-skill.json');
 export const MAX_AGE_MS = 4 * 60 * 60_000;
-const REPO = process.env.TERMFLEET_PLAN_REPO || '/media/endlessblink/data/my-projects/ai-development/devops/termfleet';
+const REPO = process.env.TERMFLEET_PLAN_REPO || mainRepo();
 
 const DESIGN_FILE = [
   /\.(css|scss|sass|less|html?|svg|pen|fig)$/i,

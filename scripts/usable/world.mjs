@@ -90,7 +90,7 @@ export async function startWorld({ stuckHelpers = 0, daemonDown = false, keep = 
   // folder-trust screen (text taken from his real startup log when there is one).
   const socket = path.join(base, 'd.sock');
   const paneIds = ['terminal-00dd1813-bf2d-4261-9718-d0ef6b3fa3f9-99a906e0-fa20-4537-a451-a6930b2372a4', 'terminal-2cc88142-247e-4cbf-8fbe-43e212c8ceaf-25ca2919-1205-41ea-94a3-0276a0823cfa'].slice(0, stuckHelpers);
-  let trustScreen = '> You are in /home/dev/project\n\n  Do you trust the contents of this directory?\n\n  Trust this folder?\n\n› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  Press enter to continue';
+  let trustScreen = '> You are in /home/user/project\n\n  Do you trust the contents of this directory?\n\n  Trust this folder?\n\n› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  Press enter to continue';
   try {
     const rows = fs.readFileSync(path.join(REAL_CONFIG, 'startup-watch.jsonl'), 'utf8').trim().split('\n').map((l) => { try { return JSON.parse(l); } catch { return {}; } });
     const seen = rows.filter((r) => r.provider === 'codex' && /Trust this folder/.test(r.screen || '')).at(-1);
