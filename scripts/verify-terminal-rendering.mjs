@@ -12,10 +12,13 @@ const flattenSource = (text) => text.replace(/\s+/g, " ");
 const readSource = (path) => flattenSource(readFileSync(join(root, path), "utf8"));
 const readRawSource = (path) => readFileSync(join(root, path), "utf8");
 
-const terminal = readSource("src/components/Terminal.tsx");
+// A component and the files its pieces were extracted into (S2.113: terminal helpers, the sidebar's sessions panel and
+// menus) are checked as one source, so a move between them keeps every assertion instead of turning it red.
+const readSources = (...paths) => paths.map(readSource).join(" ");
+const terminal = readSources("src/components/Terminal.tsx", "src/components/terminalHelpers.ts", "src/components/terminalPureHelpers.ts");
 const splitPane = readSource("src/components/SplitPane.tsx");
 const header = readSource("src/components/WorkbenchHeader.tsx");
-const sidebar = readSource("src/components/WorkbenchSidebar.tsx");
+const sidebar = readSources("src/components/WorkbenchSidebar.tsx", "src/components/WorkbenchSidebarSessions.tsx", "src/components/WorkbenchSidebarMenus.tsx");
 const globalCss = readSource("src/styles/global.css");
 const themeCss = readSource("src/styles/theme.css");
 const pty = readSource("src-tauri/src/pty.rs");
