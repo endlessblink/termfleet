@@ -3,10 +3,10 @@
   "kind": "installed-hook-synthetic-trial",
   "privateTranscriptsRead": false,
   "runtimeLedgerChanged": false,
-  "executableTarget": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-asks.mjs",
+  "executableTarget": "<repo>/scripts/termfleet-asks.mjs",
   "sourceSha256": "16d14e70e6e15985a7132da91eb4311e9f384505b0740ab8a78aa1bc2603ead9",
   "result": "1/2 done,1open; original answered record unchanged",
-  "fixtureDirectory": "/media/endlessblink/data/.dev-tmp/endlessblink/termfleet-installed-asks-g6Bn9l",
+  "fixtureDirectory": "<data-drive>/.dev-tmp/endlessblink/termfleet-installed-asks-g6Bn9l",
   "exitCode": 0,
   "scope": "Installed hook entrypoint and real file-backed request projection; synthetic conversation, not original-request acceptance."
 }

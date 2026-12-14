@@ -1,6 +1,6 @@
 # Prompt for the next agent: make TermFleet/TermControl trustworthy enough to be Noam's daily driver
 
-You are continuing work in /media/endlessblink/data/my-projects/ai-development/devops/termfleet (branch main). Everything of the previous agent is committed except possibly docs/regression-matrix.md (not theirs; never `git add` it). NEVER push to GitHub. Never `git stash pop`. Untracked noise (.backups/ .worktrees/ live.json etc.) is never committed.
+You are continuing work in <repo> (branch main). Everything of the previous agent is committed except possibly docs/regression-matrix.md (not theirs; never `git add` it). NEVER push to GitHub. Never `git stash pop`. Untracked noise (.backups/ .worktrees/ live.json etc.) is never committed.
 
 ## Noam's order (his words, 3-4 Nov 2026)
 - "have wayyyy too many tasks in review + how reliable is termfleet? can I go back to using it as a daily driver? do a deep review e2e"
@@ -17,7 +17,7 @@ Noam can use TermFleet (terminals) and TermControl (chat and bots) every day. Do
 - Replies to him: 1-3 plain sentences, no paths, no code, no ids, no tables unless he asks. He has ADHD: decide for him. Every question only through AskUserQuestion with at most 2 options and links when he must choose between things he cannot see. Never ask him to run or test anything; you run checks yourself.
 - Hooks you will meet: plan driver (blocks stopping while plan tasks are open; pause with `node scripts/termfleet-plan.mjs pause "<why>"` only for a real decision/real-time wait), claim gate (a final message saying fixed/live/passes needs that turn's proof: show test output "# pass N", ship output "Live:", service check), asks hook (mark every request `termfleet-asks done|ready|partial|answered <n> "<proof>"`; evidence must include a path or link), no-patch gate (before editing code: `node scripts/termfleet-plan.mjs cause "<rule that failed>" "<rule it now changes>" --test <file>` then `termfleet-sure "1. Root cause ... 2. Confidence: HIGH ..."`), design gate (visible changes need a mockup he approves), no-trial gate (no "try it yourself" wording).
 - Never take over his screen: headless only (playwright headless, xvfb-run). Ask before stopping any process or moving any record. Do not hand over or spawn successors unless he asks.
-- Ship command (restarts only the chat bridge, about 2 s, terminals untouched): `TF_FAKE_AI_BIN=/media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/fakebin node scripts/ship-safe.mjs <regression test files>`. The tree must be clean of tracked changes first. It is flaky under load (load average was ~8): rerun up to 3 times; read the output, do not pipe through tail and ignore the exit code.
+- Ship command (restarts only the chat bridge, about 2 s, terminals untouched): `TF_FAKE_AI_BIN=<data-drive>/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/fakebin node scripts/ship-safe.mjs <regression test files>`. The tree must be clean of tracked changes first. It is flaky under load (load average was ~8): rerun up to 3 times; read the output, do not pipe through tail and ignore the exit code.
 - Shell notes: inline `python3 -c`, `node -e` and `sleep N && ...` are blocked; write scripts into your scratchpad and run them; use run_in_background loops for waiting.
 - "Fixed" only when his real chat shows it (`node scripts/seen-proof.mjs`, scorecard `node scripts/real-reply-quality.mjs --since "<time>"`); until then say "shipped, not yet seen".
 
@@ -49,4 +49,4 @@ Noam can use TermFleet (terminals) and TermControl (chat and bots) every day. Do
 6. After a full day of the scorecard being clean and phone taps showing in phone-usage.jsonl, report to Noam in two sentences whether he can use it daily; ask (AskUserQuestion) for his OK on: replacing the terminal keeper, the TokenEconomizer trust tap (S2.9), using the new chat for a day (S1.7), re-running the Desk request, and moving the pending delivery file aside.
 
 ## First commands
-`cd /media/endlessblink/data/my-projects/ai-development/devops/termfleet && git log --oneline -8 && node scripts/termfleet-plan.mjs list | head -8 && node scripts/proof-sweep.mjs --days 1`
+`cd <repo> && git log --oneline -8 && node scripts/termfleet-plan.mjs list | head -8 && node scripts/proof-sweep.mjs --days 1`

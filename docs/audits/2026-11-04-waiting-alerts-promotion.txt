@@ -1,4 +1,4 @@
-Release already built: /home/endlessblink/.cache/termfleet/releases/unify-0d3cf76627
+Release already built: ~/.cache/termfleet/releases/unify-0d3cf76627
 Private smoke check passed.
-Live: /home/endlessblink/.cache/termfleet/releases/unify-0d3cf76627
+Live: ~/.cache/termfleet/releases/unify-0d3cf76627
 Undo: node scripts/tf-release.mjs rollback --yes (restores unify-163f13077c)

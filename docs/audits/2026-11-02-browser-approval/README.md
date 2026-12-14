@@ -71,7 +71,7 @@ button, genuine owner click and read-only result are not delivered.
   SHA-256 `598de98f80149432a27b19ca13df4ff58e0db78f9ae538532840c18984fc2a30`.
 - Native user-bus read-back at approximately 19:52 IST identifies the running
   `termcontrol.service` as PID 1559354, started 19:48:27 IST, loading
-  `/home/endlessblink/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
+  `~/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
   An earlier observation was PID 1475725. This investigator did not restart it.
 - Source and frozen-release `termcontrol/bridge/bots.mjs` have identical SHA-256
   `8080118246cdfa374ad984ffba0c264387e7eb269887e703a571a7b86329e755`.

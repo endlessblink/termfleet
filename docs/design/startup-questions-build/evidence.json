@@ -1,8 +1,8 @@
 {
   "kind": "isolated-component-preview",
   "generated": "2026-11-28T22:39:53.995Z",
-  "approvedSource": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/design/parallel-agents-2026-11-29",
-  "localFonts": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.worktrees/start-questions/node_modules/@fontsource/rubik/files",
+  "approvedSource": "<repo>/docs/design/parallel-agents-2026-11-29",
+  "localFonts": "<repo>/.worktrees/start-questions/node_modules/@fontsource/rubik/files",
   "externalRequests": "blocked",
   "files": [
     {

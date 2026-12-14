@@ -631,7 +631,7 @@ Owner answered the exact reviewed-release button with "Approve this reviewed
 bridge restart". Clean source222c2549234a0a2b492a044bfac64315da266c42 remained
 unchanged. Normal durable immutable ship passed confined startup and restarted
 only the bridge (`05d7f6cbf26ade0f`). Installed path is
-`/home/endlessblink/.cache/termfleet/releases/unify-222c254923`.
+`~/.cache/termfleet/releases/unify-222c254923`.
 
 Authenticated normal-loopback memory-session metadata confirms loaded
 PID3751083 at2026-11-04T19:05:27.623Z and exact source fingerprint
@@ -664,7 +664,7 @@ full requested result-delivery behavior not yet proven**. Approval gate satisfie
 
 Owner button approved this exact revision; installed d5d0b7af at19:32:50.848Z
 on4November (21:32:50 local), PID4148607. Durable release
-/home/endlessblink/.cache/termfleet/releases/unify-d5d0b7af8c, ship7d6c25b24501f089.
+~/.cache/termfleet/releases/unify-d5d0b7af8c, ship7d6c25b24501f089.
 Authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180,
 served assets and original data binding match. Three retained-operation digests
 remain unchanged; global legacy hold stays. Doctor passes. Desktop/keeper

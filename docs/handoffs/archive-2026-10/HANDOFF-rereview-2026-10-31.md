@@ -24,7 +24,7 @@ You are the main agent on TermFleet/TermControl (Noam's mandate 2026-10-30: "you
 - Fix the base, not symptoms; no new guards on top. Say "not done" in the first sentence when it is not.
 - Replies to Noam: 1-3 plain sentences, no jargon or paths.
 
-First command: `cd /media/endlessblink/data/my-projects/ai-development/devops/termfleet && sed -n '/## Re-review mandate/,$p' GOAL.md`
+First command: `cd <repo> && sed -n '/## Re-review mandate/,$p' GOAL.md`
 
 ## New case from Noam 10:01 (health-coach_dev screenshot)
 Two hand-offs to the claude-and-conquer terminal "תיקון תכנון אוכל" (cfb49027) came back "NOT delivered / no turn started", then the bot started a second agent and posted a "concurrency alert" because cfb49027 then appeared working; the bot finally answered it cannot count the animations because the audit file in its reminder is missing. Investigate delivery to that pane (is it stuck at a prompt or input box? why "idle" in the list but "working" in its status file?) as part of the re-review.

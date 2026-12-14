@@ -6,7 +6,7 @@ A private restart test accidentally used the default owner-words receipt store i
 
 ## Exact inspection scope
 
-- File: `/home/endlessblink/.config/termcontrol/owner-words.jsonl` only.
+- File: `~/.config/termcontrol/owner-words.jsonl` only.
 - Match timestamp at or after `2026-12-01T23:07:50.536Z` and before `2026-12-01T23:14:00Z`, plus either bot name `Recovery probe` / exact text `Calculate six times seven.` (three entries), or bot name `Deadcancelled` or `Deadblocked` / exact text `hello` (one each).
 - Expect exactly five matching synthetic entries. Stop if the count, shape, or identity is ambiguous. The additional suite's archive was written at `2026-12-01T23:10:55.972Z` after 28.98 seconds; its fixture source confirms the two owner sends.
 - Report only their IDs, bot IDs, timestamps, and count. Never output other conversation text, signatures, or the signing key. Never access `owner-words.key`.
@@ -24,5 +24,5 @@ The lean-ctx file-access guard refused direct access within the protected TermCo
 Exact-file grant requested:
 
 ```bash
-lean-ctx allow-path /home/endlessblink/.config/termcontrol/owner-words.jsonl
+lean-ctx allow-path ~/.config/termcontrol/owner-words.jsonl
 ```

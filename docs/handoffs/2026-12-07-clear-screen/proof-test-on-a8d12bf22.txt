@@ -4,7 +4,7 @@ not ok 1 - the cleared-at mark is kept with the chat's view state, shown in the 
   ---
   duration_ms: 0.851933
   type: 'test'
-  location: '/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:20:1'
+  location: '<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:20:1'
   failureType: 'testCodeFailure'
   error: 'the bridge keeps a per-chat "cleared at" mark (bot-screen-clear.mjs)'
   code: 'ERR_ASSERTION'
@@ -13,7 +13,7 @@ not ok 1 - the cleared-at mark is kept with the chat's view state, shown in the 
   actual: false
   operator: '=='
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:21:10)
+    TestContext.<anonymous> (file://<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:21:10)
     Test.runInAsyncScope (node:async_hooks:214:14)
     Test.run (node:internal/test_runner/test:1047:25)
     Test.start (node:internal/test_runner/test:944:17)
@@ -24,7 +24,7 @@ not ok 2 - the screen shows only what came after the mark, but open questions ar
   ---
   duration_ms: 0.175808
   type: 'test'
-  location: '/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:45:1'
+  location: '<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:45:1'
   failureType: 'testCodeFailure'
   error: 'the chat screen has its own clear-screen module (app/clear-screen.mjs)'
   code: 'ERR_ASSERTION'
@@ -33,7 +33,7 @@ not ok 2 - the screen shows only what came after the mark, but open questions ar
   actual: false
   operator: '=='
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:46:10)
+    TestContext.<anonymous> (file://<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:46:10)
     Test.runInAsyncScope (node:async_hooks:214:14)
     Test.run (node:internal/test_runner/test:1047:25)
     Test.processPendingSubtests (node:internal/test_runner/test:744:18)
@@ -46,7 +46,7 @@ not ok 3 - the row is the first in the bot menu, alone above a divider, and the 
   ---
   duration_ms: 0.361383
   type: 'test'
-  location: '/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:61:1'
+  location: '<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:61:1'
   failureType: 'testCodeFailure'
   error: 'the ⋯ menu draws the "לנקות את המסך" row'
   code: 'ERR_ASSERTION'
@@ -55,7 +55,7 @@ not ok 3 - the row is the first in the bot menu, alone above a divider, and the 
   actual: false
   operator: '=='
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:63:10)
+    TestContext.<anonymous> (file://<repo>/.claude/worktrees/drive-freeze/termcontrol/test/clear-screen.test.mjs:63:10)
     Test.runInAsyncScope (node:async_hooks:214:14)
     Test.run (node:internal/test_runner/test:1047:25)
     Test.processPendingSubtests (node:internal/test_runner/test:744:18)

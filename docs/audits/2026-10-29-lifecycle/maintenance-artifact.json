@@ -1,7 +1,7 @@
 {
   "sourceRevision": "830c81496118de405f763ae436af7788b3f0c775",
   "sourceSha256": "a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
-  "artifact": "/media/endlessblink/data/.dev-tmp/endlessblink/termfleet-audit-maintenance/a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
+  "artifact": "<data-drive>/.dev-tmp/endlessblink/termfleet-audit-maintenance/a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
   "files": {
     "start.mjs": "f937e360eaee4a682f7ad1211b05c1c5558edb4926a6be06be6a6c051f8fa3b3",
     "startup-maintenance.mjs": "e2fedf9176ef4b40f89c9540de0e8a2517bf1631e2631c7f84204d65c71d15cf",

@@ -4,7 +4,7 @@ Status: in_progress. Artifact03 is installed; the complete request-to-result wor
 
 ## Reviewed artifact and prior attempts
 
-Installed artifact: `/home/endlessblink/.cache/termfleet/releases/request-workflow-20261030-03`. Manifest SHA256: `56115c703a7d44a205e21a15028aecb6d82bfc3ec0c19680b26a5e84d54ac6f6`. Source digest: `bd272a2742d7f8ca257ca0b0a2e943694e31cd56a8ac0478257baee2b761266f`.
+Installed artifact: `~/.cache/termfleet/releases/request-workflow-20261030-03`. Manifest SHA256: `56115c703a7d44a205e21a15028aecb6d82bfc3ec0c19680b26a5e84d54ac6f6`. Source digest: `bd272a2742d7f8ca257ca0b0a2e943694e31cd56a8ac0478257baee2b761266f`.
 
 This is a frozen snapshot of the isolated candidate, including its tracked changes and validated static relative-import closure. It excludes unrelated unsafe canonical dirty runtime changes. Its database directory links to the exact canonical live database inode, rather than being copied or recreated. Shared canonical node_modules remain external and mutable: source, package-manifest and native-binding hashes were independently verified, and must be checked again before future activation. Current served UI is retained explicitly through canonical `TC_APP_DIR`; artifact03's baseline index.html differs. Root UI visual review remains pending.
 
@@ -29,7 +29,7 @@ There is no automatic rollback to an older operational source. Artifact02 has a 
 Before another activation, verify artifact03's existing snapshot and the current protected state using the installed project's approved host context:
 
 ```bash
-node docs/audits/2026-10-30-e2e/verify-release.mjs /home/endlessblink/.cache/termfleet/releases/request-workflow-20261030-03 56115c703a7d44a205e21a15028aecb6d82bfc3ec0c19680b26a5e84d54ac6f6
+node docs/audits/2026-10-30-e2e/verify-release.mjs ~/.cache/termfleet/releases/request-workflow-20261030-03 56115c703a7d44a205e21a15028aecb6d82bfc3ec0c19680b26a5e84d54ac6f6
 systemctl --user show termcontrol.service --property=MainPID --property=ExecStart --property=TimeoutStopUSec --property=SendSIGKILL
 ```
 

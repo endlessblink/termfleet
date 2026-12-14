@@ -441,7 +441,7 @@ clear its markers. New arrivals/differences require review, not deletion/replay.
 ```bash
 export XDG_RUNTIME_DIR=/run/user/1000
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
-cd /media/endlessblink/data/my-projects/ai-development/devops/termfleet
+cd <repo>
 git status --short
 git rev-parse HEAD
 node /tmp/termfleet-maintenance-review.mjs
@@ -458,7 +458,7 @@ must be reviewed and retained; do not overwrite them or assume they are ours.
 python3 - <<'PY'
 import os,pathlib
 files={
- pathlib.Path('/home/endlessblink/.config/termcontrol/automatic-actions.paused'):
+ pathlib.Path('~/.config/termcontrol/automatic-actions.paused'):
  b'{"version":1,"kind":"maintenance-review"}\n',
  pathlib.Path('/run/user/1000/systemd/user/termcontrol.service.d/90-reviewed-question-maintenance.conf'):
  b'[Service]\nTimeoutStopSec=infinity\nSendSIGKILL=no\n'

@@ -13,20 +13,20 @@
     "buildId": "1:1795988201710",
     "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/termfleet-daemon-prestart-36178.service",
     "message": "External terminal daemon is reachable.",
-    "executable": "/home/endlessblink/.local/share/termfleet/releases/9902cb206d72-7dca81348e2f-c693c5cc65ca-eea2fd87a10a/termfleet",
-    "installedExecutable": "/home/endlessblink/.local/share/termfleet/releases/530ef53bcec1-f5ad24c09b4b-af4b3677f148-eea2fd87a10a/termfleet"
+    "executable": "~/.local/share/termfleet/releases/9902cb206d72-7dca81348e2f-c693c5cc65ca-eea2fd87a10a/termfleet",
+    "installedExecutable": "~/.local/share/termfleet/releases/530ef53bcec1-f5ad24c09b4b-af4b3677f148-eea2fd87a10a/termfleet"
   },
   "liveSessionCount": 8,
   "sessions": [
     {
       "id": "terminal-1aed07c4-755e-490f-b2e5-893d4fbb3936-e2bcb5ae-bbe8-4e96-9386-2113a62bdfd4",
       "pid": 2856581,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "initialCwd": "<repo>",
       "runtimeRunId": "7c839f6a-27cf-4062-ae35-37898f6ff615",
       "managedAgentProvider": null,
       "subscriberCount": 4,
       "projectLabel": "termfleet",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "processCwd": "<repo>",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -36,7 +36,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-072bbb68.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-072bbb68.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -80,12 +80,12 @@
     {
       "id": "terminal-70573193-f255-46b0-a5ca-cf29c49e1f75-95a4d424-c6ab-4ceb-a402-c82eb37b88d5",
       "pid": 3120228,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "initialCwd": "<repo>",
       "runtimeRunId": "5621536f-b435-4740-a103-f4247f1a5213",
       "managedAgentProvider": null,
       "subscriberCount": 1,
       "projectLabel": "termfleet",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "processCwd": "<repo>",
       "recoveryMetadata": {
         "recoveryKind": "agent-terminal",
         "provider": "codex",
@@ -95,7 +95,7 @@
         "launchedAsRegularTerminal": true
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-cfc5e547.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-cfc5e547.json",
         "exists": true,
         "exactPaneMatch": true,
         "paneId": "terminal-70573193-f255-46b0-a5ca-cf29c49e1f75-95a4d424-c6ab-4ceb-a402-c82eb37b88d5",
@@ -463,12 +463,12 @@
     {
       "id": "terminal-0f8acc3f-18ad-4751-9727-b6ce737fc1a5-258c8075-a249-4c18-8df7-2a6f204748ad",
       "pid": 2987852,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "initialCwd": "<repo>",
       "runtimeRunId": "7587b503-9cfc-47f8-ae75-ef6a3a2c001a",
       "managedAgentProvider": null,
       "subscriberCount": 2,
       "projectLabel": "termfleet",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/eat-train-repeat",
+      "processCwd": "<projects>/bots+automation/eat-train-repeat",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -478,7 +478,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-623a741a.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-623a741a.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -522,12 +522,12 @@
     {
       "id": "terminal-b7fa090c-89a3-4048-a2a7-9edffa2d1d90-8f9b9995-e015-4ced-960d-3a418f11e0b0",
       "pid": 2890627,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "initialCwd": "<projects>/bots+automation/desk",
       "runtimeRunId": "1bc908ca-02d7-477d-863d-1414115957aa",
       "managedAgentProvider": null,
       "subscriberCount": 0,
       "projectLabel": "desk",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "processCwd": "<projects>/bots+automation/desk",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -537,7 +537,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-19b12e37.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-19b12e37.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -581,12 +581,12 @@
     {
       "id": "terminal-1af1a410-e297-4cae-93db-ca565437c524-380c61ce-efad-4c5d-bf9d-d2a2c458cd1d",
       "pid": 3940867,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development",
+      "initialCwd": "<projects>",
       "runtimeRunId": "45396d77-e2dd-42e0-9bfc-9a0f8689e9f8",
       "managedAgentProvider": null,
       "subscriberCount": 0,
       "projectLabel": "ai-development",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/productivity/master-plan",
+      "processCwd": "<projects>/productivity/master-plan",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -596,7 +596,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-a9a36c0f.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-a9a36c0f.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -640,12 +640,12 @@
     {
       "id": "terminal-796ce43a-f306-4915-a664-b4cac45942a6-8c89ad05-3863-44c0-8ad5-244c217a59ae",
       "pid": 2997747,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/eat-train-repeat",
+      "initialCwd": "<projects>/bots+automation/eat-train-repeat",
       "runtimeRunId": "00b2e4f0-da18-4618-9ac2-c621baef388f",
       "managedAgentProvider": null,
       "subscriberCount": 4,
       "projectLabel": "eat-train-repeat",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox",
+      "processCwd": "<projects>/app-plugins/blender/imaginebox",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -655,7 +655,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-1db2ea41.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-1db2ea41.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -699,12 +699,12 @@
     {
       "id": "terminal-08bf1bac-d7cc-4119-a355-93b35124a9b0-b2b5c629-8978-4225-bc7e-b6e37df86aa8",
       "pid": 2657419,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development",
+      "initialCwd": "<projects>",
       "runtimeRunId": "8043b25e-2857-4e0c-afe0-3d8bca282313",
       "managedAgentProvider": null,
       "subscriberCount": 7,
       "projectLabel": "ai-development",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "processCwd": "<projects>/bots+automation/desk",
       "recoveryMetadata": {
         "recoveryKind": null,
         "provider": null,
@@ -714,7 +714,7 @@
         "launchedAsRegularTerminal": null
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-f9e74a9b.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-f9e74a9b.json",
         "exists": false,
         "exactPaneMatch": false,
         "paneId": null,
@@ -758,12 +758,12 @@
     {
       "id": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",
       "pid": 36404,
-      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/cc-linux-enhancments",
+      "initialCwd": "<projects>/cc-linux-enhancments",
       "runtimeRunId": "4e67cba9-d7fa-487a-8835-a0dc5dd640a9",
       "managedAgentProvider": null,
       "subscriberCount": 0,
       "projectLabel": "cc-linux-enhancments",
-      "processCwd": "/media/endlessblink/data/my-projects/ai-development/cc-linux-enhancments",
+      "processCwd": "<projects>/cc-linux-enhancments",
       "recoveryMetadata": {
         "recoveryKind": "agent-terminal",
         "provider": "claude",
@@ -773,7 +773,7 @@
         "launchedAsRegularTerminal": true
       },
       "paneSidecar": {
-        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-ac2cc217.json",
+        "path": "~/.local/share/terminal-workspace/agent-status/pane-ac2cc217.json",
         "exists": true,
         "exactPaneMatch": true,
         "paneId": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",

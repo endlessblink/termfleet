@@ -12,22 +12,22 @@ Remaining MASTER_PLAN/regression-matrix dirty changes mainly reorder preserved T
 
 ## First command
 
-Run `git status --short` in `/media/endlessblink/data/my-projects/ai-development/devops/termfleet`, then `git diff -- docs/issue-registry.json MASTER_PLAN.md docs/regression-matrix.md` and `git log -3 --oneline`. TF-135 is expected to remain dirty and needs its own save; unrelated TF-136 has just been saved by its owner. Verify current state before staging any shared file.
+Run `git status --short` in `<repo>`, then `git diff -- docs/issue-registry.json MASTER_PLAN.md docs/regression-matrix.md` and `git log -3 --oneline`. TF-135 is expected to remain dirty and needs its own save; unrelated TF-136 has just been saved by its owner. Verify current state before staging any shared file.
 
 ## Original owner request and assignment
 
 The user supplied repository AGENTS.md and then wrote:
 
 > Goal: Remote workspace access
-> Full instructions: Read /home/endlessblink/.local/share/terminal-workspace/child-tasks/c553767f-aa49-456c-9350-5d51cf960376.md and carry out the instructions in it.
-> Bot registry reference: termcontrol. Validated checkout: /media/endlessblink/data/my-projects/ai-development/devops/termfleet. Registry snapshot: 68c02302f072b1f46224c0b255f4de45eb27ed06b7f38e3c5ea25220c07caec2. Read its identity/runtime surfaces and verify current runtime before changes. This path check grants no deployment or messaging permission.
+> Full instructions: Read ~/.local/share/terminal-workspace/child-tasks/c553767f-aa49-456c-9350-5d51cf960376.md and carry out the instructions in it.
+> Bot registry reference: termcontrol. Validated checkout: <repo>. Registry snapshot: 68c02302f072b1f46224c0b255f4de45eb27ed06b7f38e3c5ea25220c07caec2. Read its identity/runtime surfaces and verify current runtime before changes. This path check grants no deployment or messaging permission.
 
 The task file was read in full. It assigns remote-access requestsR19738/R19739 with Noam's exact words:
 
 > אני רוצה שהממשק יהיה נגיש מרחוק כדי שאוכל להמשיך לעבוד על זה אתך מהתיכון
 > תהיה לי גם אפשרות לגשת לtermcontrol מרחוק?
 
-Its scope: own access/routing only, do not edit ImagineBox app files or interfere with the scene-prompt agent. ImagineBox's documented local server is127.0.0.1:8810 at `/media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox`. Prior HTTPS8790 is Freelance Desk, not ImagineBox. Discover and reuse existing approved private/authenticated infrastructure when reversible. No public anonymous tunnel, spend, DNS purchases, credential output, visible browser, messages to others or destructive changes. Verify actual remote routed browser and authentication headlessly, including assets/actions compatibility without generation. Report exact HTTPS links and remaining school-network uncertainty. Final requested style1–3 plain sentences, no item IDs, quotes or table, what is true/unfinished/what to try. Per-item ready evidence can be tester link or test output; do not create separate proof files. No paid generation occurred.
+Its scope: own access/routing only, do not edit ImagineBox app files or interfere with the scene-prompt agent. ImagineBox's documented local server is127.0.0.1:8810 at `<projects>/app-plugins/blender/imaginebox`. Prior HTTPS8790 is Freelance Desk, not ImagineBox. Discover and reuse existing approved private/authenticated infrastructure when reversible. No public anonymous tunnel, spend, DNS purchases, credential output, visible browser, messages to others or destructive changes. Verify actual remote routed browser and authentication headlessly, including assets/actions compatibility without generation. Report exact HTTPS links and remaining school-network uncertainty. Final requested style1–3 plain sentences, no item IDs, quotes or table, what is true/unfinished/what to try. Per-item ready evidence can be tester link or test output; do not create separate proof files. No paid generation occurred.
 
 This is an agent/bot-started terminal; do not close self automatically. Origin task-file deliveryD77872b9e. No approval to deploy TermControl or message other people was granted. Its existing runtime was inspected only. Reversible ImagineBox routing/service work follows the full task's explicit scope; no app source was edited.
 
@@ -40,7 +40,7 @@ This is an agent/bot-started terminal; do not close self automatically. Origin t
 
 ## Work and evidence
 
-Read `/home/endlessblink/.codex/CONTINUATION_CONTRACT.md`, `/home/endlessblink/.codex/LEAN-CTX.md`, repository runtime-truth, issue docs, regression-planner and regression-verifier skills. Ran skill router; its suggestions were irrelevant except handover skill later. Existing canonical vault TermControl and ImagineBox agent notes and TermFleet project note were read before implementation. Memory registry was searched (citation below); runtime facts were verified live.
+Read `~/.codex/CONTINUATION_CONTRACT.md`, `~/.codex/LEAN-CTX.md`, repository runtime-truth, issue docs, regression-planner and regression-verifier skills. Ran skill router; its suggestions were irrelevant except handover skill later. Existing canonical vault TermControl and ImagineBox agent notes and TermFleet project note were read before implementation. Memory registry was searched (citation below); runtime facts were verified live.
 
 Registry check before changes returned exact snapshot68c02302f072b1f46224c0b255f4de45eb27ed06b7f38e3c5ea25220c07caec2 for workflow termcontrol. Read its identity and runtime surface termcontrol-web, ownerNoam, service termcontrol.service, public dashboard and existing secret references without inspecting values. User service active PID1271056 executes this checkout's `termcontrol/bridge/server.mjs`, loopback7810, started07:22:14UTC. This service is unchanged. The process's loaded F07 code is older than the current disk, as confirmed by its separate owner; our remote access claim does NOT claim F07 deployment.
 
@@ -92,9 +92,9 @@ I replied in commentary and termfleet-say: confirmed no bridge activation; prese
 
 Last known unrelated untracked files: .backups/, HANDOFF-CLAUDE-QUOTA.md, HANDOFF-action-evidence.md, live.json. Root HANDOFF.md ALREADY EXISTS; do not overwrite. This handoff is intentionally in its own directory. Other ongoing source changes may appear; preserve all. Index was last reported empty by owner, verify it before any staging. Use explicit git commit --only paths or isolated index for future save; no whole-index commit.
 
-Outside this repo: appended one fresh read-only TermControl runtime/access evidence to `/media/endlessblink/data/my-projects/ai-development/bots+automation/bots-directory/bot-registry.yaml`; retained purpose/owner/channel/runtime/secret refs. Registry may have concurrent changes; do not commit entire bots-directory checkout without ownership review. Fresh check after addition returned4d8df4236808032d327ef430ef141009cd5faa262cbd033fc749a1d7bbcda4f2; this may drift.
+Outside this repo: appended one fresh read-only TermControl runtime/access evidence to `<projects>/bots+automation/bots-directory/bot-registry.yaml`; retained purpose/owner/channel/runtime/secret refs. Registry may have concurrent changes; do not commit entire bots-directory checkout without ownership review. Fresh check after addition returned4d8df4236808032d327ef430ef141009cd5faa262cbd033fc749a1d7bbcda4f2; this may drift.
 
-Updated existing canonical vault project note `MAIN VULT/🚀 My Projects/🤖 AI Development/🛠️ DevOps/termfleet/termfleet.md` with remote routing facts and remaining school/reboot uncertainty. Old AGENTS project-notes helper `/media/endlessblink/data/my-projects/ai-development/cc-linux-enhancments/scripts/project-notes/notes.py` is absent;2attempts failed no writes, bounded search found no replacement. The existing canonical note was updated directly successfully instead. No Codex memory files were written.
+Updated existing canonical vault project note `MAIN VULT/🚀 My Projects/🤖 AI Development/🛠️ DevOps/termfleet/termfleet.md` with remote routing facts and remaining school/reboot uncertainty. Old AGENTS project-notes helper `<projects>/cc-linux-enhancments/scripts/project-notes/notes.py` is absent;2attempts failed no writes, bounded search found no replacement. The existing canonical note was updated directly successfully instead. No Codex memory files were written.
 
 ## Request ledger already handled
 
@@ -110,7 +110,7 @@ Important checker limitation: ready evidence containing private Tailscale URL is
 ## Remaining steps
 
 1. Execute first command above; inspect exact remaining own TF135 changes against latest HEADffdd65b and any newer commit. Save only our issue hunk and any own leftover docs, with Lore Constraint/Rejected/Tested trailers. Do not use stale /tmp/stage-tf135.py unmodified: it asserts TF135 sections absent fromHEAD, which is now false for committed docs. Never include unrelated staged files. If only TF135 issue is dirty and all other issues equalHEAD, `git add docs/issue-registry.json` followed by `git commit --only -- docs/issue-registry.json` is suitable; otherwise construct isolated index with onlyTF135 addition and leave worktree unchanged. No history rewrite needed.
-2. Commit this handoff only if needed before handover. Parent is writing it because a NEW developer instruction forced immediate handover despite user AGENTS disabling automatic handovers. The specific developer instruction overrides. This is not a user request to create new project scope. The spawn-on-termfleet skill was read fully from `/home/endlessblink/.claude/skills/spawn-on-termfleet/SKILL.md`; router exact-name returnedNO_MATCH but direct search found it. It requires a single same-provider dropoff, JSONoktrue, then stop. No more helpers/successors by default.
+2. Commit this handoff only if needed before handover. Parent is writing it because a NEW developer instruction forced immediate handover despite user AGENTS disabling automatic handovers. The specific developer instruction overrides. This is not a user request to create new project scope. The spawn-on-termfleet skill was read fully from `~/.claude/skills/spawn-on-termfleet/SKILL.md`; router exact-name returnedNO_MATCH but direct search found it. It requires a single same-provider dropoff, JSONoktrue, then stop. No more helpers/successors by default.
 3. Any final readback should be minimal: exact current service status and curl HTTPS links if necessary. Full browser verification already passed and no runtime changes since. Do not repeat broad tests, run live trials for speculation, use Noam's display or restart bridge/daemon.
 4. Deliver concise final in Hebrew (owner's original request Hebrew),1–3 sentences plus developer-required Next steps if needed. Include working links: TermControl public, ImagineBox private, requirementTailscale and homePCawake, school test still unverified. State manual_action_required for opening from school, not blocked or fully complete. Do not ask another permission question. No itemIDs/table/filepaths in final.
 

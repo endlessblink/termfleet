@@ -1,7 +1,7 @@
 # TermControl Bots — Systemic Reliability, Latency & Chat UX Fix Plan
 
 **Date:** 2026-11-30  
-**Repo:** `/media/endlessblink/data/my-projects/ai-development/devops/termfleet`  
+**Repo:** `<repo>`  
 **Branch:** `codex/reliable-request-boundaries` (synced with `main`)  
 **Target:** Make TermControl bot chats fast, coherent, reliable, and visually polished end-to-end in daily Hebrew/bilingual use.  
 **Designed for:** Execution by a cheaper coding agent (e.g., Hydrogen / Codex / Sonnet) with exact file paths, line numbers, invariants, and verification gates.
@@ -120,7 +120,7 @@ Every item in this plan comes directly from real production bot logs (`fd70cd089
 2. **Fix clipped working animation:**
    - Replace the jarring `seen-blink` `scaleY(.15)` squish with a smooth, unclipped subtle pulse (`opacity: 0.65 ↔ 1` or gentle 3-dot wave) and ensure parent message containers have `overflow: visible` where badges sit.
 3. **Fix Hebrew RTL + English path/code mixing:**
-   - When the message text is predominantly Hebrew (or the chat locale is Hebrew), set `dir="rtl"` on the message bubble and `text-align: start`, while explicitly wrapping paths (`/media/...`, `~/...`), URLs, and slash commands (`/grill-me`) in `<bdi dir="ltr">` / `unicode-bidi: isolate; direction: ltr;` so they never flip Hebrew punctuation or shift the whole paragraph left.
+   - When the message text is predominantly Hebrew (or the chat locale is Hebrew), set `dir="rtl"` on the message bubble and `text-align: start`, while explicitly wrapping paths (`<drive>/...`, `~/...`), URLs, and slash commands (`/grill-me`) in `<bdi dir="ltr">` / `unicode-bidi: isolate; direction: ltr;` so they never flip Hebrew punctuation or shift the whole paragraph left.
 
 **Verification (Phase 4):**
 - Add a Playwright test (`tests/termcontrol-chat-ux.spec.ts`) rendering `termcontrol/app/index.html` with Hebrew + `/path/...` + `/grill-me` + working `👀` state:
@@ -196,7 +196,7 @@ Every item in this plan comes directly from real production bot logs (`fd70cd089
 
 ```text
 Read and execute the systemic fix plan in:
-/media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/handoffs/2026-11-30-termcontrol-bots-systemic-fix-plan.md
+<repo>/docs/handoffs/2026-11-30-termcontrol-bots-systemic-fix-plan.md
 
 Work phase by phase (Phases 1 → 2 → 3 → 4 → 5 → 6 → 7).
 Verify each phase with real tests and screenshots before committing.

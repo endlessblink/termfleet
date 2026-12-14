@@ -94,7 +94,7 @@ Answered/done: R-24562..R-24579, R-24601..R-24610, R-24612..16, R-24665, R-24666
 
 ## Exact next steps
 
-1. `cd /media/endlessblink/data/my-projects/ai-development/devops/termfleet && node scripts/termfleet-plan.mjs resume && git status --short | head` (first command).
+1. `cd <repo> && node scripts/termfleet-plan.mjs resume && git status --short | head` (first command).
 2. Continue S2.36: add the two missing replay tests/rules, run `node --test termcontrol/test/claim-gate.test.mjs termcontrol/test/unproven-claim.test.mjs`, then record a plan note via `node scripts/plan-door.mjs note S2.36 "..."` and `node scripts/plan-door.mjs check`.
 3. Then follow the reliability path: S2.35/S2.31 live proof, S2.25, S2.39, S2.38, S2.22/S2.24/S2.5, S2.40 — each: diagnose the first broken transition, structural fix, small checks + scorecard + seen-proof, then plan note. Check `npm run issues -- check` / `list` before any bug-class change.
 4. Report to Noam in plain words, and ask before any step that kills terminals, commits, or installs.
@@ -113,7 +113,7 @@ Noam said: "I want the best flow that will get us to where we need to get to" an
 
 Done since the first handoff text:
 - Plan notes are now "last note wins" (`depsOf` replaces earlier DEPENDS ON notes, `laneOf` takes the last LANE note) in scripts/lib/plan-generate.mjs, with tests; 13/13 plan tests pass. S2.41 got "DEPENDS ON -" so the wrong link is gone. The generated "### Delivery Lines" block (Watchpost's Lanes screen reads it) now reads: Sequence S2-31, S2-35, S2-41, S2-25, S2-39, S2-38, S2-22, S2-24, S2-5, S2-40. S2.41 status set to working via `node scripts/plan-door.mjs status S2.41 working`. `node scripts/plan-door.mjs check` passes.
-- All 10 tasks carry "LANE Reliability path"; the plan generator also writes the Delivery Lines block (`deliveryLinesBlock`, test added). Watchpost (separate repo /media/endlessblink/data/my-projects/ai-development/devops/watchpost) Flow screen: I made ONE loading-order change in flow/index.html (`renderGraph()` right after the plan loads, before the slow activity requests), approved by Noam by button; /api/changelog takes 16-19 s on termfleet and was blocking the whole screen. Watchpost working copy has other uncommitted changes (MASTER_PLAN.md, bots/api.js) that are not mine. Lanes screen hides a flow until an agent has a live instance on it: the lane is the "1 hidden flow" line under "Other planned flows".
+- All 10 tasks carry "LANE Reliability path"; the plan generator also writes the Delivery Lines block (`deliveryLinesBlock`, test added). Watchpost (separate repo <projects>/devops/watchpost) Flow screen: I made ONE loading-order change in flow/index.html (`renderGraph()` right after the plan loads, before the slow activity requests), approved by Noam by button; /api/changelog takes 16-19 s on termfleet and was blocking the whole screen. Watchpost working copy has other uncommitted changes (MASTER_PLAN.md, bots/api.js) that are not mine. Lanes screen hides a flow until an agent has a live instance on it: the lane is the "1 hidden flow" line under "Other planned flows".
 - Uncommitted in termfleet: MASTER_PLAN.md, openspec/changes/rebuild-termcontrol-message-core/tasks.md (both generated), scripts/lib/plan-generate.mjs, termcontrol/test/plan-generate.test.mjs, docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md. Nothing committed; Noam has not asked for a commit.
 - Earlier ledger mistake of mine to remember: do not add plan notes that Noam did not ask for; notes cannot be deleted, only superseded by a later note now.
 
@@ -121,7 +121,7 @@ S2.41 diagnosis progress (read-only): the window's loading flag `hydrating` is c
 
 Planned structure for S2.41 (not started in code): (1) split "app alive" from "window polling": a backend timer in the app process writes an app heartbeat, and the window writes a state heartbeat ("loading"/"polling") even while hydrating, so `termfleet-child status` can say which layer is down; (2) requests stay queued on disk and the CLI waits with a named reason instead of failing; (3) longer term, backend-owned launch so a helper starts as a daemon session whenever the daemon is up and the window only attaches the card. Remember: a Rust change needs `cd src-tauri && CARGO_BUILD_JOBS=1 cargo check`, then `npm run release:install` and `npm run verify:installed-release`; the app relaunch is Noam's action from the dock; terminals survive an app relaunch (daemon is separate); never stop the daemon without his word. Code edits are gated (termfleet-sure, then `node scripts/termfleet-plan.mjs S2.41`, then `... cause "<cause>" "<rule replaced>"`).
 
-How to start a fresh instance (the spawner is the thing broken): Noam opens a new terminal in TermFleet and pastes: Read /media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely, then continue S2.41 and the Reliability path lane.
+How to start a fresh instance (the spawner is the thing broken): Noam opens a new terminal in TermFleet and pastes: Read <repo>/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely, then continue S2.41 and the Reliability path lane.
 
 ## Addendum 3 (6 Nov ~23:15): state after the goal ran
 
@@ -137,8 +137,8 @@ Done and proven (evidence in plan notes S2.41, S2.42, S2.31, S2.25, S2.34 via `n
 
 Open, in lane order: ship the bridge side (above); S2.35 leftover unsettled 4 Nov delivery (legacy aggregate, null reference) and its real-day proof; S2.25 denied event kind and shadow comparison; S2.39; S2.38; S2.22 -> S2.24 -> S2.5 token cuts; S2.40 compaction control; Claude approval path (needs Noam's own tap in the app, S2.3); starting a helper while the window is down. Known unrelated small-check failures: Claude usage reading stale; bridge release (unify-b14df34c98) older than the newest build.
 
-A fresh CLAUDE instance cannot be started by `termfleet-child` (the daemon refuses every Claude launch under the owner-approval rule); Codex instances can. Noam can open a terminal himself and paste: Read /media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely, then continue the Reliability path lane.
-First command: cd /media/endlessblink/data/my-projects/ai-development/devops/termfleet && node scripts/termfleet-plan.mjs resume && git status --short | head
+A fresh CLAUDE instance cannot be started by `termfleet-child` (the daemon refuses every Claude launch under the owner-approval rule); Codex instances can. Noam can open a terminal himself and paste: Read <repo>/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely, then continue the Reliability path lane.
+First command: cd <repo> && node scripts/termfleet-plan.mjs resume && git status --short | head
 
 ## Addendum 4 (6 Nov ~24:00): final state of this session
 
@@ -152,4 +152,4 @@ Since addendum 3 (all committed on main, none pushed; my commits: b759af22, 4fb1
 - Not started: S2.35 leftover (old unsettled 4 Nov delivery, legacy aggregate), S2.39, S2.38, S2.22 then S2.24 then S2.5, S2.40. Claude approval path needs Noam's own tap in the app (never write an owner approval).
 
 Resume prompt for Noam to paste into a new terminal, then set the goal again if wanted:
-Read /media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely (all addenda), then continue the Reliability path lane from the ship of the committed bridge work.
+Read <repo>/docs/handoffs/2026-11-06-plan-continuation-HANDOFF.md completely (all addenda), then continue the Reliability path lane from the ship of the committed bridge work.

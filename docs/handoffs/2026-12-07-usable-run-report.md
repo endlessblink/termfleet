@@ -10,7 +10,7 @@ Result: [docs/usable/latest.md](../usable/latest.md) with pictures in `docs/usab
   - It records his live bridge, terminal services and desktop app from `/proc` before, and checks they are the same processes after (written at the end of `latest.md`). All four runs: untouched.
   - It re-runs itself inside `unshare -rnm`: no network at all (no cloud AI, no live bridge, no Watchpost reachable), its own mount namespace with a private folder over `/root` (the bridge writes caller receipts under the account home, which `os.userInfo()` resolves, not `$HOME`).
   - Private bridge from this checkout on a random port, throwaway home and config, copies of the bots he used in the last 14 days (today: Income-Zen and no-childerns-story), stand-in AI engine (`fake-engine.cjs`), stand-in terminal service on a private socket that also shows two helpers stuck on his real "Trust this folder?" screen.
-  - Every path into an outside drive (`/mnt/...`) in the copied files is pointed at a stand-in folder inside the private world, so the run never reads the D drive.
+  - Every path into an outside drive (`<mount>/...`) in the copied files is pointed at a stand-in folder inside the private world, so the run never reads the D drive.
   - A disk watch reads `/sys/block/nvme0n1/inflight` and `/proc/pressure/io` every 2 s and stops the run if a request sits unfinished for 10 s.
   - Desktop: the installed release (`~/.local/share/termfleet/current/termfleet`) on `xvfb-run -a` + `dbus-run-session`, `env -i` with a throwaway home and a private `XDG_RUNTIME_DIR`. The release builds its terminal-service socket from `XDG_RUNTIME_DIR` (`src-tauri/src/platform_paths.rs: runtime_dir()`), and the run checks the private socket exists and differs from his before going on; with no network in the sandbox it cannot reach his bridge either.
   - Cleanup by environment marker only (`USABLE_WORLD`, `USABLE_SANDBOX`) plus their children; private chat copies are deleted after every run, also after a crash.
@@ -68,7 +68,7 @@ It stops the ship while any core journey fails. Today that blocks every ship, so
 
 ## Things found on the way (not product changes made here)
 
-- 7 Dec ~00:40: the D drive (`/mnt/drive_d`, nvme0n1, ntfs-3g) hung with one write stuck; his live bridge froze on it (main thread in `request_wait_answer`). It recovered by itself around 01:00. Details and call sites in the side-session note `usable-run-LIVE-ALERT-d-drive-hang.md`.
+- 7 Dec ~00:40: the D drive (`<mount>/drive_d`, nvme0n1, ntfs-3g) hung with one write stuck; his live bridge froze on it (main thread in `request_wait_answer`). It recovered by itself around 01:00. Details and call sites in the side-session note `usable-run-LIVE-ALERT-d-drive-hang.md`.
 - The private bridge writes caller receipts under the account's real home (`scripts/lib/bot-caller.mjs:16`, `os.userInfo().homedir`), so any private test bridge that is not in a mount namespace writes into his `~/.termfleet-bot-callers`. The run avoids it with a private `/root`; other test tools should know.
 - The reply checks hold a plain factual answer as "empty" when it has no digits ("היו החודש שלוש הכנסות: משכורת, החזר מס ומלגה…"); the run's stand-in answers include numbers to pass. Worth a look by the bot-core builder.
 

@@ -56,7 +56,7 @@ an attempt to repair In-Control.
 Source and invoked release `bots.mjs` SHA-256, rechecked in this review:
 `8080118246cdfa374ad984ffba0c264387e7eb269887e703a571a7b86329e755`.
 Service read-back still shows PID1559354, started19:48:27 IST, running
-`/home/endlessblink/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
+`~/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
 No signal, restart, rule edit or launcher change was performed.
 
 Rollback for this review: **none required**, because those live/source rules

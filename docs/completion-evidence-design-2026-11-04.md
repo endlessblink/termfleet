@@ -23,9 +23,9 @@ Inspected TermFleet HEAD: `94178b02`. Baseline tracked working tree was clean; u
 
 Comparison checkouts:
 
-- Freelance Desk: `/media/endlessblink/data/my-projects/ai-development/bots+automation/freelance-desk`, `fc016a0ec12e7d7905974cf3cacf9916a080dcbb`.
-- Rough Cut: `/media/endlessblink/data/my-projects/ai-development/content-creation/rough-cut-mvp`, `06b8043888c2ceb44611cd2f06fc03a4007ead04`.
-- ImagineBox: `/media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox`, `41553c31a4ff6a97de628814fac1c505f47b9ec7`.
+- Freelance Desk: `<projects>/bots+automation/freelance-desk`, `fc016a0ec12e7d7905974cf3cacf9916a080dcbb`.
+- Rough Cut: `<projects>/content-creation/rough-cut-mvp`, `06b8043888c2ceb44611cd2f06fc03a4007ead04`.
+- ImagineBox: `<projects>/app-plugins/blender/imaginebox`, `41553c31a4ff6a97de628814fac1c505f47b9ec7`.
 
 Freelance Desk's `plan_verify.py:44–64` closes `closes:auto` items after checks and leaves other passing items in their previous state with a trial note. However, done items are skipped and changes do not invalidate their evidence. Its tests explicitly admit done with unauthenticated strings (`tests/core/test_dev_plan.py:39–43,54–57`). Reuse the distinction and audit transaction, not that acceptance authority. No Desk tests or live actions were run; its existing owner/freeze boundary was preserved.
 

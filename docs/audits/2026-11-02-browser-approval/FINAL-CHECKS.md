@@ -18,7 +18,7 @@ authorization. The one authorized consent test remains unused. Work remains
 owned here; no successor is requested.
 
 Saved checkpoint (before adding this receipt):
-`/home/endlessblink/.local/share/termfleet/evidence/browser-approval-20261102/review-and-paused-source.tar.gz`
+`~/.local/share/termfleet/evidence/browser-approval-20261102/review-and-paused-source.tar.gz`
 SHA-256: `83ee73d3c8f79ce37b3ff293f18f44fe0ac4bf0a48fb0ef3a8f4c2a8ae5da254`.
 Contains the audit documents and the two owned dormant source/test files;
 no unrelated working-tree files. This is a local backup, not a commit or

@@ -4,7 +4,7 @@ not ok 1 - recorded1734-minute idle/waiting inputs never emit elapsed work, incl
   ---
   duration_ms: 9.910044
   type: 'test'
-  location: '/media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:33:1'
+  location: '<data-drive>/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:33:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly deep-equal:
@@ -68,7 +68,7 @@ not ok 1 - recorded1734-minute idle/waiting inputs never emit elapsed work, incl
         text: 'a terminal agent · Waiting for owner · running 1754 min'
   operator: 'deepStrictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:36:10)
+    TestContext.<anonymous> (file://<data-drive>/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:36:10)
     async Test.run (node:internal/test_runner/test:1054:7)
     async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
   ...
@@ -113,7 +113,7 @@ not ok 8 - actual work resuming after an idle waiting gate still alerts
   ---
   duration_ms: 1.52963
   type: 'test'
-  location: '/media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:53:1'
+  location: '<data-drive>/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:53:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -126,7 +126,7 @@ not ok 8 - actual work resuming after an idle waiting gate still alerts
   actual: 1
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:56:10)
+    TestContext.<anonymous> (file://<data-drive>/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:56:10)
     async Test.run (node:internal/test_runner/test:1054:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
   ...

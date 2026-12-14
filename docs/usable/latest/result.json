@@ -509,7 +509,7 @@
     },
     {
      "rule": "language",
-     "text": "English on his screen: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+     "text": "English on his screen: \"~/TermFleet/bots/Income-Zen\"",
      "journey": "C08",
      "shot": "C08-trust-card-phone.png"
     },
@@ -551,7 +551,7 @@
     },
     {
      "rule": "language",
-     "text": "English on his screen: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
+     "text": "English on his screen: \"Folder: ~/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
      "journey": "C08",
      "shot": "C08-trust-card-phone.png"
     },
@@ -569,13 +569,13 @@
     },
     {
      "rule": "codes",
-     "text": "a file path on his screen (\"/home/endlessblink/TermFleet/bots/Income\") in: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+     "text": "a file path on his screen (\"~/TermFleet/bots/Income\") in: \"~/TermFleet/bots/Income-Zen\"",
      "journey": "C08",
      "shot": "C08-trust-card-phone.png"
     },
     {
      "rule": "codes",
-     "text": "a file path on his screen (\" /home/endlessblink/TermFleet/bots/Incom\") in: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
+     "text": "a file path on his screen (\" ~/TermFleet/bots/Incom\") in: \"Folder: ~/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
      "journey": "C08",
      "shot": "C08-trust-card-phone.png"
     },
@@ -1570,7 +1570,7 @@
   },
   {
    "rule": "language",
-   "text": "English on his screen: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+   "text": "English on his screen: \"~/TermFleet/bots/Income-Zen\"",
    "journey": "C08",
    "shot": "C08-trust-card-phone.png"
   },
@@ -1612,7 +1612,7 @@
   },
   {
    "rule": "language",
-   "text": "English on his screen: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
+   "text": "English on his screen: \"Folder: ~/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
    "journey": "C08",
    "shot": "C08-trust-card-phone.png"
   },
@@ -1630,13 +1630,13 @@
   },
   {
    "rule": "codes",
-   "text": "a file path on his screen (\"/home/endlessblink/TermFleet/bots/Income\") in: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+   "text": "a file path on his screen (\"~/TermFleet/bots/Income\") in: \"~/TermFleet/bots/Income-Zen\"",
    "journey": "C08",
    "shot": "C08-trust-card-phone.png"
   },
   {
    "rule": "codes",
-   "text": "a file path on his screen (\" /home/endlessblink/TermFleet/bots/Incom\") in: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
+   "text": "a file path on his screen (\" ~/TermFleet/bots/Incom\") in: \"Folder: ~/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
    "journey": "C08",
    "shot": "C08-trust-card-phone.png"
   },
