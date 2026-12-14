@@ -1,9 +1,9 @@
 name: CI
 
+# Noam 13.12.2026: GitHub Actions is off; this runs on his PC through the Assembly Line runner (.pc-ci.json).
+# Kept for a manual run only.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # Linux is the first release gate (see CLAUDE.md / MASTER_PLAN.md). All jobs run
 # on Linux against WebKitGTK 4.1, matching the supported target.

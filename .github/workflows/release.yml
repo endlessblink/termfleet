@@ -1,9 +1,10 @@
 name: Release
 
 # Cut a Linux release by pushing a version tag, e.g. `git tag v0.1.1 && git push --tags`.
+# Noam 13.12.2026: GitHub Actions is off; this runs on his PC through the Assembly Line runner (.pc-ci.json).
+# Kept for a manual run only.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write

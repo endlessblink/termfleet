@@ -1,0 +1,19 @@
+{
+ "about": "TermFleet's checks and builds on Noam's PC (Noam 13.12.2026: GitHub Actions is off; everything runs on his PC through the Assembly Line runner). Read by the runner at the commit it checks. build-and-test and playwright are .github/workflows/ci.yml's two jobs, step for step; android and android-release are .github/workflows/android.yml. android-release runs by hand until the signing key and the upload key are in Doppler (bots-secrets/termfleet_android); then it moves to main. The tag-triggered Linux bundle release (.github/workflows/release.yml) was never used and is not carried over; the live desktop app is shipped by scripts/tf-release.mjs on the PC.",
+ "jobs": [
+  {"name": "build-and-test", "on": ["pr", "main"], "class": "heavy", "limit_min": 120, "quiet_min": 25, "network": true,
+   "cmd": ["bash", "-c", "set -euo pipefail; export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}; npm ci; npm run verify:prerequisites; npm run verify:no-machine-paths; npm run build; cargo test --manifest-path src-tauri/Cargo.toml --lib; cargo test --manifest-path src-tauri/Cargo.toml --test daemon_survival -- --nocapture; cargo test --manifest-path src-tauri/Cargo.toml --test grid_live -- --nocapture; npm run verify:rust-warnings; npm run verify:map-terminals; npm run verify:terminal-rendering; npm run verify:typography; npm run verify:design-ratchet; npm run verify:oss-readiness; npm run verify:public-audit; echo 'build-and-test: OK'"]},
+  {"name": "playwright", "on": ["pr", "main"], "class": "heavy", "limit_min": 60, "quiet_min": 15, "network": true,
+   "cmd": ["bash", "-c", "set -euo pipefail; npm ci; /usr/bin/chromium --version; npm run verify:canvas-all; npm run verify:design; echo 'playwright: OK'"]},
+  {"name": "android", "on": ["pr"], "paths": ["android/**", "termcontrol/app/assetlinks.json", "scripts/pc_ci/android.sh"],
+   "class": "heavy", "limit_min": 30, "network": true, "cmd": ["bash", "scripts/pc_ci/android.sh", "check"]},
+  {"name": "android-release", "on": ["manual"], "class": "heavy", "limit_min": 30, "network": true,
+   "cmd": ["bash", "scripts/pc_ci/android.sh", "release"],
+   "secrets": {"TERMFLEET_KEYSTORE_BASE64": "termfleet_android/TERMFLEET_KEYSTORE_BASE64",
+               "TERMFLEET_KEYSTORE_PASSWORD": "termfleet_android/TERMFLEET_KEYSTORE_PASSWORD",
+               "TERMFLEET_VPS_SSH_KEY": "termfleet_android/TERMFLEET_VPS_SSH_KEY",
+               "TERMFLEET_VPS_KNOWN_HOSTS": "termfleet_android/TERMFLEET_VPS_KNOWN_HOSTS",
+               "TERMFLEET_VPS_TARGET": "termfleet_android/TERMFLEET_VPS_TARGET",
+               "GH_TOKEN": "termfleet_android/GH_TOKEN"}}
+ ]
+}
