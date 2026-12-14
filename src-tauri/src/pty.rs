@@ -5401,9 +5401,20 @@ mod tests {
         manager
             .ensure_detached(Some(id.clone()), None, None, None, None)
             .expect("spawn the resumed agent");
-        std::thread::sleep(std::time::Duration::from_millis(1400));
-
-        let after_quit = super::load_persisted(&dir, &id).expect("read checkpoint");
+        // The quit is recorded by the reader thread when the agent ends, about
+        // 0.6 s in. Wait for that event instead of a fixed sleep: on a loaded
+        // machine (the PC runner's full suite) bash alone can take over a
+        // second to start, and a fixed 1.4 s read the checkpoint too early.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let after_quit = loop {
+            let checkpoint = super::load_persisted(&dir, &id).expect("read checkpoint");
+            if checkpoint.restore_failure_reason.is_some()
+                || std::time::Instant::now() >= deadline
+            {
+                break checkpoint;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        };
         let reason = after_quit
             .restore_failure_reason
             .clone()
