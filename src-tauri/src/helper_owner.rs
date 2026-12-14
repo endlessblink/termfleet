@@ -747,13 +747,25 @@ mod tests {
         assert!(manager.list_sessions().is_empty(),"guard proves no runtime effect");
     }
 
+    /// A trusted helper executable owned by the test's own user (mode 0755). Not /usr/bin/true itself: inside a user
+    /// namespace (bubblewrap: the PC runner, the private test harness) root-owned files show the overflow uid, and
+    /// validate() rightly refuses an executable owned by anyone else.
+    fn own_executable(f: &Fixture) -> std::path::PathBuf {
+        let path = f.root.join("trusted-helper-cli");
+        if !path.exists() {
+            std::fs::copy("/usr/bin/true", &path).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        std::fs::canonicalize(&path).unwrap()
+    }
+
     fn creation_fixture(f: &Fixture) -> (super::super::PtyManager, PrepareHelperCreationRequest) {
         let mut manager = f.manager();
         let storage = f.root.join("sessions");
         std::fs::create_dir(&storage).unwrap();
         manager.persist_dir = Some(storage);
         manager.scoped_helper_source = Some(crate::user_config::ScopedHelperSource {
-            executable: std::fs::canonicalize("/usr/bin/true").unwrap(),
+            executable: own_executable(f),
             workspace_roots: vec![f.root.clone()],
             scope_authorization_root: None, requirements_ledger_path: None,
         });
@@ -848,6 +860,21 @@ mod tests {
         assert!(manager.list_sessions().is_empty());
     }
 
+    /// Real installs point at a root-owned helper (/usr/bin/...): validate() must keep accepting uid 0. Inside a user
+    /// namespace root shows as the overflow uid, so this check can only run where /usr/bin/true really is root's.
+    #[test]
+    fn helper_creation_accepts_a_root_owned_executable() {
+        let real = std::fs::canonicalize("/usr/bin/true").unwrap();
+        if std::fs::metadata(&real).unwrap().uid() != 0 {
+            eprintln!("root shows as another uid here (user namespace): the root-owned case cannot be observed");
+            return;
+        }
+        let f = Fixture::new(); let (mut manager, request) = creation_fixture(&f);
+        current_creation_turn(&f, "33333333-3333-4333-8333-333333333333");
+        manager.scoped_helper_source.as_mut().unwrap().executable = real;
+        assert!(manager.prepare_helper_creation(request).is_ok(), "a root-owned trusted helper must be accepted");
+    }
+
     #[test]
     fn helper_creation_profile_paths_and_scope_fields_are_strict() {
         let f = Fixture::new(); let (mut manager, request) = creation_fixture(&f);
@@ -876,7 +903,7 @@ mod tests {
         std::fs::write(&config_path,serde_json::json!({"helperOwnerSource":{"version":1,"kind":"termcontrol",
             "callerReceiptsDir":f.sources.issuer,"botRecordsDir":f.sources.bots,
             "scopedSpawn":{"version":1,"kind":"scoped-local-coding-v1",
-                "executable":std::fs::canonicalize("/usr/bin/true").unwrap(),"workspaceRoots":[f.root]}}}).to_string()).unwrap();
+                "executable":own_executable(&f),"workspaceRoots":[f.root]}}}).to_string()).unwrap();
         std::fs::set_permissions(&config_path,std::fs::Permissions::from_mode(0o600)).unwrap();
         let config = crate::user_config::load_test_daemon_owner_config(&config_path);
         let manager = super::super::PtyManager::from_host_config(
