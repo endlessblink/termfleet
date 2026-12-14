@@ -20,6 +20,8 @@ mod bot_chat;
 mod helper_owner;
 #[path = "owner_exclusive_launch.rs"]
 mod owner_exclusive_launch;
+#[path = "rollout_header.rs"]
+mod rollout_header;
 pub use owner_exclusive_launch::{ExclusiveOwnerLaunchRequest,ExclusiveOwnerSnapshotRequest};
 pub use helper_owner::{OwnerAdmissionReceipt, OwnerReserveRequest, OwnerSnapshotRequest,
     PrepareHelperCreationRequest, SpawnPreparedHelperRequest, HelperCreationReceipt};
@@ -262,18 +264,10 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
             .open(&path).map_err(|_| "agent_input_session_unknown")?;
         let before = file.metadata().map_err(|_| "agent_input_session_unknown")?;
         if !before.is_file() {return Err("agent_input_session_unknown".into());}
-        let mut header = Vec::new();
-        let mut complete = false;
         // Codex includes instructions in session_meta; valid first records can
-        // exceed 8 KiB. Keep a fixed bound and never consume later records.
-        for offset in 0..256 * 1024 {
-            if offset % 64 == 0 && Instant::now() > deadline { return Err("agent_input_session_unknown".into()); }
-            let mut byte = [0];
-            if file.read(&mut byte).map_err(|_| "agent_input_session_unknown")? != 1 { break; }
-            if byte[0] == b'\n' { complete = true; break; }
-            header.push(byte[0]);
-        }
-        if !complete { return Err("agent_input_session_unknown".into()); }
+        // exceed 8 KiB. Keep a fixed bound and never parse later records.
+        let header = rollout_header::first_record(&mut file, deadline)
+            .map_err(|_| "agent_input_session_unknown")?.ok_or("agent_input_session_unknown")?;
         let header: serde_json::Value = serde_json::from_slice(&header).map_err(|_| "agent_input_session_unknown")?;
         rollouts.push(OpenRollout {
             path,
