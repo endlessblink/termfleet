@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { publishTurnResult, completeTurnPublication } from './bot-result-publication.mjs';
 import { scopeOf, wakeOf } from './commitments.mjs';
-import { validatePushPlan } from './push-delivery.mjs';
+import { validatePushPlan, phoneNote } from './push-delivery.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sourceIdentity = row => digest([row.id, row.role, row.origin ?? null, row.text]);
@@ -171,8 +171,10 @@ export function queueExecutionNotice(bots, id, execution, note) {
   if (!plan) {
     plan = bots.notify.prepare(note, source);
     validatePushPlan(plan);
-    if (!isDeepStrictEqual(plan.source, source) || plan.title !== String(note.title || '').slice(0, 80)
-      || plan.body !== String(note.body || '').slice(0, 240) || plan.url !== note.url || plan.force !== false)
+    // The phone words the note in plain Hebrew (design ג), so compare with that wording.
+    const worded = phoneNote(note);
+    if (!isDeepStrictEqual(plan.source, source) || plan.title !== worded.title
+      || plan.body !== worded.body || plan.kind !== worded.kind || plan.url !== note.url || plan.force !== false)
       throw Error('Notification plan does not match the original publication.');
     save(bots, id, execution.id, { publication: { ...publication, notice: { state: 'pending', plan } } });
     publication = leaderOf(bots, id, execution.id).execution.publication;

@@ -13,6 +13,11 @@ const planBody = plan => ({ version: plan.version, storeId: plan.storeId, id: pl
   ...(plan.kind === undefined ? {} : { kind: plan.kind }) });
 const validEndpoint = value => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; } };
 export { validEndpoint };
+/** What the phone sees for a note (design ג): plain Hebrew words and a kind. Plans are prepared from this. */
+export function phoneNote(note = {}) {
+  const worded = phoneWords(note) || { kind: 'info', title: String(note.title || ''), body: String(note.body || '') };
+  return { kind: worded.kind, title: worded.title.slice(0, 80), body: worded.body.slice(0, 240) };
+}
 
 export function validatePushPlan(plan) {
   if (!plan || plan.version !== 1 || typeof plan.storeId !== 'string' || !plan.storeId
@@ -91,7 +96,7 @@ export function preparePush(push, note, source = { key: `notice:${randomUUID()}`
       if (!Object.hasOwn(sub, 'ownerId')) sub.ownerId = null;
     }
     // The phone only ever sees plain Hebrew (phone-words.mjs). Housekeeping never gets this far (Push.notify).
-    const worded = phoneWords(note) || { kind: 'info', title: String(note.title || ''), body: String(note.body || '') };
+    const worded = phoneNote(note);
     const plan = { version: 1, storeId: data.storeId, id: digest(['push-v1', data.storeId, source.key]), source: structuredClone(source),
       title: worded.title.slice(0, 80), body: worded.body.slice(0, 240), url: String(note.url || '/'),
       force: note.force === true, at: push.now(), recipients: data.subscriptions.map(snapshotPushRecipient), kind: worded.kind };

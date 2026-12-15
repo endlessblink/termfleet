@@ -29,7 +29,8 @@ test('every listed icon exists and is served before the sign-in check', () => {
 // colour app icon shows as a blank square. Notifications use a dedicated badge.
 test('notifications use a dedicated badge that exists and loads before sign-in', () => {
   const sw = fs.readFileSync(path.join(root, 'app/sw.js'), 'utf8');
-  const badges = [...sw.matchAll(/badge:\s*'([^']+)'/g)].map(m => m[1]);
+  // Named inline or once as the BADGE constant (design ג).
+  const badges = [...sw.matchAll(/(?:badge:|BADGE\s*=)\s*'([^']+)'/g)].map(m => m[1]);
   assert.ok(badges.length > 0, 'the service worker names a badge');
   for (const badge of badges) {
     assert.notEqual(badge, '/app/icon-192.png', 'the badge is not the full colour app icon');

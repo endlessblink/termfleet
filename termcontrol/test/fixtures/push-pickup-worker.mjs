@@ -32,6 +32,9 @@ for (const name of ['x', 'y']) {
 const swPath = fileURLToPath(new URL('../../app/sw.js', import.meta.url));
 const shown = [], present = new Map(), requested = [];
 let loseReceipt = ['after-show', 'wrong-readback'].includes(mode);
+// The notification that holds a notice (its own, or the summary it is a line of) and that notice's identity in it.
+const holder = id => present.get(id) || [...present.values()].find(row => row.data.items?.some(item => item.noticeId === id));
+const identityOf = id => present.get(id)?.data || holder(id)?.data.items.find(item => item.noticeId === id);
 const json = (res, status, value) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)); };
 const server = http.createServer(async (req, res) => {
   try {
@@ -43,7 +46,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/_private/show') {
       let body = ''; for await (const chunk of req) body += chunk;
       const { title, options } = JSON.parse(body);
-      shown.push({ id: options.tag, title, body: options.body, url: options.data.url });
+      // Design ג: bot answers are lines in one summary notification. Each line new to it counts
+      // as that notice being shown, in its own words.
+      if (options.tag === 'termfleet-summary') {
+        const before = new Set((present.get(options.tag)?.data.items || []).map(item => item.noticeId));
+        for (const item of options.data.items) if (!before.has(item.noticeId)) shown.push({ id: item.noticeId, title: item.title, body: item.body, url: item.url });
+      } else shown.push({ id: options.tag, title, body: options.body, url: options.data.url });
       present.set(options.tag, { tag: options.tag, data: options.data });
       return json(res, 200, { ok: true });
     }
@@ -151,7 +159,7 @@ try {
   if (['before-show', 'uncertain-muted', 'after-show', 'wrong-readback'].includes(mode)) {
     const first = push.read().queue[0].presentations[0];
     assert.equal(first.state, 'claimed', 'the interrupted or unacknowledged display remains uncertain');
-    if (mode === 'wrong-readback') present.get(a.id).data.planDigest = 'different-plan';
+    if (mode === 'wrong-readback') identityOf(a.id).planDigest = 'different-plan';
     if (mode === 'uncertain-muted') push.policy = () => ({ suppress: 'notifications muted after claim' });
     await context.close();
     loseReceipt = false;
@@ -170,7 +178,7 @@ try {
       Object.defineProperty(event, 'notification', { value: { data, close: () => calls.push('close') } });
       Object.defineProperty(event, 'waitUntil', { value: promise => { work = promise; } });
       self.dispatchEvent(event); await work; return calls;
-    }, present.get(a.id).data);
+    }, holder(a.id).data);
     assert.deepEqual(clicked, ['close', 'focus', a.url], 'the existing click handler keeps the saved notice destination');
   }
   assert.equal(requested.includes('/api/push/latest'), false, 'a new worker never downgrades to global-latest pickup');
