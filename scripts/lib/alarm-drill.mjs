@@ -42,7 +42,7 @@ const scenarios = [
   ['order ends not done (order watchdog)', () => orderDrill(), (r) => r.raised.filter((n) => /order ended not done/i.test(n.title)).length === 1 && r.state === 'withdrawn'],
   ['promised time', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm1', text: 'I have scheduled another check for 09:50.' }] }), { times: [0] }), (r) => r.raised.some((n) => /promised/i.test(n.title))],
   ['leaked tag', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm2', text: 'Done. [order-done]' }] }), { times: [0] }), (r) => r.raised.some((n) => /control tag/i.test(n.title))],
-  ['alarm reaches the push queue', () => run(world(), { paused: true, times: [0, 3 * M] }), (r) => r.queue.some((q) => /paused/i.test(q.title))],
+  ['alarm reaches the push queue', () => run(world(), { paused: true, times: [0, 3 * M] }), (r) => r.queue.some((q) => /בהפסקה/.test(q.title) && q.kind === 'stopped')], // the phone's Hebrew wording (design ג), a stop of its own
   ['bridge down (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: false, bridgeHeartbeatAt: T }) }), (r) => r.judged.some((p) => p.key === 'bridge-down')],
   ['bridge silent (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T - 5 * M }) }), (r) => r.judged.some((p) => p.key === 'bridge-silent')],
   ['stuck operation (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T, pendingOps: [{ id: 'x', at: T - 9 * M }] }) }), (r) => r.judged.some((p) => p.key === 'stuck-operation')],
