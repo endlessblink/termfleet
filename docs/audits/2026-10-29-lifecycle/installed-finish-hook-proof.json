@@ -2,7 +2,7 @@
   "observedAt": "2026-10-29T16:15:56.613Z",
   "kind": "installed-hook-finish-and-compaction-synthetic-trial",
   "sourceSha256": "18fd62e439f2f5fb99ff9f966fd64a3e2c9afecc683e7c54166edceb93a8a8e0",
-  "executableTarget": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-asks.mjs",
+  "executableTarget": "<repo>/scripts/termfleet-asks.mjs",
   "checks": [
     "answered request does not falsely block Stop",
     "compaction counts answered request done",

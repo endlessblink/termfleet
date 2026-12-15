@@ -205,7 +205,7 @@ button.tf-chip:hover { background: var(--surface-hover); color: var(--text-1); }
 .tf-row[data-selected="true"] {
   background: var(--surface-selected);
   color: var(--text-1);
-  box-shadow: inset 2px 0 0 var(--accent-fill);
+  box-shadow: var(--edge-selected);
   /* tertiary text inside a selected row reads as secondary (4.28:1 -> 4.5:1) */
   --text-3: var(--text-2);
 }

@@ -2201,7 +2201,7 @@ function CanvasNodeViewImpl({
               padding: "2px 7px",
               borderRadius: 999,
               fontSize: 11,
-              fontWeight: 600,
+              fontWeight: 500,
               lineHeight: "16px",
               color: "#fff",
               background: terminalOrigin.accentColor,
@@ -2399,7 +2399,7 @@ function CanvasNodeViewImpl({
                       onRename(event);
                     }}
                   >
-                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
+                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
                     {manualTaskSubtitleText && (
                       <span data-testid="canvas-terminal-task-subtitle" style={{fontSize:11,lineHeight:'14px',color:'var(--text-secondary)',minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{manualTaskSubtitleText}</span>
                     )}
@@ -2561,7 +2561,7 @@ function CanvasNodeViewImpl({
                       onRename(event);
                     }}
                   >
-                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
+                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
                     {manualTaskSubtitleText && (
                       <span data-testid="canvas-terminal-task-subtitle" style={{fontSize:11,lineHeight:'14px',color:'var(--text-secondary)',minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{manualTaskSubtitleText}</span>
                     )}

@@ -124,7 +124,7 @@ The audit therefore delivers diagnosis, a working safe evidence tool, a verified
 python3 -m unittest tests.test_request_lifecycle_audit
 node --test termcontrol/test/team-observe.test.mjs termcontrol/test/requirements-ledger.test.mjs termcontrol/test/orchestrate.test.mjs termcontrol/test/pictures-to-terminals.test.mjs termcontrol/test/pane-sidecar-readers.test.mjs
 python3 -m py_compile scripts/audit-request-lifecycle.py tests/test_request_lifecycle_audit.py
-python3 scripts/audit-request-lifecycle.py --ledger /home/endlessblink/.local/share/termfleet/requirements/ledger.jsonl --database termcontrol/data/agent_events.db --bot 315a7bfa1cef --request R-20566 --request R-20573 --request R-20561 --request R-20035
+python3 scripts/audit-request-lifecycle.py --ledger ~/.local/share/termfleet/requirements/ledger.jsonl --database termcontrol/data/agent_events.db --bot 315a7bfa1cef --request R-20566 --request R-20573 --request R-20561 --request R-20035
 npm run verify:installed-release
 node scripts/termfleet-doctor.mjs
 ```

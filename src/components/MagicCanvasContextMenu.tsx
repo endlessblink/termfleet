@@ -211,8 +211,7 @@ export function MagicCanvasContextMenu({
                   border: "1px solid var(--border-strong)",
                   background: "var(--surface-base)",
                   color: "var(--text-primary)",
-                  fontSize: 12.5,
-                  outline: "none",
+                  fontSize: 12,
                 }}
               />
             </div>

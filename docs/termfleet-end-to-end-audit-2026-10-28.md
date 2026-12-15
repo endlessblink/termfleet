@@ -170,7 +170,7 @@ or paid counterfactual is needed to complete this review.
   `/tmp/termfleet-token-live-readback.mjs`; metadata only, authenticated local
   embedded route, no credential-store reading or provider requests.
 - Activation records: existing owner backup
-  `/home/endlessblink/.config/termcontrol/maintenance-backups/side-usage-03c236f-20261028T161703Z/released.json`
+  `~/.config/termcontrol/maintenance-backups/side-usage-03c236f-20261028T161703Z/released.json`
   and `after.json`; execution log `/tmp/termfleet-side-usage-cutover.log`.
 - Measurement definitions and interval endpoints:
   [token-reduction-measurement.md](token-reduction-measurement.md).
@@ -196,7 +196,7 @@ experience. They do not establish that every delay or unclear answer has one cau
 
 | Priority | Finding | Evidence | Current state |
 | --- | --- | --- | --- |
-| Immediate | Runaway path lookup consumed about 21 GiB and a full CPU core for over two hours | PID374425, `readlink -f /home/endlessblink/.local/bin/claude`, parent Codex2436155; RSS21913240 KiB | Exact lookup process terminated; its parent conversation and terminal daemon retained |
+| Immediate | Runaway path lookup consumed about 21 GiB and a full CPU core for over two hours | PID374425, `readlink -f ~/.local/bin/claude`, parent Codex2436155; RSS21913240 KiB | Exact lookup process terminated; its parent conversation and terminal daemon retained |
 | High | Codex bot messages are read but omitted from running chat | Fake Codex stream: one intermediate message parsed, zero visible messages and zero running `said` entries; final reply delivered | TF-149; reproduced, not fixed |
 | High | Progress command can report success without delivery | `termfleet-say` prints a success line; actual display depends on recognizing a top-level command summary, truncated to140 characters | TF-150; source/extraction proof, authenticated delivery unverified |
 | High | Generated launch text becomes owner requests | Synthetic launch produced five owner items and blocked the first Stop | TF-115; reproduced, not fixed |

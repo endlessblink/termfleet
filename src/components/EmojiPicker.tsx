@@ -167,7 +167,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   cell: {
     height: 32,
-    fontSize: 18,
+    fontSize: 16,
     lineHeight: 1,
     border: "1px solid transparent",
     borderRadius: "var(--radius-md)",

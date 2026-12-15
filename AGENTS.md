@@ -5,6 +5,10 @@ keyboard-first developer operations center. Terminals are the tactical work
 surface; files, sessions, the canvas/operations map, and (planned) agents are
 supporting instruments. Linux is the first release gate.
 
+## COMPASS — read first (Noam, 14 Dec 2026)
+
+`docs/COMPASS.md` (Hebrew) is the project's compass: the goal, the bot-reliability rules with how each is measured, the trust path before any real work moves to bots, and what is deliberately left flexible. It states *what must be true*, not how to build it. If a plan, task or older file (including `GOAL.md`) contradicts it, the compass wins and you ask Noam. Only Noam approves changes to it; propose, don't edit.
+
 ## FREEZE — in force since 24 Nov 2026 (Noam, button answer R-32404)
 
 Noam approved a full freeze until the bot foundation is proven on ONE bot in his real chats.

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -73,8 +74,8 @@ function validateSyntheticAuth(syntheticAuthFile, workspace, pinned = false) {
   } catch { throw new Error('Only the exact private synthetic auth fixture is permitted'); }
 }
 
-export const AUTHENTICATED_MODEL_AUTH_FILE = '/home/endlessblink/.codex/auth.json';
-export const AUTHENTICATED_MODEL_NATIVE_CLI = '/home/endlessblink/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex';
+export const AUTHENTICATED_MODEL_AUTH_FILE = path.join(os.userInfo().homedir, '.codex/auth.json');
+export const AUTHENTICATED_MODEL_NATIVE_CLI = path.join(os.userInfo().homedir, '.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex');
 export const AUTHENTICATED_MODEL_CODE_MODE_HOST = `${path.dirname(AUTHENTICATED_MODEL_NATIVE_CLI)}/codex-code-mode-host`;
 const authenticatedNativeHash = 'ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d';
 const authenticatedCodeModeHostHash = '1800682c85429ff546b23a1aa96b5c1405fe74ac6743690d89d6dc5cfaf3b4f1';

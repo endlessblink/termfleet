@@ -1,10 +1,11 @@
 // Run only after exact-file access has been granted. Inspection produces a
 // sanitized review; applying that review never reads the receipt signing key.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { inspectSyntheticReceipts, invalidateReviewedSyntheticReceipts } from './lib/owner-word-test-cleanup.mjs';
 
-const log = '/home/endlessblink/.config/termcontrol/owner-words.jsonl';
+const log = path.join(os.userInfo().homedir, '.config/termcontrol/owner-words.jsonl');
 const [mode, reviewPath] = process.argv.slice(2);
 if (!['inspect', 'apply'].includes(mode) || !reviewPath || !path.isAbsolute(reviewPath)) {
   throw Error('Usage: node scripts/cleanup-owner-word-test-receipts.mjs inspect|apply /absolute/review.json');

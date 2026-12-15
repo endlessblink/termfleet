@@ -49,7 +49,7 @@ function sessionStatus(tab: Tab): { tone: string; label: string } {
   if (statuses.includes("starting")) return { tone: statusTone.starting, label: "starting" };
   if (statuses.includes("stale")) return { tone: statusTone.stale, label: "stale" };
   if (statuses.includes("exited")) return { tone: statusTone.exited, label: "exited" };
-  return { tone: "var(--text-tertiary, #8a8f93)", label: tab.terminals.length ? "idle" : "no pty" };
+  return { tone: "var(--text-tertiary)", label: tab.terminals.length ? "idle" : "no pty" };
 }
 
 export function LinksView() {
@@ -337,12 +337,12 @@ const styles: Record<string, CSSProperties> = {
     width: "100%",
     height: "100%",
     pointerEvents: "none",
-    zIndex: 0,
+    zIndex: "var(--z-base)",
     overflow: "visible",
   },
   columns: {
     position: "relative",
-    zIndex: 1,
+    zIndex: "var(--z-raised)",
     display: "grid",
     gridTemplateColumns: "minmax(180px, 1fr) minmax(220px, 1.2fr) minmax(180px, 1fr)",
     gap: "64px",
@@ -384,7 +384,7 @@ const styles: Record<string, CSSProperties> = {
   },
   sessionCardActive: {
     background: "var(--surface-selected)",
-    boxShadow: "inset 2px 0 0 var(--accent-fill)",
+    boxShadow: "var(--edge-selected)",
   },
   sessionEmoji: {
     fontSize: 16,
@@ -426,7 +426,7 @@ const styles: Record<string, CSSProperties> = {
   },
   statusLabel: {
     fontSize: 11,
-    color: "var(--text-tertiary, #8a8f93)",
+    color: "var(--text-tertiary)",
   },
   dirtyDot: {
     width: 6,

@@ -4,18 +4,18 @@
   "verdict": "BLOCKED for full send/start/report execution admission; concrete implementation slices identified",
   "reason": "Existing sender writes effects before durable owner/report receipt, native prepared scoped child reports launchAvailable=false and no runtimeRunId, and Codex tools-none reporting confinement is explicitly unsupported. Neither a report record nor prompt text can close these enforcement gaps.",
   "inspected": {
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bots.mjs": "14604df61346ae2720e1a42e1a1f8bb037582e556d5b58f71aac1c13275cda27",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/server.mjs": "8f291e27522bd1c7a1a5832db682e226685c5eb9590314f8fcf09123ca4796c9",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-team.mjs": "9fca908bf1770917ce09dded0e8c31a20c67bd915f5fdabbe89969fd485e0a2f",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-child.mjs": "897e5ad3b64db4bceae549447a7d2d9e9f6ff016bc9a68a2c8e1c20472009f3e",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/owner-assignment.mjs": "dc20fe4998a819f0e3001ca3aadd8ba6f3c6f20ec44e51845831d7155a4fc1a6",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/bot-caller.mjs": "8dd9383190e84b7154359b9a1c7f4b16946a2f1ae2de45fd91200682e71d0bff",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/restricted-cli-profile.mjs": "d017446c36dd4886d904bc3906a6afbb1a47519f926fa0847dddca51e5a10d76",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/scoped-child-transport.mjs": "052184893c6ac717404387ec17b213b3e64a01539a8b731dab14b45a99c3c5b2",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/held-messages.mjs": "2fdce89e8f33e68c36df91b7454291a882ecaeb2153e07bd48c0f8fddd648e98",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/coordination-reports.mjs": "1b14c7b73f8548bb97ff1cc33255a8e49d442dd7343f4c180af6e8e198a33136",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/src-tauri/src/helper_owner.rs": "2c5f9ed424c98433f8ece291e85db32cc4b2b2c658c54d15af606c3aef990e59",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/src/lib/childRequestLoop.ts": "02ab24b2a0c855504ed9603bd63ec697f7c78d7159ac64510dd8f9a6fb4cfccf"
+    "<repo>/termcontrol/bridge/bots.mjs": "14604df61346ae2720e1a42e1a1f8bb037582e556d5b58f71aac1c13275cda27",
+    "<repo>/termcontrol/bridge/server.mjs": "8f291e27522bd1c7a1a5832db682e226685c5eb9590314f8fcf09123ca4796c9",
+    "<repo>/scripts/termfleet-team.mjs": "9fca908bf1770917ce09dded0e8c31a20c67bd915f5fdabbe89969fd485e0a2f",
+    "<repo>/scripts/termfleet-child.mjs": "897e5ad3b64db4bceae549447a7d2d9e9f6ff016bc9a68a2c8e1c20472009f3e",
+    "<repo>/scripts/lib/owner-assignment.mjs": "dc20fe4998a819f0e3001ca3aadd8ba6f3c6f20ec44e51845831d7155a4fc1a6",
+    "<repo>/scripts/lib/bot-caller.mjs": "8dd9383190e84b7154359b9a1c7f4b16946a2f1ae2de45fd91200682e71d0bff",
+    "<repo>/scripts/lib/restricted-cli-profile.mjs": "d017446c36dd4886d904bc3906a6afbb1a47519f926fa0847dddca51e5a10d76",
+    "<repo>/scripts/lib/scoped-child-transport.mjs": "052184893c6ac717404387ec17b213b3e64a01539a8b731dab14b45a99c3c5b2",
+    "<repo>/termcontrol/bridge/held-messages.mjs": "2fdce89e8f33e68c36df91b7454291a882ecaeb2153e07bd48c0f8fddd648e98",
+    "<repo>/termcontrol/bridge/coordination-reports.mjs": "1b14c7b73f8548bb97ff1cc33255a8e49d442dd7343f4c180af6e8e198a33136",
+    "<repo>/src-tauri/src/helper_owner.rs": "2c5f9ed424c98433f8ece291e85db32cc4b2b2c658c54d15af606c3aef990e59",
+    "<repo>/src/lib/childRequestLoop.ts": "02ab24b2a0c855504ed9603bd63ec697f7c78d7159ac64510dd8f9a6fb4cfccf"
   },
   "fivePoint": [
     {

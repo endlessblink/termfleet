@@ -7,7 +7,7 @@ implementation below. It is now implemented with request-only local confirmation
 no browser/page grant, 92 passing selected regressions and two private-display
 checks. Exact changes, original bytes, guarded rollback and isolated loaded-code
 provenance are saved in
-`/media/endlessblink/data/my-projects/ai-development/devops/in-control-kernel/docs/native-site-consent-20261103/RESULT.md`.
+`<projects>/devops/in-control-kernel/docs/native-site-consent-20261103/RESULT.md`.
 Production native processes were not restarted; actual owner-visible delivery
 and click are unproven. The consumed one-request allowance remains intact and
 requires fresh explicit live-test authority. The historical proposal below does
@@ -42,7 +42,7 @@ Source evidence in the existing kernel checkout:
 - `controller_adapter/desktop_approval.py:24-76` is the native UI boundary.
 
 Smallest additional implementation candidate, requiring separate scope:
-in `/media/endlessblink/data/my-projects/ai-development/devops/in-control-kernel`,
+in `<projects>/devops/in-control-kernel`,
 add a dedicated owner-facing **site-consent** dialog adapter alongside the
 existing desktop approval UI, and connect it to the validated site-request path.
 Bind it to the exact client/request, normalized origin, read-only class, short

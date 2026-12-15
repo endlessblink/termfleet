@@ -4,7 +4,7 @@ not ok 1 - a bot folder that stops answering marks only that bot: other bots ope
   ---
   duration_ms: 149025.725472
   type: 'test'
-  location: '/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:31:1'
+  location: '<repo>/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:31:1'
   failureType: 'testCodeFailure'
   error: |-
     another bot's chat did not open within 4 s while one bot's folder hung (no answer within 4000 ms)
@@ -17,7 +17,7 @@ not ok 1 - a bot folder that stops answering marks only that bot: other bots ope
   actual: false
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///media/endlessblink/data/my-projects/ai-development/devops/termfleet/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:40:10)
+    TestContext.<anonymous> (file://<repo>/.claude/worktrees/drive-freeze/termcontrol/test/bot-folder-hang-process.test.mjs:40:10)
     Test.runInAsyncScope (node:async_hooks:214:14)
     Test.run (node:internal/test_runner/test:1047:25)
     Test.start (node:internal/test_runner/test:944:17)

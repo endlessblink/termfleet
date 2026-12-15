@@ -4,10 +4,10 @@ import { agentProviderIdentity } from "../lib/agentProviderIdentity";
 export function ClaudeCodeMark({ size = 13 }: { size?: number }) {
   return (
     <svg data-testid="agent-provider-logo-claude" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      <g fill="none" stroke="#d97757" strokeWidth="2.15" strokeLinecap="round">
+      <g fill="none" stroke="var(--accent-fill)" strokeWidth="2.15" strokeLinecap="round">
         <path d="M12 2.8v18.4M2.8 12h18.4M5.5 5.5l13 13M18.5 5.5l-13 13" />
       </g>
-      <circle cx="12" cy="12" r="2" fill="#d97757" />
+      <circle cx="12" cy="12" r="2" fill="var(--accent-fill)" />
     </svg>
   );
 }

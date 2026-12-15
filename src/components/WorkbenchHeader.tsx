@@ -762,7 +762,7 @@ export function WorkbenchHeader() {
               width: 310,
               padding: "10px 12px",
               borderRadius: 10,
-              background: "var(--surface-elevated, var(--surface-panel))",
+              background: "var(--surface-raised)",
               border: "1px solid var(--border-strong)",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.35)",
               color: "var(--text-primary)",

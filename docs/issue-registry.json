@@ -10450,7 +10450,7 @@
         {
           "kind": "focused-test",
           "at": "2026-10-04T06:34:48.007Z",
-          "note": "9/12 baseline failures reproduced before edits; now 37 Python, 2 frontend heartbeat cases, 2 Cargo-integrated Rust and 2 existing snapshot guards pass. tsc/Vite/map/renderer gates and isolated release build pass. Actual candidate on private Xvfb: worker blocked in FIFO open for 61 seconds while 7 heartbeat writes continued; owner-only file; private UI/daemon cleaned; zero signals to production. Report: /home/endlessblink/Documents/Codex/2026-10-03/task/termfleet-tc199/verification.json."
+          "note": "9/12 baseline failures reproduced before edits; now 37 Python, 2 frontend heartbeat cases, 2 Cargo-integrated Rust and 2 existing snapshot guards pass. tsc/Vite/map/renderer gates and isolated release build pass. Actual candidate on private Xvfb: worker blocked in FIFO open for 61 seconds while 7 heartbeat writes continued; owner-only file; private UI/daemon cleaned; zero signals to production. Report: ~/Documents/Codex/2026-10-03/task/termfleet-tc199/verification.json."
         },
         {
           "kind": "installed-release",
@@ -10460,7 +10460,7 @@
         {
           "kind": "live-desktop",
           "at": "2026-10-04T14:21:17.136Z",
-          "note": "Unified dock UI4142165 remains stable beyond180s startup grace with advancing independent heartbeat; watchdog4133321 executes installed inode/hash. Daemon18932 and all32 immediately-before PTY IDs/PIDs unchanged. Actual window screenshot inspected; fresh snapshot13 entries reconnect to exact live daemon IDs. No daemon restart or provider spawn. Evidence: /home/endlessblink/Documents/Codex/2026-10-03/task/termfleet-tc199/activation/unified-*.json"
+          "note": "Unified dock UI4142165 remains stable beyond180s startup grace with advancing independent heartbeat; watchdog4133321 executes installed inode/hash. Daemon18932 and all32 immediately-before PTY IDs/PIDs unchanged. Actual window screenshot inspected; fresh snapshot13 entries reconnect to exact live daemon IDs. No daemon restart or provider spawn. Evidence: ~/Documents/Codex/2026-10-03/task/termfleet-tc199/activation/unified-*.json"
         }
       ],
       "owner": "termfleet",
@@ -10522,7 +10522,7 @@
           "at": "2026-10-04T06:34:48.007Z",
           "type": "evidence",
           "kind": "focused-test",
-          "note": "9/12 baseline failures reproduced before edits; now 37 Python, 2 frontend heartbeat cases, 2 Cargo-integrated Rust and 2 existing snapshot guards pass. tsc/Vite/map/renderer gates and isolated release build pass. Actual candidate on private Xvfb: worker blocked in FIFO open for 61 seconds while 7 heartbeat writes continued; owner-only file; private UI/daemon cleaned; zero signals to production. Report: /home/endlessblink/Documents/Codex/2026-10-03/task/termfleet-tc199/verification.json."
+          "note": "9/12 baseline failures reproduced before edits; now 37 Python, 2 frontend heartbeat cases, 2 Cargo-integrated Rust and 2 existing snapshot guards pass. tsc/Vite/map/renderer gates and isolated release build pass. Actual candidate on private Xvfb: worker blocked in FIFO open for 61 seconds while 7 heartbeat writes continued; owner-only file; private UI/daemon cleaned; zero signals to production. Report: ~/Documents/Codex/2026-10-03/task/termfleet-tc199/verification.json."
         },
         {
           "at": "2026-10-04T09:21:36.042Z",
@@ -10534,7 +10534,7 @@
           "at": "2026-10-04T09:21:36.091Z",
           "type": "evidence",
           "kind": "live-desktop",
-          "note": "Dock launcher replaced UI only. Actual TermFleet screenshot inspected; independent heartbeat advances and UI PID1656110 remains stable beyond 180-second startup grace. Daemon18932 and all29 session IDs/PTY PIDs unchanged. Watchdog1655916 executes installed script inode/hash. Host doctor ownership/daemon safety pass; one broader doctor failure compares unrelated canonical target build SHA against scoped candidate, while direct installed/candidate/running SHA verification passes. Evidence: /home/endlessblink/Documents/Codex/2026-10-03/task/termfleet-tc199/activation"
+          "note": "Dock launcher replaced UI only. Actual TermFleet screenshot inspected; independent heartbeat advances and UI PID1656110 remains stable beyond 180-second startup grace. Daemon18932 and all29 session IDs/PTY PIDs unchanged. Watchdog1655916 executes installed script inode/hash. Host doctor ownership/daemon safety pass; one broader doctor failure compares unrelated canonical target build SHA against scoped candidate, while direct installed/candidate/running SHA verification passes. Evidence: ~/Documents/Codex/2026-10-03/task/termfleet-tc199/activation"
         },
         {
           "at": "2026-10-04T09:21:36.125Z",
@@ -10553,7 +10553,7 @@
           "at": "2026-10-04T14:21:17.136Z",
           "type": "evidence",
           "kind": "live-desktop",
-          "note": "Unified dock UI4142165 remains stable beyond180s startup grace with advancing independent heartbeat; watchdog4133321 executes installed inode/hash. Daemon18932 and all32 immediately-before PTY IDs/PIDs unchanged. Actual window screenshot inspected; fresh snapshot13 entries reconnect to exact live daemon IDs. No daemon restart or provider spawn. Evidence: /home/endlessblink/Documents/Codex/2026-10-03/task/termfleet-tc199/activation/unified-*.json"
+          "note": "Unified dock UI4142165 remains stable beyond180s startup grace with advancing independent heartbeat; watchdog4133321 executes installed inode/hash. Daemon18932 and all32 immediately-before PTY IDs/PIDs unchanged. Actual window screenshot inspected; fresh snapshot13 entries reconnect to exact live daemon IDs. No daemon restart or provider spawn. Evidence: ~/Documents/Codex/2026-10-03/task/termfleet-tc199/activation/unified-*.json"
         }
       ]
     },
@@ -10581,7 +10581,7 @@
         {
           "kind": "browser-render",
           "at": "2026-10-06T10:27:50.443Z",
-          "note": "2026-10-06: inspected final installed-source synthetic390x844 cached-disclosure and403-details captures. Normal unauthenticated local/public app GETs302/login; local and public login200 bodies identical. Authenticated app-byte delivery and actual phone/provider acceptance remain unverified. Prior investigation-client403/1010 is not proof of the phone cause; underlying network failure remains open. Next: owner reloads the existing phone page, checks disclosure and status/Copy recovery evidence, then completes relevant real ordinary-choice/review acceptance. Keep custom send disabled and TF-078 verifying. No restart, microphone, provider upload, live input, auth change, commit or push. Exact receipt: /home/endlessblink/Documents/Codex/2026-10-05/task-7/phone-control-repro-20261006/deployment/REPORT.md."
+          "note": "2026-10-06: inspected final installed-source synthetic390x844 cached-disclosure and403-details captures. Normal unauthenticated local/public app GETs302/login; local and public login200 bodies identical. Authenticated app-byte delivery and actual phone/provider acceptance remain unverified. Prior investigation-client403/1010 is not proof of the phone cause; underlying network failure remains open. Next: owner reloads the existing phone page, checks disclosure and status/Copy recovery evidence, then completes relevant real ordinary-choice/review acceptance. Keep custom send disabled and TF-078 verifying. No restart, microphone, provider upload, live input, auth change, commit or push. Exact receipt: ~/Documents/Codex/2026-10-05/task-7/phone-control-repro-20261006/deployment/REPORT.md."
         }
       ],
       "owner": "termfleet",
@@ -10735,7 +10735,7 @@
           "at": "2026-10-06T10:27:50.443Z",
           "type": "evidence",
           "kind": "browser-render",
-          "note": "2026-10-06: inspected final installed-source synthetic390x844 cached-disclosure and403-details captures. Normal unauthenticated local/public app GETs302/login; local and public login200 bodies identical. Authenticated app-byte delivery and actual phone/provider acceptance remain unverified. Prior investigation-client403/1010 is not proof of the phone cause; underlying network failure remains open. Next: owner reloads the existing phone page, checks disclosure and status/Copy recovery evidence, then completes relevant real ordinary-choice/review acceptance. Keep custom send disabled and TF-078 verifying. No restart, microphone, provider upload, live input, auth change, commit or push. Exact receipt: /home/endlessblink/Documents/Codex/2026-10-05/task-7/phone-control-repro-20261006/deployment/REPORT.md."
+          "note": "2026-10-06: inspected final installed-source synthetic390x844 cached-disclosure and403-details captures. Normal unauthenticated local/public app GETs302/login; local and public login200 bodies identical. Authenticated app-byte delivery and actual phone/provider acceptance remain unverified. Prior investigation-client403/1010 is not proof of the phone cause; underlying network failure remains open. Next: owner reloads the existing phone page, checks disclosure and status/Copy recovery evidence, then completes relevant real ordinary-choice/review acceptance. Keep custom send disabled and TF-078 verifying. No restart, microphone, provider upload, live input, auth change, commit or push. Exact receipt: ~/Documents/Codex/2026-10-05/task-7/phone-control-repro-20261006/deployment/REPORT.md."
         }
       ]
     },
@@ -15260,7 +15260,7 @@
         {
           "kind": "focused-test",
           "at": "2026-10-28T07:47:35.611Z",
-          "note": "Final2/2 runtime tests pass; removing Host adaptation in a disposable copy reproduces403-versus200 failure. Actual headless HTTPS200 pages/media/assets, no browser writes/errors; live token/origin403/403/404. Signed-in TermControl four-terminal inventory screenshot independently reviewed; school access and reboot unverified."
+          "note": "Final2/2 runtime tests pass; removing Host adaptation in a disposable copy reproduces403-versus200 failure. Actual headless HTTPS200 pages, media and assets, no browser writes/errors; live token/origin403/403/404. Signed-in TermControl four-terminal inventory screenshot independently reviewed; school access and reboot unverified."
         }
       ],
       "owner": "termfleet",
@@ -15322,7 +15322,7 @@
           "at": "2026-10-28T07:47:35.611Z",
           "type": "evidence",
           "kind": "focused-test",
-          "note": "Final2/2 runtime tests pass; removing Host adaptation in a disposable copy reproduces403-versus200 failure. Actual headless HTTPS200 pages/media/assets, no browser writes/errors; live token/origin403/403/404. Signed-in TermControl four-terminal inventory screenshot independently reviewed; school access and reboot unverified."
+          "note": "Final2/2 runtime tests pass; removing Host adaptation in a disposable copy reproduces403-versus200 failure. Actual headless HTTPS200 pages, media and assets, no browser writes/errors; live token/origin403/403/404. Signed-in TermControl four-terminal inventory screenshot independently reviewed; school access and reboot unverified."
         }
       ]
     },
@@ -19346,13 +19346,13 @@
           "at": "2026-11-05T10:18:07.258Z",
           "type": "evidence",
           "kind": "focused-test",
-          "note": "Fresh canonical omission regression failed for missing carried writer family, then existing gate and both writer families passed 9/9 zero skips in physical private boundary. Durable RED/GREEN /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-carried-red-20261105.log and tf-admission-carried-green-20261105.log. Reboot removed historical /tmp receipts/candidate; fresh admission and actual generated-plan app proof required, no rebuilt bytes approved or activated."
+          "note": "Fresh canonical omission regression failed for missing carried writer family, then existing gate and both writer families passed 9/9 zero skips in physical private boundary. Durable RED/GREEN <data-drive>/.dev-tmp/endlessblink/tf-admission-carried-red-20261105.log and tf-admission-carried-green-20261105.log. Reboot removed historical /tmp receipts/candidate; fresh admission and actual generated-plan app proof required, no rebuilt bytes approved or activated."
         },
         {
           "at": "2026-11-05T11:31:49.020Z",
           "type": "evidence",
           "kind": "focused-test",
-          "note": "Fresh exact008 candidate passed genuine957-check private admission and packaged smoke; actual receipts under /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/private-checks and package-smoke.log. Earlier native generated-plan attempts failed fixture navigation/action guards before completing five cases and are retained; no passing native plan claim. Current bounded trial follows exact observed ShowDone check action and independent guard review. Parent completion, installed plan observation and real-use proof remain open; state stays verifying."
+          "note": "Fresh exact008 candidate passed genuine957-check private admission and packaged smoke; actual receipts under <data-drive>/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/private-checks and package-smoke.log. Earlier native generated-plan attempts failed fixture navigation/action guards before completing five cases and are retained; no passing native plan claim. Current bounded trial follows exact observed ShowDone check action and independent guard review. Parent completion, installed plan observation and real-use proof remain open; state stays verifying."
         },
         {
           "at": "2026-11-05T11:50:13.416Z",
@@ -19532,13 +19532,13 @@
           "at": "2026-11-05T10:18:07.471Z",
           "type": "evidence",
           "kind": "source",
-          "note": "Post-reboot owned user-bus audit confirms b14 chat service PID2110; no desktop/keeper process or daemon socket observed. Durable /media/endlessblink/data/.dev-tmp/endlessblink/tf-postreboot-runtime-audit-20261105.json. Previous /tmp private candidates and receipts are lost and cannot authorize admission or activation of rebuilt bytes. Full source retained; fresh low-pressure build/admission and installed/natural-use proof remain required. No keeper stop, Desk resume, replay or activation performed."
+          "note": "Post-reboot owned user-bus audit confirms b14 chat service PID2110; no desktop/keeper process or daemon socket observed. Durable <data-drive>/.dev-tmp/endlessblink/tf-postreboot-runtime-audit-20261105.json. Previous /tmp private candidates and receipts are lost and cannot authorize admission or activation of rebuilt bytes. Full source retained; fresh low-pressure build/admission and installed/natural-use proof remain required. No keeper stop, Desk resume, replay or activation performed."
         },
         {
           "at": "2026-11-05T11:31:48.796Z",
           "type": "evidence",
           "kind": "source",
-          "note": "Independent exact-source startup audit /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/chat-startup-authority-audit-008.json SHA f0745b009320b71e376085443c07bc750161deb1b3af3a5e142831b6cbbaa3ca confirms008 and liveb14 have identical chat-runtime modules, so redundant chat restart was dropped. Approved partial desktop008 is loaded with old keeper and PTY preserved; minimized-window output, checked original-chat delivery and natural pc-helper/Desk outcomes remain unverified. Retained guards untouched; no replay or Desk resume."
+          "note": "Independent exact-source startup audit <data-drive>/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/chat-startup-authority-audit-008.json SHA f0745b009320b71e376085443c07bc750161deb1b3af3a5e142831b6cbbaa3ca confirms008 and liveb14 have identical chat-runtime modules, so redundant chat restart was dropped. Approved partial desktop008 is loaded with old keeper and PTY preserved; minimized-window output, checked original-chat delivery and natural pc-helper/Desk outcomes remain unverified. Retained guards untouched; no replay or Desk resume."
         },
         {
           "at": "2026-11-05T12:26:48.078Z",
@@ -21891,7 +21891,7 @@
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
-      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) sat at Codex's folder-trust prompt. The standing rule is D22: 'A list Noam approves ... says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.' plus D88: 'a helper that has not sent its first event within 2 minutes shows \"not started yet\" with the reason (for example a trust prompt, no hook, process missing) and a Stop, never \"Working on it\"'. The live startup watch (S2.106, 7e438e03) did apply it: ~/.config/termcontrol/startup-watch.jsonl 15:54 action 'answered' choice 1 ok:false twice ('Answered Codex's folder-trust question with Yes: .../life-boat is inside /media/endlessblink/data/my-projects, where Noam already trusts his projects'), then 15:56 'not-started', waitingFor noam. So the answer was right by D22 and the write into the terminal failed.",
+      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) sat at Codex's folder-trust prompt. The standing rule is D22: 'A list Noam approves ... says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.' plus D88: 'a helper that has not sent its first event within 2 minutes shows \"not started yet\" with the reason (for example a trust prompt, no hook, process missing) and a Stop, never \"Working on it\"'. The live startup watch (S2.106, 7e438e03) did apply it: ~/.config/termcontrol/startup-watch.jsonl 15:54 action 'answered' choice 1 ok:false twice ('Answered Codex's folder-trust question with Yes: .../life-boat is inside <projects>, where Noam already trusts his projects'), then 15:56 'not-started', waitingFor noam. So the answer was right by D22 and the write into the terminal failed.",
       "rootCause": "Two bridge rules exclude each other. The startup watch acts only on an agent terminal that has not begun (startup-watch.mjs notBegun: !pane.sessionId, 7e438e03, 12 Nov). Its answer goes through answerScreenChoice -> agentInputRequest (agent-input.mjs, 952a882c, 5 Nov), which refuses any Codex/Claude write without the pane's conversation id ('Exact supported agent input identity is unavailable; nothing was sent.'). A terminal before its agent begins has no conversation id by definition, so every automatic startup answer is refused in the bridge before anything reaches the terminal service; the terminal service's own Codex check (write_agent_session) also requires a conversation id. The watch's tests inject a stand-in answer() for exactly this step (against R57), so it was never seen. First recorded attempt: 27 Nov 15:54 (startup-watch.jsonl was created then; the watch code is in every bridge release since 12 Nov 09:55, but no earlier run is on record and the service log is not kept, so whether it met a not-begun terminal before is not determinable).",
       "guard": "Test: a stand-in Codex terminal at the folder-trust prompt in a folder on the D22 list is answered once and logged; a refused write is logged with its reason and the card shows 'not started yet' with that reason and a Stop (D88).",
       "evidence": [
@@ -23490,7 +23490,7 @@
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
-      "symptom": "7 Dec ~00:35-01:00: /mnt/drive_d (ntfs-3g) hung with one write stuck; the live bridge main thread sat in request_wait_answer for ~25 min; every chat, the bot list and sign-in stopped answering; phone showed English 'signal timed out'. Cause: bridge does blocking fs calls on bot folders (book bot extraRoots on D) on its only thread",
+      "symptom": "7 Dec ~00:35-01:00: <mount>/drive_d (ntfs-3g) hung with one write stuck; the live bridge main thread sat in request_wait_answer for ~25 min; every chat, the bot list and sign-in stopped answering; phone showed English 'signal timed out'. Cause: bridge does blocking fs calls on bot folders (book bot extraRoots on D) on its only thread",
       "rootCause": "",
       "guard": "Real bridge with one bot whose extra folder is a never-answering private FUSE mount: another bot's chat opens and its message is answered within seconds; the affected bot shows one plain Hebrew line",
       "evidence": [],

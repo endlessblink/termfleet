@@ -64,7 +64,7 @@ function AgentRow({ agent, onCombine, onOpen, combineRequested }: { agent: GitMo
         {agent.gitHasConflicts === true && <span style={{ color: "var(--state-waiting)" }}>Needs your decision</span>}
         <span style={styles.nextAction} title={agent.why}>{next}</span>
         <span style={styles.agentActions}>
-          {agent.readyToCombine && !combineRequested && <button type="button" style={styles.primaryAction} onClick={() => onCombine(agent)}>Combine this work</button>}
+          {agent.readyToCombine && !combineRequested && <button type="button" className="tf-btn--primary" style={styles.primaryAction} onClick={() => onCombine(agent)}>Combine this work</button>}
           {agent.readyToCombine && combineRequested && <span style={styles.pendingAction} data-testid="git-monitor-combine-pending">{combineOutcome(agent)}</span>}
           {agent.needsAgentHelp && <button type="button" style={styles.secondaryAction} onClick={() => onOpen(agent)}>Explain and contact agent</button>}
         </span>
@@ -236,7 +236,7 @@ export function GitMonitoringView() {
 
 const styles: Record<string, CSSProperties> = {
   shell: { position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "auto", padding: 0, background: "var(--surface-base)", color: "var(--text-primary)", fontFamily: "var(--font-ui)" },
-  hero: { display: "flex", alignItems: "center", gap: 12, height: 56, padding: "0 16px 0 12px", borderBottom: "1px solid var(--border-default)", position: "sticky", top: 0, background: "var(--surface-base)", zIndex: 1 },
+  hero: { display: "flex", alignItems: "center", gap: 12, height: 56, padding: "0 16px 0 12px", borderBottom: "1px solid var(--border-default)", position: "sticky", top: 0, background: "var(--surface-base)", zIndex: "var(--z-raised)" },
   backButton: { display: "grid", placeItems: "center", width: 32, height: 32, border: 0, borderRadius: 8, padding: 0, background: "transparent", color: "var(--text-secondary)", cursor: "pointer" },
   title: { margin: 0, fontSize: 16, lineHeight: "20px", fontWeight: 500 },
   guide: { display: "flex", alignItems: "center", gap: 4, marginLeft: 8 },
@@ -266,7 +266,7 @@ const styles: Record<string, CSSProperties> = {
   agentActions: { display: "inline-flex", gap: 8, marginLeft: "auto" },
   nextAction: { color: "var(--text-secondary)", fontSize: 12 },
   pendingAction: { color: "var(--text-secondary)", fontSize: 12 },
-  primaryAction: { border: "1px solid var(--btn-primary-border)", borderRadius: 8, height: 28, padding: "0 12px", background: "var(--btn-primary-bg)", color: "var(--btn-primary-fg)", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
+  primaryAction: { borderRadius: 8, height: 28, padding: "0 12px", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
   secondaryAction: { border: "1px solid var(--border-default)", borderRadius: 8, height: 28, padding: "0 12px", background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
   empty: { padding: "48px 20px", textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 },
   history: { maxWidth: 1080, margin: "12px auto 0", padding: "0 20px", display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 12 },

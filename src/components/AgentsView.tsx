@@ -104,7 +104,7 @@ export function AgentsView() {
     <section className="agents-view" aria-label="Agents" style={{ position: "relative", width: "100%", height: "100%", background: "var(--surface-raised)" }}>
       <h1 className="sr-only">Agents</h1>
       {!loaded && (
-        <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 12, color: "var(--text-muted, #a8a29e)", font: "400 14px var(--font-ui)" }}>
+        <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 12, color: "var(--text-muted)", font: "400 14px var(--font-ui)" }}>
           {slow ? "The agents are taking long to open." : "Opening the agents…"}
           {slow && (
             <button type="button" onClick={() => setAttempt((n) => n + 1)} style={{ font: "500 13px var(--font-ui)", padding: "6px 14px", borderRadius: 6, border: "1px solid currentColor", background: "transparent", color: "inherit", cursor: "pointer" }}>

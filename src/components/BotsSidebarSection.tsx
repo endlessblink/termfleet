@@ -6,7 +6,7 @@ import { listBots, openBotInAgents, type BotListItem } from "../lib/botsDirector
 // "Waiting for you" (Noam 2026-10-20: "this must be reachable on the computer too"): the
 // agents service writes one list of everything waiting on him, from every bot and terminal.
 interface WaitingItem { key: string; kind: "try" | "approve" | "answer"; source: "bot" | "terminal"; who: string; what: string; todo: string; go: string }
-const WAITING_COLOUR: Record<WaitingItem["kind"], string> = { try: "#8cc79a", approve: "#d97757", answer: "#d97757" };
+const WAITING_COLOUR: Record<WaitingItem["kind"], string> = { try: "#8cc79a", approve: "var(--accent-fill)", answer: "var(--accent-fill)" };
 const WAITING_TAG: Record<WaitingItem["kind"], string> = { try: "Try", approve: "Approve", answer: "Answer" };
 
 const hasTauriRuntime = () =>

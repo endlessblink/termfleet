@@ -4,7 +4,7 @@ Branch `claude/drive-freeze-s2-164`, cut from `structural_failure_fix` at `01bb4
 
 ## What he lived (7 Dec 00:34 to about 01:00)
 
-The D drive (`/mnt/drive_d`, ntfs-3g) hung with one write stuck. The book bot (no-childerns-story) has its extra folder on that drive, and its chat links to pictures there. The bridge looked at those paths with blocking file calls on its one and only thread. That thread sat in `request_wait_answer` and every chat, the bot list and the sign-in page stopped answering for about 25 minutes. The phone showed "signal timed out".
+The D drive (`<mount>/drive_d`, ntfs-3g) hung with one write stuck. The book bot (no-childerns-story) has its extra folder on that drive, and its chat links to pictures there. The bridge looked at those paths with blocking file calls on its one and only thread. That thread sat in `request_wait_answer` and every chat, the bot list and the sign-in page stopped answering for about 25 minutes. The phone showed "signal timed out".
 
 ## The fix (one piece, at the shared cause)
 

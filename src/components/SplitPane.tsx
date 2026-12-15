@@ -96,7 +96,7 @@ function MeasuringFallback() {
         overflow: "hidden",
         border: "1px solid transparent",
         background: "var(--surface-sunken)",
-        boxShadow: "var(--shadow-active-pane)",
+        boxShadow: "none",
       }}
     >
       <div
@@ -1071,9 +1071,9 @@ export function SplitPaneLayout({ tab, sessionLabel }: SplitPaneLayoutProps) {
                 {!isPreviewPane ? (
                   <>
                     <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,minWidth:0}}>
-                      {!paneTopic.inferred && paneTopic.source!=='missing' && <span data-testid="split-terminal-topic" data-topic-source={paneTopic.source} title={terminalTopicDetails(paneTopic)} dir="auto" style={{fontSize:15,fontWeight:500,color:"var(--text-primary)",overflowWrap:"anywhere",flex:"1 1 160px",minWidth:0}}>{paneTopic.text}</span>}
+                      {!paneTopic.inferred && paneTopic.source!=='missing' && <span data-testid="split-terminal-topic" data-topic-source={paneTopic.source} title={terminalTopicDetails(paneTopic)} dir="auto" style={{fontSize:14,fontWeight:500,color:"var(--text-primary)",overflowWrap:"anywhere",flex:"1 1 160px",minWidth:0}}>{paneTopic.text}</span>}
                       <TerminalSignifier provider={paneTerminal?.agentProvider ?? agentStatusSummary?.provider ?? "shell"} />
-                      <span data-testid="split-attention" data-attention-state={splitAttentionState} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:15,fontWeight:500,minHeight:28,color:splitAttention.color}}>
+                      <span data-testid="split-attention" data-attention-state={splitAttentionState} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:14,fontWeight:500,minHeight:28,color:splitAttention.color}}>
                         <StatusDot state={attentionToAgentState(splitAttentionState)} />{splitAttention.label}
                       </span>
                       {agentProvidersPluginEnabled && budgetSignal && <TokenBudgetIndicator signal={budgetSignal} detailsAlign="left" onOpenModelPicker={()=>openCodexModelPicker(`terminal-${tab.id}-${paneId}`,paneTerminal?.id)} />}

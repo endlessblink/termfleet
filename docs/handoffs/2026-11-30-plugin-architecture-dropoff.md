@@ -8,14 +8,14 @@ Status: ALL PHASES (0, 1 quests, 2 master-plan, 3 agent-providers, 4 termcontrol
 
 ## 1. Current Baseline (Live & Verified as of 30 Nov 2026)
 
-- **Repo**: `/media/endlessblink/data/my-projects/ai-development/devops/termfleet`
+- **Repo**: `<repo>`
   - Branch `codex/reliable-request-boundaries` & `main`: **`bb803017`**
   - `.worktrees/coach-record` (`codex/coach-single-record`): **`bb803017`** (clean, synced)
 - **Live Installed Releases**:
-  - Desktop app: `ccb93427047f-c5144310120b-e1ffc558aa61-eea2fd87a10a` (`/home/endlessblink/.local/bin/termfleet`)
+  - Desktop app: `ccb93427047f-c5144310120b-e1ffc558aa61-eea2fd87a10a` (`~/.local/bin/termfleet`)
   - TermControl bridge: `unify-bb803017a4` (`private-check` 1,039/1,039 passed, 4,095 whole suite, 66 known failures)
 - **MASTER_PLAN.md & Watchpost**: **172 / 172 Done** (`0` open, `0` in progress, `0` review).
-- **Standalone `master-plan` Plugin Repo**: `/media/endlessblink/data/my-projects/ai-development/productivity/master-plan`
+- **Standalone `master-plan` Plugin Repo**: `<projects>/productivity/master-plan`
   - Pushed to `https://github.com/endlessblink/master-plan` (`master` at **`92bf62d`**, v2.0.0)
   - Contains `board/` (zero-dep SQLite multi-agent coordination board), `skills/board/SKILL.md`, 100/100 passing standalone tests, and full install guide.
   - **Single Source of Truth Rule**: Do NOT fork or diverge `tools/master-plan-board/` inside TermFleet; `endlessblink/master-plan` is the canonical source for the board code.

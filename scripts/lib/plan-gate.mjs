@@ -5,6 +5,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { mainRepo } from './main-repo.mjs';
+import { VAULT_REQUESTS } from '../../termcontrol/bridge/request-docs.mjs';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -15,12 +17,12 @@ const boardCode = () => { if (!installedBoard) throw Error('Installed project bo
 const openBoard = options => boardCode().openBoard(options);
 const worktreeOf = where => boardCode().worktreeOf(where);
 
-export const REPO = process.env.TERMFLEET_PLAN_REPO || '/media/endlessblink/data/my-projects/ai-development/devops/termfleet';
+export const REPO = process.env.TERMFLEET_PLAN_REPO || mainRepo();
 export const PLAN_DIR = process.env.TERMFLEET_PLAN_DIR || path.join(REPO, 'openspec/changes/rebuild-termcontrol-message-core');
 export const ACTIVE_FILE = process.env.TERMFLEET_PLAN_ACTIVE || path.join(homedir(), '.local/share/termfleet/plan-active.json');
 export const ACTIVE_MAX_AGE_MS = 2 * 60 * 60_000;
 const REQUESTS_DIR = process.env.TERMFLEET_REQUESTS_DIR
-  || '/home/endlessblink/home-data/app-data/sync/Dropbox/OBSIDIAN_SYNCED/MAIN VULT/TermFleet/Requests';
+  || VAULT_REQUESTS; // one place for where the request notes live
 
 const LEDGER = process.env.TERMFLEET_LEDGER || path.join(homedir(), '.local/share/termfleet/requirements/ledger.jsonl');
 export const PLAN_DB = process.env.PLAN_DOOR_DB || path.join(homedir(), '.local/share/termfleet/plan-tasks.db');

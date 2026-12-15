@@ -3,7 +3,7 @@
 
 /* Header: the title and a three-part step rail that doubles as a running summary. */
 .new-agent-head { padding: 20px 24px 0; border-bottom: 1px solid var(--border-default); }
-.new-agent-head h2 { margin: 0 0 16px; font-size: 18px; font-weight: 500; }
+.new-agent-head h2 { margin: 0 0 16px; font-size: 16px; font-weight: 500; }
 .new-agent-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .new-agent-steps li { position: relative; min-width: 0; }
 .new-agent-dialog .new-agent-steps button { position: relative; display: grid; gap: 2px; width: 100%; padding: 0 0 14px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -30,9 +30,9 @@
 .new-agent-agent { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 104px; padding: 14px 8px 12px; border: 1px solid var(--border-default); border-radius: 14px; background: transparent; cursor: pointer; text-align: center; transition: border-color 150ms ease-out, color 150ms ease-out; }
 .new-agent-agent:hover { border-color: var(--border-strong); }
 .new-agent-agent[data-checked] { background: transparent; border-color: var(--accent-fill); }
-.new-agent-agent:has(input:focus-visible) { outline: 1px dashed var(--text-2); outline-offset: 2px; }
+.new-agent-agent:has(input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
 .new-agent-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: transparent; border: 0; color: var(--text-1); }
-.new-agent-agent[data-provider="codex"] .new-agent-mark, .new-agent-mark[data-provider="codex"] { color: #e8e8ea; }
+.new-agent-agent[data-provider="codex"] .new-agent-mark, .new-agent-mark[data-provider="codex"] { color: var(--terminal-fg); }
 .new-agent-agent[data-provider="opencode"] .new-agent-mark, .new-agent-mark[data-provider="opencode"] { color: #c9c9ce; }
 .new-agent-agent[data-provider="agy"] .new-agent-mark, .new-agent-mark[data-provider="agy"] { color: #60a5fa; }
 .new-agent-agent[data-provider="shell"] .new-agent-mark, .new-agent-mark[data-provider="shell"] { color: var(--state-running); }
@@ -43,7 +43,7 @@
 /* The one-line description stays for screen readers (aria-describedby); visually it is noise. */
 .new-agent-agent-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .new-agent-availability { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400; color: var(--text-3); }
-.new-agent-availability::before { content: "○"; font-size: 10px; }
+.new-agent-availability::before { content: "○"; font-size: 11px; }
 .new-agent-availability[data-state="ready"] { color: var(--text-3); }
 .new-agent-availability[data-state="ready"]::before { color: var(--state-running); }
 .new-agent-availability[data-state="ready"]::before { content: "●"; }
@@ -77,7 +77,7 @@
 .new-agent-project { position: relative; display: grid; grid-template-columns: 10px minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-bottom: 1px solid var(--border-default); cursor: pointer; }
 .new-agent-project:last-child { border-bottom: 0; }
 .new-agent-project:hover { background: var(--surface-hover); }
-.new-agent-project[data-checked] { background: var(--surface-selected); box-shadow: inset 2px 0 0 var(--accent-fill); }
+.new-agent-project[data-checked] { background: var(--surface-selected); box-shadow: var(--edge-selected); }
 .new-agent-project:has(input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: -2px; }
 .new-agent-project-dot { width: 8px; height: 8px; border-radius: 50%; }
 .new-agent-project-name { overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }

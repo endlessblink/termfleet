@@ -56,9 +56,9 @@ function priorityBadgeStyle(priority: TaskPickerItem["priority"]) {
   if (priority === "P1") {
     return {
       ...styles.taskPickerPriorityBadge,
-      background: "color-mix(in srgb, var(--accent-warn, #d99b38) 18%, var(--surface-raised))",
-      color: "var(--accent-warn, #d99b38)",
-      border: "1px solid color-mix(in srgb, var(--accent-warn, #d99b38) 36%, transparent)",
+      background: "color-mix(in srgb, var(--accent-warning) 18%, var(--surface-raised))",
+      color: "var(--accent-warning)",
+      border: "1px solid color-mix(in srgb, var(--accent-warning) 36%, transparent)",
     };
   }
   return {

@@ -158,8 +158,8 @@ Disk watch: nvme0n1, no stuck work during the run; worst disk pressure 16.92% (1
 
 ### Internal codes, raw errors, paths or commands on his screen: 4
 
-- a file path on his screen ("/home/endlessblink/TermFleet/bots/Income") in: "/home/endlessblink/TermFleet/bots/Income-Zen" (C08, [picture](latest/C08-trust-card-phone.png))
-- a file path on his screen (" /home/endlessblink/TermFleet/bots/Incom") in: "Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you" (C08, [picture](latest/C08-trust-card-phone.png))
+- a file path on his screen ("~/TermFleet/bots/Income") in: "~/TermFleet/bots/Income-Zen" (C08, [picture](latest/C08-trust-card-phone.png))
+- a file path on his screen (" ~/TermFleet/bots/Incom") in: "Folder: ~/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you" (C08, [picture](latest/C08-trust-card-phone.png))
 - an internal code name on his screen ("overloaded_error") in: "הבוט לא הצליח לענות: API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}" (C10, [picture](latest/C10-engine-failed-phone.png))
 - a raw error on his screen ("Failed to fetch") in: "Failed to fetch" (C21, [picture](latest/C21-book-bot-folder-hangs-computer.png))
 

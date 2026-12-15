@@ -30,7 +30,7 @@ const styles: Record<string, CSSProperties> = {
   backdrop: {
     position: "fixed",
     inset: 0,
-    zIndex: 1000,
+    zIndex: "var(--z-splash)",
     display: "grid",
     placeItems: "center",
     background: "rgba(8, 11, 13, 0.58)",

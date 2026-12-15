@@ -7,7 +7,7 @@ Method: read each entry in `docs/plan-review/archive/MASTER_PLAN-journal-2026-11
 | line | date | id | class | reason | evidence |
 |---|---|---|---|---|---|
 | 36 | 2026-10-21 | TF-098 | DONE | Bot Activity log is built and recorded as proven 12/12; only an approval-card link gap is left open. | `termcontrol/bridge/action-log.mjs`, `termcontrol/test/action-log.test.mjs`, `scripts/termfleet-action-log-hook.mjs` exist. Registry TF-098 is a different issue (reply menu, triaged), so the id is shared. |
-| 287 | 2026-10-06 | - | UNSURE | Mode B native guard work is "verifying" with its source report and proof file outside the repo; I cannot tell if it was ever integrated. | Entry cites `SOURCE-GAPS.md` under `/home/endlessblink/Documents/Codex/...` and `test-proof.json` (not found in repo); no git commit or registry id. |
+| 287 | 2026-10-06 | - | UNSURE | Mode B native guard work is "verifying" with its source report and proof file outside the repo; I cannot tell if it was ever integrated. | Entry cites `SOURCE-GAPS.md` under `~/Documents/Codex/...` and `test-proof.json` (not found in repo); no git commit or registry id. |
 | 311 | 2026-10-05 | TF-079 | LIVE | Roomy fleet is built and verified in isolation; owner phone acceptance is still pending. | Registry TF-079 state "verifying"; `termcontrol/test/run.mjs` exists; no commit by id; no entry in current MASTER_PLAN. |
 | 350 | 2026-10-02 | TF-073 | LIVE | Agent name fix is still in progress. | Registry TF-073 state "fixing"; entry status in_progress; no commit by id. |
 | 364 | 2026-10-02 | TF-018 | LIVE | Terminals-missing-after-relaunch check is unfinished (25 of 32 still alive after a relaunch). | Registry TF-018 "verifying"; entry status in_progress; no commit by id. |

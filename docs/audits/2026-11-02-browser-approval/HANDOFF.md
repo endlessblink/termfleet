@@ -7,7 +7,7 @@ is PAUSED and MUST NOT be activated. New genuine owner words below narrow it.
 
 ## First command and singular first action
 
-Run from `/media/endlessblink/data/my-projects/ai-development/devops/termfleet`:
+Run from `<repo>`:
 
 ```bash
 termfleet-team verify 99cc456f2057
@@ -56,8 +56,8 @@ The owning bot's latest coordination messages (D-4b9cd115, D-fcf057f3) say:
 Original user prompt:
 
 > Goal: Browser approval repair
-> Full instructions: Read /home/endlessblink/.local/share/terminal-workspace/child-tasks/termfleet-helper-v1-66e00063-c3bf-4c2a-8bc7-9c4c5dced24a.md and carry out the instructions in it.
-> Bot registry reference: termcontrol. Validated checkout: /media/endlessblink/data/my-projects/ai-development/devops/termfleet. Registry snapshot: 598de98f80149432a27b19ca13df4ff58e0db78f9ae538532840c18984fc2a30. Read its identity/runtime surfaces and verify current runtime before changes. This path check grants no deployment or messaging permission.
+> Full instructions: Read ~/.local/share/terminal-workspace/child-tasks/termfleet-helper-v1-66e00063-c3bf-4c2a-8bc7-9c4c5dced24a.md and carry out the instructions in it.
+> Bot registry reference: termcontrol. Validated checkout: <repo>. Registry snapshot: 598de98f80149432a27b19ca13df4ff58e0db78f9ae538532840c18984fc2a30. Read its identity/runtime surfaces and verify current runtime before changes. This path check grants no deployment or messaging permission.
 
 Read that task file completely; it remains available and contains exact R-23057
 through R-23060 words. Key original requirements: popup visibly appears, Noam
@@ -91,14 +91,14 @@ report said no Timing lines were available; that statement is superseded.
    separate `termcontrol.service`; no registry edit was made. It is an inventory
    check, not activation authority.
 3. Read original prior helper's handoff:
-   `/media/endlessblink/data/my-projects/ai-development/bots+automation/freelance-desk/evidence/reviews/in-control-approval-handover-2026-11-02/HANDOFF.md`
+   `<projects>/bots+automation/freelance-desk/evidence/reviews/in-control-approval-handover-2026-11-02/HANDOFF.md`
    and its sibling report `evidence/reviews/in-control-approval-2026-11-02.md`.
    Earlier async question accepted:true never proved a TermFleet card. The
    previous handover failed (caller card not identified), no successor started.
 4. Read headed-browser-operations and social-safe-reading completely, regression
    planner/verifier skills, then spawn-on-termfleet for this mandatory handover.
 5. Traced release identity. Initial observation PID1475725 loaded frozen
-   `/home/endlessblink/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
+   `~/.cache/termfleet/releases/unify-e6b503145a/termcontrol/bridge/server.mjs`.
    Later native user-bus service read-back found PID1559354 started19:48:27 IST,
    same release. I DID NOT restart it. Source/frozen bots.mjs both SHA256
    `8080118246cdfa374ad984ffba0c264387e7eb269887e703a571a7b86329e755`.
@@ -300,7 +300,7 @@ The project normally disables context handovers. A newer explicit DEVELOPER
 instruction in this turn overrides that and requires this handoff NOW plus one
 same-provider `termfleet-child spawn --provider codex --cwd ... --dropoff ...`.
 This does not authorize consequential actions, commits, policy changes or trials.
-I read `/home/endlessblink/.claude/skills/spawn-on-termfleet/SKILL.md` completely.
+I read `~/.claude/skills/spawn-on-termfleet/SKILL.md` completely.
 Do not recursively hand over or spawn a second successor based on this historical
 instruction. After verified successful spawn I stop; the successor owns the repair.
 

@@ -1,6 +1,6 @@
 # Dropoff — 2026-11-07 17:21 IST — TermFleet quiet redesign (in progress)
 
-You are continuing work in termfleet (/media/endlessblink/data/my-projects/ai-development/devops/termfleet) on branch main.
+You are continuing work in termfleet (<repo>) on branch main.
 This is the REDESIGN lane only. The root HANDOFF.md belongs to the reliability lane — do not overwrite it, and do not take
 reliability plan tasks (S2.24, S2.36, S2.37, S2.56 …); their owner is another session.
 
@@ -55,7 +55,7 @@ Uncommitted in main that are NOT ours: docs/issue-registry.json (others) — nev
 - Commit ONLY your files with `git commit -- <paths>`: the git index is shared with other sessions (I once swept another session's staged deletion into a commit and had to redo it). Never `git add -A`.
 - Releases need a CLEAN tree → use the clean worktree `.worktrees/quiet-release` (`git -C .worktrees/quiet-release checkout -q --detach $(git rev-parse HEAD)`); node_modules and src-tauri/target are symlinked there and listed in .git/info/exclude. Don't use `.worktrees/quiet-ship` (another session used it).
 - Desktop ship: in the clean worktree `npm run -s release:install`; verify `readlink -f ~/.local/bin/termfleet` points at the new release; Noam restarts from the dock (terminals keep running).
-- Bots chat ship (in the clean worktree): (1) `node scripts/tf-release.mjs status` → live unify-<sha>; check `git merge-base --is-ancestor <sha> HEAD`; (2) `node scripts/verify-fix.mjs <test>` — the test must FAIL WITH AN ASSERTION on the live version (timeouts don't count; write a small assertion test if needed, run it on the live revision in a throwaway worktree to check); (3) `TF_FAKE_AI_BIN=/media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/fakebin node scripts/private-check.mjs` (~15 min, fake AI only; a one-off failure under load → rerun that file alone, then rerun the check); (4) `node scripts/tf-release.mjs ship --yes`; (5) confirm `systemctl --user show termcontrol.service -p MainPID` cmdline runs the new unify-<sha>.
+- Bots chat ship (in the clean worktree): (1) `node scripts/tf-release.mjs status` → live unify-<sha>; check `git merge-base --is-ancestor <sha> HEAD`; (2) `node scripts/verify-fix.mjs <test>` — the test must FAIL WITH AN ASSERTION on the live version (timeouts don't count; write a small assertion test if needed, run it on the live revision in a throwaway worktree to check); (3) `TF_FAKE_AI_BIN=<data-drive>/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/fakebin node scripts/private-check.mjs` (~15 min, fake AI only; a one-off failure under load → rerun that file alone, then rerun the check); (4) `node scripts/tf-release.mjs ship --yes`; (5) confirm `systemctl --user show termcontrol.service -p MainPID` cmdline runs the new unify-<sha>.
 - Claim gate: never say "live/fixed/matches" without proof from THIS turn; say "not verified" otherwise.
 - Never headed browsers / tauri dev / DISPLAY=:0; screenshots headless only (playwright, own vite port e.g. `npx vite --port 5203`; 5177 is the shared review server, restart it with `npm run review` if it loads React twice).
 - Known pre-existing failures (not ours): cockpit-row-stability lines 65,105,111,126,151,196,202,220,271,304,319,349,412,418; pane-panel-visual "map and split share Goal…"; verify:map-terminals 2 FAILs; bridge suite ~111 failing at HEAD; redesign-mobile times out on HEAD.
@@ -66,6 +66,6 @@ Uncommitted in main that are NOT ours: docs/issue-registry.json (others) — nev
 ## Env / run state
 Branch: main | Last commit: c2debf40 S2.56: launch-check fix released; live probe proof (other lane)
 Running: termcontrol.service (bots chat) on unify-f0aa5c4b69; desktop release 90e4c1a3 installed; shared preview `npm run review` on 127.0.0.1:5177 (started by this session, harmless).
-Scratch evidence: /media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-home-endlessblink--claude-spares-spare-mthitM/486e6fa3-5347-4674-a6bd-7e75849fbf6b/scratchpad/ (tc-shots/out, nb/shots, mapcard, tasks-shots, RESTYLE_BRIEF.md).
+Scratch evidence: <data-drive>/.dev-tmp/endlessblink/claude-1000/-home-endlessblink--claude-spares-spare-mthitM/486e6fa3-5347-4674-a6bd-7e75849fbf6b/scratchpad/ (tc-shots/out, nb/shots, mapcard, tasks-shots, RESTYLE_BRIEF.md).
 
 Start by: run `termfleet-asks list` (or read the hook's "Noam's requests" list) to see which redesign items he has confirmed or re-opened, then wait for / act on his next screen feedback.

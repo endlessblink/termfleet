@@ -12,13 +12,9 @@ name: Android app
 # TERMFLEET_VPS_SSH_KEY (upload-only key, rrsync-restricted to the installers folder) and
 # TERMFLEET_VPS_KNOWN_HOSTS. Variables: TERMFLEET_VPS_TARGET (e.g. root@host: ) and optional
 # TERMFLEET_HOST (default control.in-theflow.com) for a different TermFleet address.
+# Noam 13.12.2026: GitHub Actions is off; this runs on his PC through the Assembly Line runner (.pc-ci.json).
+# Kept for a manual run only.
 on:
-  push:
-    tags: ["android-v*"]
-    branches: ["**"]
-    paths: ["android/**", ".github/workflows/android.yml", "termcontrol/app/assetlinks.json"]
-  pull_request:
-    paths: ["android/**", ".github/workflows/android.yml", "termcontrol/app/assetlinks.json"]
   workflow_dispatch:
 
 permissions:

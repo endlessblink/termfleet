@@ -184,7 +184,7 @@ export function CanvasNodeAgentCockpit({
                       style={{
                         ...styles.agentComposerButton,
                         ...(terminalHeaderAttention.state === "waiting"
-                          ? { background: "var(--btn-primary-bg)", border: "1px solid var(--btn-primary-border)", color: "var(--btn-primary-fg)" }
+                          ? { background: "var(--btn-primary-bg)", borderColor: "var(--btn-primary-border)", color: "var(--btn-primary-fg)" }
                           : null),
                         opacity: operatorDraft.trim() ? undefined : 0.45,
                         cursor: operatorDraft.trim() ? "pointer" : "default",

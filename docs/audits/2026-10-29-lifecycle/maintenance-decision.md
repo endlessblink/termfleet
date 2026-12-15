@@ -59,7 +59,7 @@ complete. It requires explicit acceptance of that interruption risk.
    before interruption. No cookie export, login bypass or new auth route.
 3. Create only this new persistent service drop-in, refusing to replace an existing
    file:
-   `/home/endlessblink/.config/systemd/user/termcontrol.service.d/zz-audit-maintenance-20261029.conf`.
+   `~/.config/systemd/user/termcontrol.service.d/zz-audit-maintenance-20261029.conf`.
    Its exact contents are the [prepared override](maintenance-override.conf).
    It replaces only ExecStart, preserves the observed `/usr/bin/env node` command
    and 1024 MB heap option, and pins maintenance mode in that command. Other unit

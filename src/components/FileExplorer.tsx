@@ -258,7 +258,7 @@ const styles: Record<string, CSSProperties> = {
   },
   contextMenu: {
     position: "fixed",
-    zIndex: 1000,
+    zIndex: "var(--z-splash)",
     minWidth: 190,
     background: "var(--surface-raised)",
     border: "1px solid var(--border-strong)",
@@ -650,7 +650,7 @@ function TreeRow({
   const selectedStyle: CSSProperties = selected
     ? {
         background: "var(--surface-selected)",
-        boxShadow: "inset 2px 0 0 var(--accent-fill)",
+        boxShadow: "var(--edge-selected)",
       }
     : {};
 

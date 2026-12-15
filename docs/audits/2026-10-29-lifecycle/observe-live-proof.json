@@ -12,7 +12,7 @@
   "beforeAssignmentsDigest": "c431723a919867ab2c8a5c59dfb612ddd0f781826ef43034b1e70033bbb94061",
   "afterAssignmentsDigest": "c431723a919867ab2c8a5c59dfb612ddd0f781826ef43034b1e70033bbb94061",
   "assignmentsUnchanged": true,
-  "sourceRealpath": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-team.mjs",
+  "sourceRealpath": "<repo>/scripts/termfleet-team.mjs",
   "sourceSha256": "2474371d54dd046f7c9cb0225551883e70941447a54b58d48f21a9fbcbddb942",
   "limit": "Queued is not worker acknowledgement or task completion. Concurrent unrelated writes are not claimed absent."
 }

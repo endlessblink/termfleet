@@ -11,7 +11,7 @@
   background: var(--surface-base);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.4;
 }
@@ -32,7 +32,7 @@
 .requests-rail:not(.requests-rail--folded) .requests-rail__toggle {
   border-bottom: 1px solid var(--border-default);
 }
-.requests-rail__count { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-tertiary); }
+.requests-rail__count { font-family: var(--font-mono); font-size: 11px; color: var(--text-tertiary); }
 .requests-rail__list {
   list-style: none;
   margin: 0;
@@ -68,7 +68,7 @@
 .requests-rail__row--done .requests-rail__text, .requests-rail__row--dropped .requests-rail__text { color: var(--text-tertiary); }
 .requests-rail__row:last-child { border-bottom: 0; }
 .requests-rail__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.requests-rail__note { color: var(--text-secondary); font-size: 11.5px; }
+.requests-rail__note { color: var(--text-secondary); font-size: 11px; }
 .requests-rail__text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .requests-rail__dot { display: none; }
 /* Its own column while open: the terminal gives up the space instead of being covered. Folded: only the small bar, over the corner, pushing nothing. */

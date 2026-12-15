@@ -16,32 +16,32 @@
     "observedPid": 1673230,
     "observedActiveState": "active",
     "observedStartedAtUtc": "2026-12-01T19:40:06Z",
-    "sourceCheckout": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
-    "configuredImmutableRelease": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb",
+    "sourceCheckout": "<repo>",
+    "configuredImmutableRelease": "~/.cache/termfleet/releases/unify-a2a10216eb",
     "releaseProvenance": "Registry and scorecard live-copy check; loaded per-module hashes not measured here",
     "runnerPaths": [
       {
         "relative": "termcontrol/bridge/server.mjs",
-        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/server.mjs",
-        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/server.mjs",
+        "source": "<repo>/termcontrol/bridge/server.mjs",
+        "release": "~/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/server.mjs",
         "releaseExists": true
       },
       {
         "relative": "termcontrol/bridge/bots.mjs",
-        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bots.mjs",
-        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bots.mjs",
+        "source": "<repo>/termcontrol/bridge/bots.mjs",
+        "release": "~/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bots.mjs",
         "releaseExists": true
       },
       {
         "relative": "termcontrol/bridge/bot-run.mjs",
-        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bot-run.mjs",
-        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bot-run.mjs",
+        "source": "<repo>/termcontrol/bridge/bot-run.mjs",
+        "release": "~/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bot-run.mjs",
         "releaseExists": true
       },
       {
         "relative": "termcontrol/bridge/codex-engine.mjs",
-        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/codex-engine.mjs",
-        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/codex-engine.mjs",
+        "source": "<repo>/termcontrol/bridge/codex-engine.mjs",
+        "release": "~/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/codex-engine.mjs",
         "releaseExists": true
       }
     ]
@@ -80,8 +80,8 @@
         "fallback": "claude",
         "paused": null,
         "archived": false,
-        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/3227127c7b85/bot.json",
-        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "metadataPath": "~/.config/termcontrol/bots/3227127c7b85/bot.json",
+        "providerMetadataPath": "~/.config/termcontrol/bots/provider-state.json",
         "conversationStore": "legacy-file",
         "channel": {
           "kind": "termcontrol-web",
@@ -109,8 +109,8 @@
         "fallback": "claude",
         "paused": null,
         "archived": false,
-        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/87343f93b7f1/bot.json",
-        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "metadataPath": "~/.config/termcontrol/bots/87343f93b7f1/bot.json",
+        "providerMetadataPath": "~/.config/termcontrol/bots/provider-state.json",
         "conversationStore": "legacy-file",
         "channel": {
           "kind": "termcontrol-web",
@@ -138,8 +138,8 @@
         "fallback": "claude",
         "paused": null,
         "archived": false,
-        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/8c0964503d4f/bot.json",
-        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "metadataPath": "~/.config/termcontrol/bots/8c0964503d4f/bot.json",
+        "providerMetadataPath": "~/.config/termcontrol/bots/provider-state.json",
         "conversationStore": "legacy-file",
         "channel": {
           "kind": "termcontrol-web",
@@ -167,8 +167,8 @@
         "fallback": "claude",
         "paused": null,
         "archived": false,
-        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/99d8f8a371b9/bot.json",
-        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "metadataPath": "~/.config/termcontrol/bots/99d8f8a371b9/bot.json",
+        "providerMetadataPath": "~/.config/termcontrol/bots/provider-state.json",
         "conversationStore": "legacy-file",
         "channel": {
           "kind": "termcontrol-web",
@@ -437,7 +437,7 @@
     ]
   },
   "baseline": {
-    "script": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/scripts/real-use-scorecard.py",
+    "script": "~/.cache/termfleet/releases/unify-a2a10216eb/scripts/real-use-scorecard.py",
     "sha256": "0ef5ca91598b3a5c16babb0196c33649eae9ff7c820e4346e931b59f48db3635",
     "scorecard": [
       {

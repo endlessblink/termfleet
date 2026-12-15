@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mainRepo } from "./main-repo.mjs";
 
 // Where the fleet's checker lives must not depend on which copy of this script runs (the repo, or a release copy under ~/.cache that
 // termfleet-child really runs from). Fixed lookup order: next to this script (in the repo), a saved fleet location, the well-known folder.
@@ -10,6 +11,7 @@ const CHECKER = "tools/check_bot_workflow.py";
 const here = dirname(fileURLToPath(import.meta.url));
 export function fleetCheckerCandidates(env = process.env) {
   const out = [
+    ...(env.TERMFLEET_BOTS_DIRECTORY ? [resolve(env.TERMFLEET_BOTS_DIRECTORY, CHECKER)] : []),
     resolve(here, "../../../../bots+automation/bots-directory", CHECKER),
     resolve(process.cwd(), "../bots+automation/bots-directory", CHECKER),
     resolve(process.cwd(), "../../bots+automation/bots-directory", CHECKER),
@@ -18,7 +20,7 @@ export function fleetCheckerCandidates(env = process.env) {
     const saved = JSON.parse(readFileSync(join(env.XDG_CONFIG_HOME || join(env.HOME || "", ".config"), "termfleet/fleet.json"), "utf8"));
     if (saved?.botsDirectory) out.push(resolve(saved.botsDirectory, CHECKER));
   } catch { /* no saved location */ }
-  out.push(resolve("/media/endlessblink/data/my-projects/ai-development/bots+automation/bots-directory", CHECKER));
+  out.push(resolve(mainRepo(here), "../../bots+automation/bots-directory", CHECKER)); // a worktree's main checkout
   return out;
 }
 const defaultChecker = (env = process.env) => fleetCheckerCandidates(env).find((p) => existsSync(p)) || fleetCheckerCandidates(env)[0];

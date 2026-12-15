@@ -2,8 +2,10 @@
 Description=ImagineBox local workspace
 
 [Service]
-WorkingDirectory=/media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox/source
-ExecStart=/usr/bin/python3 /media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox/source/film_server.py /media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox/releases/film-projects/finetuned/finetuned-oct25.film --port 8810
+# Machine values (ImagineBox folder, film) live in this file, never in the repo (verify:no-machine-paths, 14.12.2026).
+# The installed release's drop-ins (imaginebox-workspace.service.d) replace this command with the released one.
+EnvironmentFile=%h/.config/termfleet/workspace-access.env
+ExecStart=/bin/sh -c 'cd "$${IMAGINEBOX_ROOT}/source" && exec /usr/bin/python3 film_server.py "$${IMAGINEBOX_FILM}" --port 8810'
 Restart=on-failure
 RestartSec=3
 

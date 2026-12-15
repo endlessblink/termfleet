@@ -1,14 +1,14 @@
 /* The top + chooses a surface. The chosen card opens its existing creation path. */
 .new-agent-dialog.tf-creation-dialog {
   width: min(648px, 100%);
-  --creation-scene: #141412;
+  --creation-scene: var(--surface-base);
   --creation-tint: color-mix(in srgb, var(--accent-fill) 9%, var(--surface-panel));
   --creation-edge: color-mix(in srgb, var(--accent-fill) 42%, var(--border-default));
 }
 .tf-creation-dialog .new-agent-body { min-height: 0; min-width: 0; padding: 0; }
 .tf-creation-dialog .new-agent-pane { gap: 0; }
 .tf-creation-head { display:flex; align-items:center; gap:12px; padding:20px 23px; border-bottom:1px solid var(--border-default); }
-.tf-creation-head h2 { margin:0; font-size:20px; font-weight:680; }
+.tf-creation-head h2 { margin:0; font-size:20px; font-weight:500; }
 .tf-creation-plus, .new-agent-dialog .tf-creation-head button {
   width:34px; height:34px; display:grid; place-items:center; padding:0; border-radius:8px;
 }
@@ -19,21 +19,21 @@
 .tf-creation-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; padding:18px; }
 .new-agent-dialog .tf-creation-card { min-width:0; overflow:hidden; text-align:start; padding:0; border-radius:11px; background:var(--surface-hover); }
 .new-agent-dialog .tf-creation-card:hover:not(:disabled) { border-color:var(--creation-edge); background:var(--creation-tint); }
-.new-agent-dialog .tf-creation-card:focus-visible { outline:2px solid var(--focus-ring-color); outline-offset:-3px; }
+.new-agent-dialog .tf-creation-card:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset:-3px; }
 .tf-creation-scene {
   height:120px; display:grid; place-items:center; direction:ltr; overflow:hidden;
   border-bottom:1px solid var(--border-default); background:var(--creation-scene);
 }
 .tf-creation-scene > svg { width:min(100%,205px); height:111px; display:block; fill:none; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
 .tf-creation-copy { min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:9px; align-items:center; padding:13px 13px 12px; }
-.tf-creation-copy strong { display:block; font-size:15px; font-weight:670; line-height:1.6; }
+.tf-creation-copy strong { display:block; font-size:14px; font-weight:500; line-height:1.6; }
 .tf-creation-copy small { display:block; margin-top:1px; font-size:12px; line-height:1.45; color:var(--text-2); }
 .tf-creation-copy svg { width:18px; height:18px; color:var(--btn-primary-fg); }
 .tf-creation-copy svg:last-child { width:15px; height:15px; color:var(--text-2); }
 .tf-creation-foot { display:flex; align-items:center; gap:6px; padding:0 23px 15px; font-size:12px; color:var(--text-2); }
 .tf-creation-foot svg { width:13px; height:13px; flex:none; }
-.tf-creation-scene .draw { stroke:#54453f; fill:#201c19; }
-.tf-creation-scene .drawDim { stroke:#413e38; fill:#191917; }
+.tf-creation-scene .draw { stroke:#54453f; fill:var(--surface-raised); }
+.tf-creation-scene .drawDim { stroke:#413e38; fill:var(--btn-primary-bg); }
 .tf-creation-scene .lines { stroke:#85786e; }
 .tf-creation-scene .pop { color:var(--btn-primary-fg); stroke:var(--btn-primary-fg); }
 .tf-creation-scene .mono { font:9px var(--font-mono); stroke:none; fill:#b9b2a9; }

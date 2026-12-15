@@ -16,14 +16,14 @@ I acknowledged: “Chat patching has stopped, and none of it has shipped. Uncomm
 
 A newer developer instruction explicitly required immediate handover at this point, before further work, through the spawn-on-termfleet recipe. That instruction overrides the older user AGENTS note disabling automatic handovers. This is **one** successor for this handoff, not permission to start a chain of successors. Native workers have saved their findings and stopped. Do not resume their cancelled chat implementation tasks.
 
-Skill read completely: `/home/endlessblink/.claude/skills/spawn-on-termfleet/SKILL.md`. Router `--name spawn-on-termfleet` returned NO_MATCH; direct filesystem search found that actual entrypoint. Its recipe is expansive handoff, commit only own files, same-provider `termfleet-child spawn --provider codex --cwd ... --dropoff <this file>`, verify `ok:true`, tell owner one line and stop. Only this handoff document is to be committed for handover; production changes are not being committed as ready or deployed.
+Skill read completely: `~/.claude/skills/spawn-on-termfleet/SKILL.md`. Router `--name spawn-on-termfleet` returned NO_MATCH; direct filesystem search found that actual entrypoint. Its recipe is expansive handoff, commit only own files, same-provider `termfleet-child spawn --provider codex --cwd ... --dropoff <this file>`, verify `ok:true`, tell owner one line and stop. Only this handoff document is to be committed for handover; production changes are not being committed as ready or deployed.
 
 ## First command and immediate next step
 
 Run this one command first, using lean-ctx with explicit cwd:
 
 ```sh
-git -C /media/endlessblink/data/my-projects/ai-development/devops/termfleet status --short
+git -C <repo> status --short
 ```
 
 Then read this handoff's override and the current AGENTS, and inspect the final test comparison before any non-chat commit or release. Do not rerun the whole suite blindly. The final broad run **finished**, so read its existing evidence. Its log is `/tmp/termfleet-rereview-offline/full-final-candidate.tap`; totals2422 tests,2331pass,84fail,4cancelled,3skip,571358ms. Compare exact failed names/files to the unchanged baseline artifacts. That last comparison is still outstanding. Isolate the non-chat candidate from the preserved chat patches before shipping anything.
@@ -33,7 +33,7 @@ Then read this handoff's override and the current AGENTS, and inspect the final 
 Original user action request:
 
 > Goal: TermFleet re-review
-> Full instructions: Read /home/endlessblink/.local/share/terminal-workspace/child-tasks/termfleet-helper-v1-6552c5c8-902f-416b-b06d-b1a730a48fff.md and carry out the instructions in it.
+> Full instructions: Read ~/.local/share/terminal-workspace/child-tasks/termfleet-helper-v1-6552c5c8-902f-416b-b06d-b1a730a48fff.md and carry out the instructions in it.
 
 Read that task, then `HANDOFF-rereview-2026-10-31.md`, `GOAL.md` reopened section through end, `docs/review-2026-10-30-why-it-keeps-breaking.md`, `MORNING-SUMMARY.md`, `docs/runtime-truth.md`. First instructed command was executed: read GOAL from Re-review mandate.
 
@@ -56,7 +56,7 @@ Another agent committed `0cac86b8 Real-use scorecard: judge fixes by Noam's live
 
 ## Permissions and hard boundaries
 
-- Cwd `/media/endlessblink/data/my-projects/ai-development/devops/termfleet`; branchmain. Last inspected HEAD0cac86b8, plus forthcoming handoff-only commit. No code commit by this session yet.
+- Cwd `<repo>`; branchmain. Last inspected HEAD0cac86b8, plus forthcoming handoff-only commit. No code commit by this session yet.
 - No public push; repo contains private notes. No paid calls, Claude launches, public posts/messages or unapproved sign-in. No credential/token/.env/auth-file/raw-private-transcript reads. No owner impersonation.
 - No headed browser, real Chrome, tauri dev, DISPLAY=:0, xdotool or screen takeover. Only headless muted browser/private screen. Parent never views screenshots; use disposable visual child returning text for any continuing visual session.
 - No terminal daemon restart, no terminal input and no closing terminals not started by us. We started no real helper terminals; native subagents only. Service release may restart **TermControl bridge only**, already originally authorized, but now it must exclude revoked chat changes and meet tests/provenance. Do not unpause global automation or rewrite historical queues/receipts/grants.
@@ -72,14 +72,14 @@ Use lean-ctx tools discovered via `ALL_TOOLS`, notably ctx_shell/ctx_read/ctx_se
 Inline node -e / Python heredocs are blocked permanently. Write auditable /tmp scripts with apply_patch and run them. Do not change trust/allowlist to evade a denial. ctx_read /tmp paths denied active project boundary; formal reviewed escalation through exec_command running lean-ctx was allowed to read our own test logs. Example authorized read:
 
 ```js
-tools.exec_command({cmd:'/home/endlessblink/.cargo/bin/lean-ctx -c "tail -14 /tmp/termfleet-rereview-offline/full-final-candidate.tap"',sandbox_permissions:'require_escalated',justification:'Read this review test log; no runtime changes.'})
+tools.exec_command({cmd:'~/.cargo/bin/lean-ctx -c "tail -14 /tmp/termfleet-rereview-offline/full-final-candidate.tap"',sandbox_permissions:'require_escalated',justification:'Read this review test log; no runtime changes.'})
 ```
 
 Formal escalation also successfully read `node scripts/tf-release.mjs status` after cache release-info ctx_read was blocked. Do NOT use ordinary reads as a workaround for protected cache. Actual shipping not attempted, no auto-review rejection yet. If release later needs escalation, exact committed non-chat candidate first, normal reviewed tool, explain any rejection accurately.
 
-Read/applied regression-planner and regression-verifier skills; RED before edits. `design-taste-frontend` fully read at `/home/endlessblink/.agents/skills/design-taste-frontend/SKILL.md` for now-cancelled chat plan. User's plainDOM/Rubik/no-new-deps/no-noise constraints override generic font/motion defaults. Before production edits `termfleet-sure` root cause/confidenceHIGH/proof/fix/sideeffects required; original delivery/chat workers recordedHIGH. No new production edits for routine candidate yet.
+Read/applied regression-planner and regression-verifier skills; RED before edits. `design-taste-frontend` fully read at `~/.agents/skills/design-taste-frontend/SKILL.md` for now-cancelled chat plan. User's plainDOM/Rubik/no-new-deps/no-noise constraints override generic font/motion defaults. Before production edits `termfleet-sure` root cause/confidenceHIGH/proof/fix/sideeffects required; original delivery/chat workers recordedHIGH. No new production edits for routine candidate yet.
 
-Memory registry quick search had no relevant hits; no memory evidence used. No memory citation needed. No memory writes authorized. Project-notes notes.py path absent, confirmed; existing canonical vault termfleet.md read (no update yet). It is at `/home/endlessblink/home-data/app-data/sync/Dropbox/OBSIDIAN_SYNCED/MAIN VULT/🚀 My Projects/🤖 AI Development/🛠️ DevOps/termfleet/termfleet.md`; its implementation status is stale/generated, don't override live repo with it.
+Memory registry quick search had no relevant hits; no memory evidence used. No memory citation needed. No memory writes authorized. Project-notes notes.py path absent, confirmed; existing canonical vault termfleet.md read (no update yet). It is at `~/home-data/app-data/sync/Dropbox/OBSIDIAN_SYNCED/MAIN VULT/🚀 My Projects/🤖 AI Development/🛠️ DevOps/termfleet/termfleet.md`; its implementation status is stale/generated, don't override live repo with it.
 
 ## Completed measurements and important corrections
 
@@ -151,7 +151,7 @@ Metadata-only scripts `/tmp/termfleet-status-mismatch-metadata.py`, `/tmp/termfl
 Reference`termcontrol` checker passed beforebotwork:
 
 ```sh
-python3 /media/endlessblink/data/my-projects/ai-development/bots+automation/bots-directory/tools/check_bot_workflow.py --bot termcontrol --checkout /media/endlessblink/data/my-projects/ai-development/devops/termfleet
+python3 <projects>/bots+automation/bots-directory/tools/check_bot_workflow.py --bot termcontrol --checkout <repo>
 ```
 
 I updated **only** `runtime_surfaces` keytermcontrol-web in sibling`bot-registry.yaml`: observed_at08:25Z, actualservicePID3633743/unify0d5 vsstaleImmutable30record, candidate/test/currentcoverageevidence, loaded_revision andnextcheck. It says releasepending; updateafteractualnonchatshiporoverride. Purpose/Noamowner/webchannel/service/secretreferences/boundaryunchanged. Validatorpasses. Siblingtree had manyotherdirtyfiles andregistrypriorchanges; DO NOT commitwholefileandclaimallours. Preservepriorwork. Root'sscopecommitcannotincludeoutsiderepo registry; leaveclearworkstate/documentexactownhunksifneeded.
@@ -175,7 +175,7 @@ Comparisontools `/tmp/termfleet-compare-failures.py`, `/tmp/termfleet-rereview-b
 
 ## Runtime, release and running jobs
 
-- ActualTermControl service (notterminaldaemon): PID3633743, active,start09:58:50local, argvloads `/home/endlessblink/.cache/termfleet/releases/unify-0d5a6a4f78/termcontrol/bridge/server.mjs`, TC_APP_DIR same releaseapp. Lastps--ppid showednochildren. Recheckbeforeanybridge-onlyrelease. Port7810. Public`https://control.in-theflow.com/` loginreachable; protectedapp302/API401. Noauthenticatedproductionrenderproofobtained, noownerloginused.
+- ActualTermControl service (notterminaldaemon): PID3633743, active,start09:58:50local, argvloads `~/.cache/termfleet/releases/unify-0d5a6a4f78/termcontrol/bridge/server.mjs`, TC_APP_DIR same releaseapp. Lastps--ppid showednochildren. Recheckbeforeanybridge-onlyrelease. Port7810. Public`https://control.in-theflow.com/` loginreachable; protectedapp302/API401. Noauthenticatedproductionrenderproofobtained, noownerloginused.
 - TerminalkeeperdaemonPID2068834, sixlivesessionsinourreadbacks; actualdaemonstatusreachable. No restarts/input/closures. Exactcfb49identityabove. `/tmp/termfleet-rereview-live.mjs` read-only helperwrites terminal-snapshotfixedpath; itlistsreply.value.sessions and psages. Itdoesn'tinput. Someunreconciledaliveflagsinlistarenotproofdead.
 - `tf-release.mjs` buildarchivesHEADparts scripts/shared/termcontrol/packagefiles; refusesdirtytrackedshippedparts, immutablecacheunify-shortsha +release-info, linksnode_modules/data. Shipprivatefakebrains/pauseautomatic smoke thenrecordsdropin/linksrollbackhistory, retargets~/.local/binasks/child/team, writes~/.config/systemd/user/termcontrol.service.d/zzz-request-workflow-20261030.conf, reload/restartTermControlonly. Auto rollbackifunhealthy. DoesNOTrestartkeeperdaemon.
 - CurrentcandidateNOTcommitted/NOTshipped. Anyfuture**non-chat**shipmustisolateknownnonchatcodefromrevokedchatedits; don'tarchivecurrentdirtytreewhole. Formalescalationmaybeneededforoutsidewritablerootsystemd/localbin. KeepXDG_RUNTIME_DIR=/run/user/1000 and DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus forsystemctl. Reviewactualscriptfirst; don'tchangetrustsettings.

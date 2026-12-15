@@ -200,7 +200,7 @@ export function TerminalCanvasStatusOverlay({
             aria-hidden="true"
             style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--state-waiting)" }}
           />
-          <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>
+          <span style={{ fontSize: 14, fontWeight: 500, color: "var(--text-primary)" }}>
             {view.title}
           </span>
           <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>
@@ -214,13 +214,11 @@ export function TerminalCanvasStatusOverlay({
               type="button"
               data-testid="terminal-unreachable-try-again"
               onClick={primaryAction}
+              className="tf-btn--primary"
               style={{
                 height: 32,
                 padding: "0 14px",
-                border: "1px solid var(--btn-primary-border)",
                 borderRadius: 8,
-                background: "var(--btn-primary-bg)",
-                color: "var(--btn-primary-fg)",
                 font: "inherit",
                 fontSize: 13,
                 fontWeight: 500,

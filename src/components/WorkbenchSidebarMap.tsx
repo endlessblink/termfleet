@@ -905,7 +905,7 @@ export function MapPanel({
                         data-testid={`map-group-shortcut-${item.groupNumber}`}
                         title={`Jump to group (Ctrl+Alt+${item.groupNumber})`}
                         style={{
-                          fontSize: 10,
+                          fontSize: 11,
                           lineHeight: "14px",
                           padding: "0 4px",
                           borderRadius: 4,

@@ -25,9 +25,9 @@
     "tapSha256": "edde9a3508fc4ab37ff1b8bd302144c744b793583dcc81351c86f057000f606d"
   },
   "sources": {
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/helper-completion-observer.mjs": "58988f409965b8a2afa47b8bf277fe6afa467a40ad00ca1716993619cb79a2f6",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/offline-helper-completion.mjs": "acefb5162f2ffc0527b8d18f2ecc9c3c18a63e0827826f9d8af92fe8a9aea7ee",
-    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/test/helper-completion-offline.test.mjs": "d3ea0a4929ff50018f59ce073845eb300ee1e5f0edf669c94d3f77e50d10a426"
+    "<repo>/termcontrol/bridge/helper-completion-observer.mjs": "58988f409965b8a2afa47b8bf277fe6afa467a40ad00ca1716993619cb79a2f6",
+    "<repo>/termcontrol/bridge/offline-helper-completion.mjs": "acefb5162f2ffc0527b8d18f2ecc9c3c18a63e0827826f9d8af92fe8a9aea7ee",
+    "<repo>/termcontrol/test/helper-completion-offline.test.mjs": "d3ea0a4929ff50018f59ce073845eb300ee1e5f0edf669c94d3f77e50d10a426"
   },
   "limits": [
     "No source deployment or activation",

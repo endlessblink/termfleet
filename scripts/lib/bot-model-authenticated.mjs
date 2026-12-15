@@ -1,6 +1,7 @@
 // Deliberately uninvoked by imports, CLI entry points, or environment flags.
 // A reviewed caller must explicitly run the two-attempt native CLI pilot.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -11,7 +12,7 @@ import { createModelGateway, createModelGatewayForTest } from './bot-model-gatew
 import { AUTHENTICATED_MODEL_RESULT, ModelBoundaryRefusal, modelAuthenticatedPilotBoundarySpec, modelAuthenticatedPilotBoundarySpecForTest } from './bot-model-boundary.mjs';
 
 export const AUTHENTICATED_CAMPAIGN_SCOPE = 'private-bot-reliability-01a2339e-17e0-7040-b908-c4d4766005e2';
-export const AUTHENTICATED_CAMPAIGN_DIRECTORY = '/home/endlessblink/.local/share/termfleet/bot-reliability/01a2339e-17e0-7040-b908-c4d4766005e2';
+export const AUTHENTICATED_CAMPAIGN_DIRECTORY = path.join(os.userInfo().homedir, '.local/share/termfleet/bot-reliability/01a2339e-17e0-7040-b908-c4d4766005e2');
 export const AUTHENTICATED_PILOT_ATTEMPTS = 2;
 const CLI_ERROR_CATEGORIES = ['auth', 'model_unavailable', 'rate_limit', 'transport', 'policy', 'unknown'];
 

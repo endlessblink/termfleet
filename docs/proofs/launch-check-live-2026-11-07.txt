@@ -1,4 +1,4 @@
-7 Nov 2026 - launch check run against the INSTALLED release code (/home/endlessblink/.cache/termfleet/releases/unify-f0aa5c4b69)
+7 Nov 2026 - launch check run against the INSTALLED release code (~/.cache/termfleet/releases/unify-f0aa5c4b69)
 repo probe BEFORE the fix:  {"beforeStep":true,"during":false,"pending":["start-cmd"]}
 live probe AFTER the fix:  PROBE {"beforeStep":true,"during":true,"pending":["start-cmd"]}
 Live version: LIVE — all 16 changed file(s) are in the installed release and the bridge was restarted on it.

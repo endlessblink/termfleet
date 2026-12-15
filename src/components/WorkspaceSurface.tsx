@@ -33,7 +33,7 @@ const styles: Record<string, CSSProperties> = {
     overflow: "hidden",
     borderLeft: "1px solid var(--border-strong)",
     background:
-      "#1b1f21" /* TF-015: solid, gradients repaint slowly in software */,
+      "var(--surface-hover)" /* TF-015: solid, gradients repaint slowly in software */,
   },
   surfacePane: {
     position: "absolute",
@@ -62,7 +62,7 @@ const styles: Record<string, CSSProperties> = {
     overflow: "hidden",
     border: "1px solid transparent",
     background: "var(--surface-sunken)",
-    boxShadow: "var(--shadow-active-pane)",
+    boxShadow: "none",
     animation: "workbench-surface-in var(--motion-med)",
   },
   terminalFrameChrome: {
@@ -152,7 +152,7 @@ function MapSurfaceFallback() {
           border: "1px solid transparent",
           borderRadius: "var(--radius-lg)",
           background: "var(--surface-raised)",
-          boxShadow: "var(--shadow-card)",
+          boxShadow: "none",
         }}
       />
       <TerminalSurfaceFallback />
@@ -176,7 +176,7 @@ function SplitWorkspace({
         style={{
           position: "absolute",
           inset: 0,
-          zIndex: 1,
+          zIndex: "var(--z-raised)",
         }}
       >
         <Suspense fallback={<TerminalSurfaceFallback />}>
@@ -248,7 +248,7 @@ export function WorkspaceSurface() {
     return (
       <main className="workspace-surface" style={styles.shell}>
         <div style={styles.stage}>
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <TerminalSurfaceFallback />
           </div>
         </div>
@@ -260,7 +260,7 @@ export function WorkspaceSurface() {
     <main className="workspace-surface" style={styles.shell}>
       <div style={styles.stage}>
         {renderedWorkspaceMode === "canvas" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <div style={styles.canvasShell}>
               {/* The left sidebar's Map panel already lists every card (and more);
                   drawing this list too showed the map list twice side by side (TF-052). */}
@@ -274,7 +274,7 @@ export function WorkspaceSurface() {
           </div>
         )}
         {renderedWorkspaceMode === "split" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <SplitWorkspace
               activeTab={activeTab}
               activeTabIndex={activeTabIndex}
@@ -282,7 +282,7 @@ export function WorkspaceSurface() {
           </div>
         )}
         {renderedWorkspaceMode === "graph" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <div style={styles.graph}>
               <Suspense fallback={<MapSurfaceFallback />}>
                 <GitMonitoringView />
@@ -291,7 +291,7 @@ export function WorkspaceSurface() {
           </div>
         )}
         {renderedWorkspaceMode === "agents" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             {termControlEnabled ? (
               <Suspense fallback={<MapSurfaceFallback />}>
                 <AgentsView />
@@ -304,23 +304,21 @@ export function WorkspaceSurface() {
                   display: "grid",
                   placeItems: "center",
                   padding: 24,
-                  color: "var(--text-secondary, #9a9aa2)",
+                  color: "var(--text-secondary)",
                   textAlign: "center",
                 }}
               >
                 <div style={{ display: "grid", gap: 12, justifyItems: "center" }}>
-                  <div style={{ fontSize: 15, color: "var(--text-primary, #ececee)" }}>
+                  <div style={{ fontSize: 14, color: "var(--text-primary)" }}>
                     תוסף השלט הסלולרי והבוטים (`termcontrol`) כבוי כרגע.
                   </div>
                   <button
                     type="button"
                     onClick={() => setPluginEnabled("termcontrol", true)}
+                    className="tf-btn--primary"
                     style={{
                       padding: "8px 16px",
                       borderRadius: 10,
-                      border: "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))",
-                      background: "var(--btn-primary-bg, #1a1917)",
-                      color: "var(--btn-primary-fg, #f0b49a)",
                       fontWeight: 500,
                       cursor: "pointer",
                     }}
@@ -333,14 +331,14 @@ export function WorkspaceSurface() {
           </div>
         )}
         {renderedWorkspaceMode === "factory" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <Suspense fallback={<MapSurfaceFallback />}>
               <FactoryFloorView />
             </Suspense>
           </div>
         )}
         {renderedWorkspaceMode === "tasks" && (
-          <div style={{ ...styles.surfacePane, zIndex: 1 }}>
+          <div style={{ ...styles.surfacePane, zIndex: "var(--z-raised)" }}>
             <Suspense fallback={<MapSurfaceFallback />}>
               <AgentOperationsBoard />
             </Suspense>
