@@ -89,7 +89,18 @@ __tf_arm() { __tf_armed=1; }
 __tf_exit() { __tf_write idle exited ''; }
 trap '__tf_exit' EXIT
 trap '__tf_preexec' DEBUG
-PROMPT_COMMAND="__tf_precmd${PROMPT_COMMAND:+;$PROMPT_COMMAND};__tf_arm"
+# Join our hooks around whatever the startup files set (15 Dec 2026, plan Q.52). A value that
+# already ends in ';' (zoxide sets "__zoxide_hook;") must not become ';;', which is a syntax
+# error on every prompt and silently stops all reporting. bash 5.1+ also allows an array.
+if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a'* ]] && (( ${#PROMPT_COMMAND[@]} > 1 )); then
+  PROMPT_COMMAND=(__tf_precmd "${PROMPT_COMMAND[@]}" __tf_arm)
+else
+  __tf_pc=${PROMPT_COMMAND-}
+  while :; do case $__tf_pc in [[:space:]\;]*) __tf_pc=${__tf_pc#?} ;; *) break ;; esac; done
+  while :; do case $__tf_pc in *[[:space:]\;]) __tf_pc=${__tf_pc%?} ;; *) break ;; esac; done
+  PROMPT_COMMAND="__tf_precmd${__tf_pc:+;$__tf_pc};__tf_arm"
+  unset __tf_pc
+fi
 
 __tf_write idle ready ''
 if [ -n "$TERMFLEET_SHELL_FIRST" ]; then

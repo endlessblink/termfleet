@@ -47,6 +47,36 @@ test('the first command typed on the phone runs once and is reported', () => {
   ]);
 });
 
+// 15 Dec 2026 (plan Q.52): zoxide sets PROMPT_COMMAND="__zoxide_hook;". Joining it as-is gave
+// ';;', a syntax error on every prompt, so no command was ever reported from the phone.
+for (const [name, rcLine] of [
+  ['a startup value ending in ";"', "foo() { :; }; PROMPT_COMMAND='foo;'"],
+  ['a startup value with leading/trailing spaces and ";"', "foo() { :; }; PROMPT_COMMAND=' ; foo ; '"],
+  ['a bash array of prompt commands', "foo() { :; }; bar() { :; }; PROMPT_COMMAND=(foo bar)"],
+]) {
+  test(`${name} keeps the shell error-free and still reports commands`, () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-shell-pc-'));
+    const home = path.join(root, 'home'); fs.mkdirSync(home);
+    fs.writeFileSync(path.join(home, '.bashrc'), rcLine + '\n');
+    try {
+      if (name.includes('array')) {
+        const v = spawnSync('bash', ['-c', 'PROMPT_COMMAND=(a b); echo ${#PROMPT_COMMAND[@]}'], { encoding: 'utf8' });
+        if (v.stdout.trim() !== '2') return; // older bash: arrays not supported, nothing to check
+      }
+      const trace = path.join(root, 'trace.jsonl'), data = path.join(root, 'data');
+      const result = spawnSync('bash', ['--rcfile', RC, '-i'], { input: 'echo hi\nexit\n', encoding: 'utf8', timeout: 20000, cwd: root,
+        env: { HOME: home, XDG_DATA_HOME: data, PATH: process.env.PATH, TERMFLEET_PANE_ID: PANE, TERMFLEET_SHELL_TRACE: trace } });
+      assert.doesNotMatch(result.stderr, /syntax error/, 'no error on the prompt');
+      const records = fs.readFileSync(trace, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      assert.deepEqual(steps(records).slice(0, 3), [
+        ['idle', 'ready', '', null],
+        ['working', 'command', 'echo hi', null],
+        ['idle', 'done', 'echo hi', 0],
+      ]);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+}
+
 test('a command with quotes and odd characters still leaves a valid status record', () => {
   const { records } = run(['printf "%s\\n" "a\\"b" \'c\\d\'']);
   assert.equal(records[1].command, 'printf "%s\\n" "a\\"b" \'c\\d\'');
