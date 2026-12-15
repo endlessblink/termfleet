@@ -11,10 +11,56 @@ async function pickupPost(route, body) {
     return await response.json();
   } finally { clearTimeout(timer); }
 }
+// Design ג (Noam, 15 Dec 2026): one summary notification that updates in place. What waits for
+// Noam is a loud line in it, a bot that answered is a quiet line. A stop is always its own loud
+// notification, and usage is its own quiet one. The words come ready from the bridge (phone-words.mjs).
+const SUMMARY_TAG = 'termfleet-summary';
+const MAX_LINES = 4;
+const BADGE = '/app/badge-96.png';
+async function summaryItems() {
+  const [open] = await self.registration.getNotifications({ tag: SUMMARY_TAG });
+  return Array.isArray(open?.data?.items) ? open.data.items : [];
+}
+function summaryView(items) {
+  const waits = items.filter(item => item.kind === 'waits'), quiet = items.filter(item => item.kind !== 'waits');
+  if (items.length === 1) return { title: items[0].title, body: items[0].body, url: items[0].url };
+  const one = waits.length === 1 ? waits[0] : null;
+  const title = one ? one.title : waits.length ? `${waits.length} דברים מחכים לך` : `${quiet.length} עדכונים מהבוטים`;
+  const lines = [...(one ? [one.body].filter(Boolean) : waits.map(item => item.title)), ...quiet.map(item => item.title)];
+  const shown = lines.slice(0, MAX_LINES);
+  if (lines.length > MAX_LINES) shown.push(`ועוד ${lines.length - MAX_LINES}`);
+  return { title, body: shown.join('\n'), url: one ? one.url : waits.length === 0 && quiet.length === 1 ? quiet[0].url : '/' };
+}
+async function showSummary(items, loud) {
+  if (!items.length) { for (const note of await self.registration.getNotifications({ tag: SUMMARY_TAG })) note.close(); return; }
+  const view = summaryView(items);
+  await self.registration.showNotification(view.title, { body: view.body, tag: SUMMARY_TAG, renotify: loud, silent: !loud,
+    dir: 'rtl', lang: 'he', badge: BADGE, data: { url: view.url, items } });
+}
+async function present(note, identity) {
+  const kind = note.kind || 'info';
+  if (kind === 'waits' || kind === 'finished') {
+    // A newer notice from the same chat replaces its older line.
+    const items = (await summaryItems()).filter(item => item.noticeId !== identity.noticeId && (note.url === '/' || item.url !== note.url));
+    items.push({ ...identity, kind, title: note.title, body: note.body || '', url: note.url || '/' });
+    return showSummary(items.slice(-12), kind === 'waits');
+  }
+  await self.registration.showNotification(note.title || 'TermFleet', { body: note.body, tag: identity.noticeId, renotify: kind === 'stopped',
+    silent: kind === 'info', dir: 'rtl', lang: 'he', badge: BADGE, data: { url: note.url, ...identity } });
+}
+// Noam opened a chat (or the app's home): its lines leave the summary, quietly.
+async function summarySeen(url) {
+  const items = await summaryItems();
+  if (!items.length) return;
+  const left = items.filter(item => url === '/' ? item.kind === 'waits' : item.url !== url);
+  if (left.length !== items.length) await showSummary(left, false);
+}
+const matches = (data, expected) => Object.entries(expected).every(([key, value]) => data?.[key] === value);
 async function observePresentation(endpoint, item) {
   const expected = pickupIdentity(item);
-  const present = await self.registration.getNotifications({ tag: item.noticeId });
-  if (!present.some(note => note.tag === item.noticeId && Object.entries(expected).every(([key, value]) => note.data?.[key] === value))) return false;
+  const own = await self.registration.getNotifications({ tag: item.noticeId });
+  const inSummary = (await summaryItems()).some(line => matches(line, expected));
+  if (!inSummary && !own.some(note => note.tag === item.noticeId && matches(note.data, expected))) return false;
   await pickupPost('receipt', { endpoint, ...expected, kind: 'observed-present' });
   return true;
 }
@@ -43,10 +89,7 @@ async function pickUpNotifications(showPending) {
           || !identity.claimId || !grant.note) throw Error('Notification presentation identity changed.');
         // A failure after this durable claim remains uncertain, including a lost
         // response after the browser accepted display. Never silently re-show it.
-        await self.registration.showNotification(grant.note.title || 'TermControl', {
-          body: grant.note.body, tag: identity.noticeId, data: { url: grant.note.url, ...identity },
-          icon: '/app/icon-192.png', badge: '/app/badge-96.png',
-        });
+        await present(grant.note, identity);
         await pickupPost('receipt', { endpoint, ...identity, kind: 'display-request-resolved' });
       }
       after = page.next;
@@ -54,9 +97,10 @@ async function pickUpNotifications(showPending) {
   } catch { /* Keep exact pending/uncertain debt in the bridge. Never fetch global latest. */ }
   // A known queue answer is authoritative even when held, uncertain, or empty.
   // A content-free fallback is only for an unavailable/unsupported pickup path.
-  if (showPending && !knownPickup) await self.registration.showNotification('TermControl', {
-    body: 'A bot has something for you.', tag: 'termcontrol', data: { url: '/' },
-    icon: '/app/icon-192.png', badge: '/app/badge-96.png',
+  // Pickup unavailable almost always means the computer at home does not answer.
+  if (showPending && !knownPickup) await self.registration.showNotification('TermFleet לא זמין כרגע', {
+    body: 'המחשב בבית לא עונה. כדאי לבדוק שהוא דלוק.', tag: 'termcontrol', data: { url: '/' },
+    dir: 'rtl', lang: 'he', badge: BADGE,
   });
 }
 let pickupTurn = Promise.resolve();
@@ -65,11 +109,13 @@ self.addEventListener('push', event => event.waitUntil(queuePickup(true)));
 self.addEventListener('message', event => {
   if (event.data?.type === 'push-pickup-version') event.ports[0]?.postMessage({ version: 1 });
   if (event.data?.type === 'push-pickup-reconcile') event.waitUntil(queuePickup(false));
+  if (event.data?.type === 'summary-seen') event.waitUntil(pickupTurn.catch(() => {}).then(() => summarySeen(String(event.data.url || '/'))));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = event.notification.data?.url || '/';
+  // Tapping the summary opens the app, so everything in it has been seen.
   event.waitUntil((async () => {
     const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const tab of tabs) {

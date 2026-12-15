@@ -71,5 +71,11 @@ if(pushSupported() && Notification.permission==='default'){
 }
 // Already allowed on this phone: sign up again quietly (a sign-up can be dropped).
 if(pushSupported() && Notification.permission==='granted')setTimeout(()=>enableNotifications({quiet:true}).catch(()=>{}),3000);
+// Design ג: what Noam looks at leaves the phone's summary notification (the chat he opened, or the
+// finished lines when he is on the app's home).
+if(pushSupported()){
+  const seen=()=>{if(document.visibilityState==='visible')navigator.serviceWorker?.controller?.postMessage({type:'summary-seen',url:location.hash?`/${location.hash}`:'/'});};
+  document.addEventListener('visibilitychange',seen);addEventListener('hashchange',seen);setTimeout(seen,1500);
+}
 
 }

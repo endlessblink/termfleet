@@ -82,7 +82,7 @@ export function claimPush(push, ownerId, input) {
     const presentation = { recipientId: recipient.id, epoch: recipient.pickupEpoch, claimId: randomUUID(), claimedAt: push.now(), state: 'claimed' };
     (entry.presentations ||= []).push(presentation);
     return { state: 'granted', ...identity(entry, recipient), claimId: presentation.claimId,
-      note: { title: entry.title, body: entry.body, url: entry.url } };
+      note: { title: entry.title, body: entry.body, url: entry.url, ...(entry.kind ? { kind: entry.kind } : {}) } };
   }, { allowMissing: false });
 }
 

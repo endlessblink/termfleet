@@ -3,11 +3,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { snapshotPushRecipient } from './push-pickup.mjs';
 import { transportRecipient, validatePickupStore, validatePickupMutation } from './push-presentation-contract.mjs';
+import { phoneWords, PHONE_KINDS } from './phone-words.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const states = new Set(['not-submitted', 'submitting', 'provider-accepted', 'revoked', 'suppressed', 'unknown']);
 const planBody = plan => ({ version: plan.version, storeId: plan.storeId, id: plan.id, source: plan.source,
-  title: plan.title, body: plan.body, url: plan.url, force: plan.force, at: plan.at, recipients: plan.recipients });
+  title: plan.title, body: plan.body, url: plan.url, force: plan.force, at: plan.at, recipients: plan.recipients,
+  // kind (design ג, Dec 2026) is optional, so plans saved before it keep their exact identity.
+  ...(plan.kind === undefined ? {} : { kind: plan.kind }) });
 const validEndpoint = value => { try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; } };
 export { validEndpoint };
 
@@ -17,6 +20,7 @@ export function validatePushPlan(plan) {
     || plan.id !== digest(['push-v1', plan.storeId, plan.source.key])
     || typeof plan.title !== 'string' || plan.title.length > 80 || typeof plan.body !== 'string' || plan.body.length > 240
     || typeof plan.url !== 'string' || typeof plan.force !== 'boolean' || !Number.isSafeInteger(plan.at)
+    || plan.kind !== undefined && !PHONE_KINDS.has(plan.kind)
     || !Array.isArray(plan.recipients) || new Set(plan.recipients.map(recipient => recipient.id)).size !== plan.recipients.length
     || plan.recipients.some(recipient => typeof recipient.id !== 'string' || !recipient.id || !validEndpoint(recipient.endpoint)
       || !(recipient.ownerId === null || typeof recipient.ownerId === 'string' && recipient.ownerId))
@@ -86,9 +90,11 @@ export function preparePush(push, note, source = { key: `notice:${randomUUID()}`
       // Old endpoints have transport identity only; never invent their human owner.
       if (!Object.hasOwn(sub, 'ownerId')) sub.ownerId = null;
     }
+    // The phone only ever sees plain Hebrew (phone-words.mjs). Housekeeping never gets this far (Push.notify).
+    const worded = phoneWords(note) || { kind: 'info', title: String(note.title || ''), body: String(note.body || '') };
     const plan = { version: 1, storeId: data.storeId, id: digest(['push-v1', data.storeId, source.key]), source: structuredClone(source),
-      title: String(note.title || '').slice(0, 80), body: String(note.body || '').slice(0, 240), url: String(note.url || '/'),
-      force: note.force === true, at: push.now(), recipients: data.subscriptions.map(snapshotPushRecipient) };
+      title: worded.title.slice(0, 80), body: worded.body.slice(0, 240), url: String(note.url || '/'),
+      force: note.force === true, at: push.now(), recipients: data.subscriptions.map(snapshotPushRecipient), kind: worded.kind };
     plan.digest = digest(planBody(plan));
     return validatePushPlan(plan);
   });

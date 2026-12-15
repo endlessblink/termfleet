@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { readPushStore, validatePushMutation, validEndpoint, preparePush, enqueuePush, pushReceipt, dispatchPush } from './push-delivery.mjs';
 import { pickupSubscription, pendingPush, claimPush, receiptPush } from './push-pickup.mjs';
+import { phoneWords } from './phone-words.mjs';
 
 /**
  * Phone notifications for bots (TF-096 part 7; Noam chose "App notification":
@@ -116,10 +117,23 @@ export class Push {
   presentationReceipt(ownerId, input) { return receiptPush(this, ownerId, input); }
   dispatchPending(options) { this.reconcileInterrupted(); return dispatchPush(this, options); }
   async notify(note) {
+    // Housekeeping (nothing for Noam to do) stays off the phone; it is kept in the health record instead.
+    if (!phoneWords(note)) { this.keepQuiet(note); return { queued: false, sent: 0, reason: 'housekeeping' }; }
     const plan = this.prepare(note);
     this.enqueueOnce(plan);
     const result = await this.dispatchPending({ id: plan.id });
     return !plan.force && this.now() - this.lastSeenVisible < 60000 ? { ...result, reason: 'app open' } : result;
+  }
+
+  /** Housekeeping notices that did not go to the phone: the last 50, for the health screen and diagnosis. */
+  keepQuiet(note) {
+    const file = path.join(path.dirname(this.file), 'quiet-notices.jsonl');
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+      const kept = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-49) : [];
+      kept.push(JSON.stringify({ at: this.now(), title: String(note.title || '').slice(0, 120), body: String(note.body || '').slice(0, 400) }));
+      fs.writeFileSync(file, `${kept.join('\n')}\n`, { mode: 0o600 });
+    } catch { /* a lost housekeeping line never blocks anything */ }
   }
 
   /** The last phone sign-up failure, kept for diagnosis. */

@@ -238,7 +238,7 @@ export function completeTurnPublication({ id, result, texts, eventIds, echo, cau
       }
       const [echoKind, echoAt] = (echo[0] || '').split(':');
       if (bot && bot.notify !== false && !result.stopped && !silent) {
-        queueExecutionNotice(this, id, execution, { title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` });
+        queueExecutionNotice(this, id, execution, { title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}`, ...(asked?.question && !result.error ? { ask: true } : {}) });
       }
       if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { publication: execution ? { key: execution.publicationKey, wakeNumber: execution.publication.wakeNumber } : null, cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered, tookOrigin }); } catch (error) { if (execution) throw error; console.error('[commitments]', error.message); } }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).

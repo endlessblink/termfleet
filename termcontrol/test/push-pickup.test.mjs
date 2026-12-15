@@ -84,7 +84,8 @@ test('account identity comes from authentication, including receipts', async t =
 test('a claim survives restart and elapsed time as explicit uncertain debt, never another grant', async t => {
   const { push, dir, clock, posts } = fixture(t); const plan = await enqueue(push), input = identity(plan);
   const grant = push.claim(owner, input);
-  assert.equal(grant.state, 'granted'); assert.deepEqual(grant.note, { title: note.title, body: note.body, url: note.url });
+  // The phone sees the plain Hebrew wording (phone-words.mjs): a bot's own message reads "<bot> ענה".
+  assert.equal(grant.state, 'granted'); assert.deepEqual(grant.note, { title: `${note.title} ענה`, body: note.body, url: note.url, kind: 'finished' });
   clock.at += 365 * 86400_000;
   const reopened = new Push({ dir, now: () => clock.at });
   assert.deepEqual(reopened.claim(owner, input), { state: 'uncertain', claimId: grant.claimId });
