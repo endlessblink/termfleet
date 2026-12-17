@@ -66,7 +66,10 @@ __tf_preexec() {
   local line
   line=$(HISTTIMEFORMAT='' builtin history 1 2>/dev/null)
   line=${line#"${line%%[![:space:]]*}"}
-  line=${line#*[0-9]}
+  # The whole history number goes, not only its first digit (Q.51, 17 Dec 2026: "01  echo hello"), and the
+  # '*' bash puts after the number of an edited entry with it.
+  line=${line#"${line%%[!0-9]*}"}
+  line=${line#\*}
   line=${line#"${line%%[![:space:]]*}"}
   [ -n "$line" ] || line=$BASH_COMMAND
   __tf_command=$line

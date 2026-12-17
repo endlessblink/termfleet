@@ -323,7 +323,8 @@ export async function answerPrompt(pane, choice, approval, kind) {
  * can never land on a different prompt.
  */
 function startupMenuKindOf(prompt) {
-  const text = `${String(prompt?.title || '')}\n${String(prompt?.detail || '')}`.toLowerCase();
+  // Q.51: the folder-trust card is reworded for the phone, so its screen's own choices ("Yes, I trust this folder") count too.
+  const text = `${String(prompt?.title || '')}\n${String(prompt?.detail || '')}\n${(prompt?.options || []).map((o) => o?.label || '').join('\n')}`.toLowerCase();
   if (text.includes('hooks need review')) return 'hooks-review';
   if (text.includes('trust this folder') || text.includes('trust the files in this folder') || text.includes('quick safety check')) return 'folder-trust';
   return null;
@@ -376,6 +377,37 @@ export async function answerScreenChoice(pane, prompt, choice, {
     return { error: 'The terminal screen is unavailable. Nothing was sent.', notSent: true };
   }
   let typed = false;
+  // Q.51: a menu with no digits on screen (Claude Code's folder-trust start screen) is answered as at the PC: the cursor
+  // moves one row at a time, each move is seen on the live screen, and Enter goes only once the cursor sits on the choice.
+  if (prompt.arrowMenu) {
+    const { arrowCursor } = await import('./asks.mjs');
+    const rows = prompt.options.filter((o) => /^[1-9]$/.test(o.key)).sort((a, b) => Number(a.key) - Number(b.key));
+    const target = Number(option.key) - 1;
+    try {
+      let snapshot = await readScreen();
+      for (let moves = 0; moves < 10; moves++) {
+        if (!open(snapshot)) return typed ? done() : { error: 'That question is no longer open. Nothing was sent.', notSent: true };
+        const at = arrowCursor(snapshot, rows);
+        if (at < 0) return { error: 'The terminal did not show where its cursor is. Check it before trying again.', ...(typed ? { uncertain: true } : { notSent: true }) };
+        if (at === target) break;
+        await write(at < target ? '\x1b[B' : '\x1b[A');
+        typed = true;
+        let moved = false;
+        for (let n = 0; n < 10 && !moved; n++) { await pause(120); snapshot = await readScreen(); moved = !open(snapshot) || arrowCursor(snapshot, rows) !== at; }
+        if (!moved) return { error: 'The terminal did not move to the choice. Check it before trying again.', uncertain: true };
+      }
+      if (!open(snapshot)) return done();
+      if (arrowCursor(snapshot, rows) !== target) return { error: 'The terminal did not take the choice. Check it before trying again.', uncertain: typed, ...(typed ? {} : { notSent: true }) };
+      await write('\r');
+      typed = true;
+      for (let n = 0; n < 14; n++) { await pause(150); snapshot = await readScreen(); if (!open(snapshot)) return done(); }
+      return { error: 'The prompt is still open in the terminal. Check it before trying again.', uncertain: true };
+    } catch (error) {
+      record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: option.key, ok: false, error: String(error.message || error) });
+      if (error?.reason) return { error: String(error.message || error), reason: refusalWords(error.reason), ...(error.code ? { code: error.code } : {}), ...(typed ? { uncertain: true } : { notSent: true }) };
+      return { error: String(error.message || error), uncertain: true };
+    }
+  }
   try {
     await write(option.key);
     typed = true;

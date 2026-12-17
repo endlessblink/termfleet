@@ -2322,6 +2322,8 @@ import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-w
 import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss, setScreenCleared, wireShowAgain } from '/app/clear-screen.mjs';
 import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, helperName, waitingHomeCss } from '/app/waiting-matters.mjs';
 import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
+import { localAsk, sentLine } from '/app/ask-words.mjs';
+const sentWords=entry=>sentLine(entry,chromeLocale==='he');
 import { mirrorCardStyles } from '/app/sheet-card-styles.mjs';
 addEventListener('load',()=>mirrorCardStyles());   // S2.161 A: a card in the waiting sheet looks exactly as in the conversation
 {const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
@@ -2527,7 +2529,7 @@ function settleChatGesture(gesture,commit){
 function chatPreviewMarkup(feed,memory){
   const messages=feed.events || [];
   let html=conversationHtml(messages,e=>messageHtml(e.kind,e.text,e.kind==='user'?ui('You','אתה'):e.kind==='notice'?ui('Status','עדכון'):projectLabel(feed.pane.project),e.at?ago(new Date(e.at).getTime()):'','',e.delivery || '',e.details)+(e.media?botMediaHtml(e.media):''));
-  html+=unconfirmedSent(memory.sentQueue,messages).map(entry=>messageHtml('user',entry.text,'you',entry.delivered?'sent — waiting for the agent to read it':'sending…',' mine pendingmsg')).join('');
+  html+=unconfirmedSent(memory.sentQueue,messages).map(entry=>messageHtml('user',entry.text,'you',sentWords(entry),' mine pendingmsg')).join('');
   return html || `<div class="empty">${ui('Opening the conversation…','פותח את השיחה…')}</div>`;
 }
 function showChatPreview(gesture,target,step){
@@ -4090,7 +4092,7 @@ async function openInbox(){
   // Every question answered in full right here: all choices with descriptions, pick-several
   // with one Submit, an own answer, several-question prompts (Noam 2026-10-23).
   const cardHtml=item=>{
-    const ask=item.ask,name=item.pane.title || item.pane.project;
+    const ask=localAsk(item.ask,chromeLocale==='he'),name=item.pane.title || item.pane.project;
     const form=ask && ask.options?.length?qFormHtml(ask):'';
     return `<article class="inbox-card" tabindex="0" data-pane="${esc(item.pane.id)}" data-ask="${esc(ask?.id || '')}">
       <div class="inbox-who"><span class="group-color" style="background:${groupColor(item.pane.color)}"></span><bdi dir="auto">${esc(name)}</bdi><span>${esc(item.pane.provider)}</span></div>
@@ -6387,7 +6389,9 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
   let sentQueue = [].concat(remembered.sentQueue || remembered.justSent || []);
   const paintOutbox=()=>{
     if(mine!==view||mode!=='chat')return;
-    const pending=remembered.terminalOutbox;
+    // Q.51: a message already drawn as his pending message is not drawn a second time as the outbox row.
+    const outbox=remembered.terminalOutbox;
+    const pending=outbox && !sentQueue.some(entry=>entry.text===outbox.text)?outbox:null;
     const label=pending?.phase==='uncertain'?ui('Delivery not confirmed','המסירה לא אומתה'):pending?.phase==='accepted'?ui('Received by the terminal','התקבל במסוף'):ui('Sending…','שולח…');
     paintTerminalOutbox(main,pending,label,(text,status)=>messageHtml('user',text,ui('You','אתה'),status,' mine pendingmsg'));
   };
@@ -6535,15 +6539,17 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
         .then((x) => x.json()).catch(() => ({}));
       if(mine!==view)return;
       const screen = shown.screen || '';
-      const pending = sentQueue.map(entry=>messageHtml('user',entry.text,'you',entry.delivered?'sent — waiting for the agent to read it':'sending…',' mine pendingmsg')).join('');
+      const pending = sentQueue.map(entry=>messageHtml('user',entry.text,'you',sentWords(entry),' mine pendingmsg')).join('');
       const approvals = approvalHistory.map((entry) => messageHtml('user',entry.answer || entry.text,'You · answer',entry.at?ago(entry.at):'',' mine approvalmsg',entry.delivery==='agent'?ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.'):entry.delivery==='declined'?ui('The request was declined. This answer was not confirmed.','הבקשה נדחתה. התשובה הזו לא אושרה.'):ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.'))).join('');
       // Chat mode stays a chat even here: the screen is shown as the
       // terminal's latest message, with its tables and lists made readable.
       // The raw character grid is one tap away under Screen.
-      main.innerHTML = (screen
+      // Q.51: when the screen is asking something, its card says it once; the same prompt is not also an agent message above it.
+      main.innerHTML = (screen && (mode === 'screen' || !d.ask)
         ? mode === 'screen'
           ? `<div class="screen">${esc(screen)}</div>`
           : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider)
+        : screen ? ''
         : approvalHistory.length ? '' : '<div class="empty">Nothing recorded for this terminal yet.</div>') + approvals + pending;
       if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
       paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;landQuestion(d.ask);
@@ -6588,7 +6594,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
       const delivery=e.localApproval?(e.delivery==='agent'?ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.'):e.delivery==='declined'?ui('The request was declined on the terminal. This answer was not confirmed.','הבקשה נדחתה במסוף. התשובה הזו לא אושרה.'):ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.')):'';
       return messageHtml(e.kind,e.text,e.localApproval?ui('Your answer','התשובה שלך'):e.kind==='user'?ui('You','אתה'):e.kind==='notice'?ui('Status','עדכון'):projectLabel(d.pane.project),when,e.localApproval?' mine approvalmsg':'',delivery,e.details)+(e.media?botMediaHtml(e.media):'');
     })
-      + unconfirmedSent(sentQueue,visibleEvents).map(entry=>messageHtml('user',entry.text,'you',entry.delivered?'sent — waiting for the agent to read it':'sending…',' mine pendingmsg')).join('')
+      + unconfirmedSent(sentQueue,visibleEvents).map(entry=>messageHtml('user',entry.text,'you',sentWords(entry),' mine pendingmsg')).join('')
       + (d.producing || ['working','producing'].includes(avatarState(d.pane))
         ? `<div class="busyline" role="status"><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${busyWords(d.pane,visibleEvents)}</span></div>`
         : '');
@@ -6711,6 +6717,7 @@ function showInputRecovery(out,pane,response,ask){
   return true;
 }
 function mountAsk(id, ask, onDone, receipt=null) {
+  ask=localAsk(ask,chromeLocale==='he');
   document.body.classList.add('chat');
   const current=document.querySelector('.askbox');
   const state=receipt?.state || '';
@@ -6743,7 +6750,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
     <div class="askbody"${waiting?' hidden':''}>${slim?`<p class="ask-q" dir="auto">${esc(parts.q)}</p>`:structureAsk(ask.title)}${ask.detail && !slim?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qAllHtml(ask)}${ask.kind==='permission' && ask.screen?`<details class="message-details"><summary>${ui('Terminal request details','פרטי הבקשה במסוף')}</summary><pre class="askscreen">${esc(ask.screen)}</pre></details>`:''}
     ${ask.stage==='review'?`${ask.reviewAnswers?.length?`<dl class="review-answers">${ask.reviewAnswers.map(item=>`<div><dt dir="auto">${esc(item.question)}</dt><dd dir="auto">${esc(item.answer)}</dd></div>`).join('')}</dl>`:''}<details class="message-details"><summary>${ui('Review in the terminal','הסיכום במסוף')}</summary><pre class="askscreen">${esc(ask.screen||'')}</pre></details>`:''}
     ${waiting?`<div class="receipt"><p role="status">${ui('An answer was sent or is unconfirmed. Check the terminal before answering again.','תשובה נשלחה או שמסירתה לא אושרה. בדקו במסוף לפני תשובה נוספת.')}</p><button type="button" data-check-screen>${ui('Check terminal','בדיקה במסוף')}</button></div>`:`
-    <div class="opts">${ask.options.map(option=>`<button type="button" dir="${dirOf(option.label)}" data-choice="${esc(option.key)}"${multi?` aria-pressed="${(ask.checked||[]).includes(option.key)}"`:''}><span class="choice-copy"><span dir="auto">${esc(option.label)}</span>${option.detail?`<span class="detail" dir="auto">${esc(option.detail)}</span>`:''}</span>${multi?'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path class="tick" d="m6.5 10.2 2.4 2.4 4.6-5.2"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 5 5 5-5 5"/></svg>'}</button>`).join('')}</div>
+    <div class="opts">${ask.options.map(option=>`<button type="button"${option.quiet?' class="quiet"':''} dir="${dirOf(option.label)}" data-choice="${esc(option.key)}"${multi?` aria-pressed="${(ask.checked||[]).includes(option.key)}"`:''}><span class="choice-copy"><span dir="auto">${esc(option.label)}</span>${option.detail?`<span class="detail" dir="auto">${esc(option.detail)}</span>`:''}</span>${multi?'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path class="tick" d="m6.5 10.2 2.4 2.4 4.6-5.2"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 5 5 5-5 5"/></svg>'}</button>`).join('')}</div>
      ${multi?`<p class="multi-hint" dir="auto">${ui('Pick all that apply, then submit.','בחרו את כל המתאימות ואז שלחו.')}</p>${ask.customText?`<p class="multi-custom" dir="auto">${ui('Your own answer','התשובה שלך')}: <bdi>${esc(ask.customText)}</bdi></p>`:''}<button type="button" class="multi-submit" data-submit-multi>${ui('Submit choices','שליחת הבחירות')}</button>`:''}
     ${ask.kind==='question' && ask.stage!=='review'?`<div class="answer-tools">${whyText?`<details class="ask-why"><summary>${ui('Why?','למה?')}</summary><p dir="auto">${askWhyHtml(whyText)}</p></details>`:''}<button type="button" class="typeinstead" aria-label="${ui('Write my answer','כתיבת התשובה שלי')}"${customSupported?'':' disabled aria-describedby="unsupported-answer"'}>${customSupported?ui('Other answer','תשובה אחרת'):ui('Custom answer unavailable','תשובה אישית אינה זמינה')}</button>${customSupported?'':`<details class="answer-explanation"><summary aria-label="${ui('Why is a custom answer unavailable?','למה תשובה אישית אינה זמינה?')}">${ui('Why?','למה?')}</summary><p class="unsupported-answer" id="unsupported-answer">${ui('Custom answers are disabled until this terminal form is verified. The choices use the existing request.','תשובות אישיות מושבתות עד לאימות הטופס הזה. האפשרויות משתמשות בבקשה הקיימת.')}</p></details>`}</div>
     <form class="custom-answer" hidden><label for="custom-answer-text">${ui('Your answer to this question','התשובה שלך לשאלה הזו')}</label><textarea id="custom-answer-text" rows="2" maxlength="8000" dir="auto" aria-describedby="answer-help"></textarea><p id="answer-help">${ui('Back keeps this draft and returns to the choices. It does not decline the question.','חזרה שומרת את הטיוטה ומחזירה לאפשרויות. היא לא דוחה את הבקשה.')}</p><div class="custom-actions"><button type="submit" disabled>${ui('Send answer','שליחת תשובה')}</button><button type="button" data-cancel-answer>${ui('Back to choices','חזרה לאפשרויות')}</button></div></form>`:''}`}
@@ -7503,11 +7510,11 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
 
     if (r.delivered === false) {
       // The write succeeded but the text never showed up in the terminal.
-      note('Sent, but it did not appear in the terminal. Check it on your computer.', true);
+      note(ui('Sent, but it did not appear in the terminal. Check it on your computer.','נשלח, אבל לא הופיע במסוף. כדאי לבדוק במחשב.'), true);
       return;
     }
-    note('Delivered');
-    setTimeout(() => { const n = document.querySelector('.sendstate'); if (n) n.remove(); }, 1400);
+    // Q.51: the message's own quiet line ("נשלח") is the one receipt; no second "Delivered" strip over the chat.
+    document.querySelector('.sendstate')?.remove();
     }finally{delete bar.dataset.sending;sync();paintChatNavigation();}
   };
 

@@ -27,6 +27,20 @@ body.chat:not(.bot-view) main .askbox .opts{display:flex;flex-direction:column;g
 body.chat:not(.bot-view) main .askbox .opts button,body.chat:not(.bot-view) main .askbox .opts button:is(:first-child,:focus,:hover){counter-increment:opt;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:15px;font-weight:400;display:flex;align-items:center;gap:12px;text-align:start}
 body.chat:not(.bot-view) main .askbox .opts button::before{content:counter(opt);width:20px;flex:none;text-align:center;font-size:14px;color:var(--muted)}
 body.chat:not(.bot-view) main .askbox .opts button>svg{display:none}
+/* Q.51: the one quiet line under his unread message sits on the bubble's side, not across the chat. */
+body.chat:not(.bot-view) #main .msg.user>.pending-delivery{justify-self:stretch;text-align:end;margin-top:6px;font-size:13px;color:var(--muted)}
+body.chat #main .msg.pendingmsg>.msg-time{display:none}
+/* Q.51 (Noam 17 Dec 2026, phone): the gray bars beside and under the card were the card's own scrollbars (it was capped
+   at 46vh with overflow:auto and is 8px wider than its box), and the "—" at its corner was the collapse toggle. The card
+   now grows with its content inside the scrolling chat, and has no toggle. */
+body.chat:not(.bot-view) main .askbox{max-height:none;overflow:visible}
+body.chat:not(.bot-view) main .askbox:not(:has(.askbody[hidden])) .askheading{display:none}
+/* Q.51: a permission card's first line is its question, in the text color; the line under it stays quiet. Choice rows are
+   flat rows under a hairline (an older rule rounded their corners, which drew small arcs at each row's ends). */
+body.chat:not(.bot-view) main .askbox:not(.slim) .askbody>p:first-child{font-size:16px;font-weight:500;line-height:1.5;color:var(--text);margin:0 0 6px}
+body.chat:not(.bot-view) main .askbox .askbody .opts button{border-radius:0}
+/* Q.51: a secondary choice (Stop on a start-screen card) is quieter than the real answers. */
+body.chat:not(.bot-view) main .askbox .opts button.quiet{color:var(--muted);font-size:14px}
 body.chat:not(.bot-view) main .askbox .answer-tools{display:flex;align-items:center;gap:20px;min-height:44px;border-top:1px solid var(--line);margin-top:0;padding-top:4px}
 body.chat:not(.bot-view) main .askbox .answer-tools :is(button,summary){font-size:14px;color:var(--muted);background:transparent;border:0;padding:0;min-height:44px}
 body.chat:not(.bot-view) main .askbox .asktoggle{opacity:.6}

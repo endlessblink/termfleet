@@ -79,3 +79,9 @@
  .mobile-inbox .mobile-inbox-waiting .mobile-inbox-question{min-height:72px;padding:8px 12px}
  .mobile-inbox .mobile-inbox-question .waiting-who{font:500 16px/24px var(--ui)}.mobile-inbox .mobile-inbox-question .waiting-what{font:400 14px/20px var(--ui);color:var(--muted)}
 }
+/* Q.51 (Noam 17 Dec 2026): on the phone every scrolling box drew its own gray bar, and in Hebrew those bars stand on the
+   left edge (the page's, the chat's, a card's). Touch scrolling needs no bar: none is drawn at phone width, anywhere. */
+@media (max-width:600px), (pointer:coarse){
+ *{scrollbar-width:none}
+ *::-webkit-scrollbar{display:none;width:0;height:0}
+}

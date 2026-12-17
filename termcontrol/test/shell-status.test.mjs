@@ -116,3 +116,12 @@ test('the launch runs bash with the installed startup file, and the typed comman
     assert.match(out.stdout, /\$ echo 'quoted ok'\nquoted ok/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// Q.51 (Noam 17 Dec 2026): past the ninth command the list showed "01  echo hello": only the first digit of the history
+// number was taken off the command it reports.
+test('a command past the ninth is reported without any of its history number', () => {
+  const { records } = run([...Array.from({ length: 11 }, () => 'true'), 'echo hello']);
+  const started = records.filter((r) => r.turn === 'working').map((r) => r.command);
+  assert.equal(started.at(-2), 'echo hello');
+  assert.ok(started.every((c) => !/^\d|^\*/.test(c)), started.join(' | '));
+});

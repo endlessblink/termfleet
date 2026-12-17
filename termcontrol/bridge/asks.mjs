@@ -118,22 +118,61 @@ export function startupCard(pane, screen = '') {
   const lines = String(screen || '').split('\n').map((line) => line.replace(/[│┃╭╮╰╯─━]/g, ' ').trim()).filter(Boolean);
   const folder = lines.map((line) => FOLDER_LINE.exec(line)?.[1]).filter(Boolean).at(-1) || pane.cwd || null;
   const refused = stall?.refused ? `TermFleet could not answer it automatically: ${stall.refused}.` : '';
+  const refusedHe = stall?.refused ? 'TermFleet לא הצליח לענות על זה אוטומטית.' : '';
+  // Q.51: the raw start screen is kept whole behind the card's fold ("פרטי הבקשה במסוף"), never as its text.
+  const raw = lines.join('\n').slice(0, 1200);
   if (shown) {
+    const trust = folderTrustCard(pane, shown, folder, refused, refusedHe);
+    if (trust) return { ...trust, screen: raw };
     const question = /^[^?]*\?/.exec(shown.title)?.[0] || shown.title;
     const rest = shown.title.slice(question.length).trim();
     const detail = [folder && `Folder: ${folder}.`, rest, shown.detail, refused].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
-    return { ...shown, startup: true, title: question, detail, options: [...shown.options, STOP] };
+    return { ...shown, startup: true, title: question, detail, options: [...shown.options, { ...STOP, quiet: true }], he: { labels: { stop: STOP_HE } }, screen: raw };
   }
+  // A stalled start screen with no menu TermFleet can read: one short line, the screen itself only behind the fold (Q.51:
+  // its text as the card's detail was one long run-on line).
   const asked = [...lines].reverse().map((line) => /[^.!?]*\?/.exec(line)?.[0].trim()).find(Boolean);
   const ask = {
     kind: 'permission', screenChoice: true, startup: true,
     title: (asked || 'This helper has not started: it is waiting on its start screen.').slice(0, 200),
-    detail: [folder && `Folder: ${folder}.`, lines.length && `Its screen shows: ${screenTail(screen, 4).replace(/\n/g, ' / ')}`, refused,
-      'Answer it in the terminal, or Stop it.'].filter(Boolean).join(' ').slice(0, 400),
+    detail: [folder && `Folder: ${folder}.`, refused, 'Answer it in the terminal, or stop it.'].filter(Boolean).join(' '),
+    he: {
+      title: 'העוזר עוד לא התחיל: הוא מחכה במסך הפתיחה שלו.',
+      detail: [folder && `תיקייה: ${String(folder).replace(/\/+$/, '').split('/').at(-1)}.`, refusedHe, 'אפשר לענות במסוף, או לעצור אותו.'].filter(Boolean).join(' '),
+      labels: { stop: STOP_HE },
+    },
     sourceId: `startup-stall:${stall.since}`,
-    options: [STOP],
+    options: [{ ...STOP, quiet: true }],
+    screen: raw,
   };
   return { ...ask, id: askId(pane, ask) };
+}
+
+const STOP_HE = 'לעצור את העוזר';
+/**
+ * Q.51 (Noam 17 Dec 2026): the folder-trust start screen as a short card in his language: who asks, which folder (its
+ * name; the full path is in the fold), and the screen's own two answers, Yes first, with Stop as a quiet third. The keys
+ * and id stay the menu's own, so a tap is still checked against the live screen.
+ */
+function folderTrustCard(pane, shown, folder, refused, refusedHe) {
+  const text = `${shown.title} ${shown.detail || ''} ${shown.options.map((o) => o.label).join(' ')}`;
+  if (!/trust this folder|trust the files in this folder|quick safety check/i.test(text)) return null;
+  const yes = shown.options.find((o) => /^yes\b/i.test(o.label)), no = shown.options.find((o) => /^no\b/i.test(o.label));
+  if (!yes || !no) return null;
+  const who = pane.provider === 'codex' ? 'Codex' : 'Claude';
+  const name = String(folder || '').replace(/\/+$/, '').split('/').at(-1) || '';
+  return {
+    ...shown, startup: true,
+    title: `${who} asks to work in the folder ${name}`.trim(),
+    detail: [`It will be able to read, edit and run files there.`, refused].filter(Boolean).join(' '),
+    folder: folder || undefined,
+    he: {
+      title: `${who} מבקש אישור לעבוד בתיקייה ${name}`.trim(),
+      detail: ['הוא יוכל לקרוא, לערוך ולהריץ קבצים בתיקייה הזו.', refusedHe].filter(Boolean).join(' '),
+      labels: { [yes.key]: 'כן, אני סומך על התיקייה', [no.key]: 'לא, לצאת', stop: STOP_HE },
+    },
+    options: [yes, no, { ...STOP, quiet: true }],
+  };
 }
 
 /**
@@ -233,7 +272,7 @@ export function screenPermissionAsk(pane, screen) {
 // The footer a numbered menu ends with: Claude's "Esc to cancel", or Codex's "enter confirm · esc skip".
 export const MENU_FOOTER = /Esc to cancel|\besc skip\b|\bEsc to skip\b|\besc quit\b/i;
 // A startup menu's heading ("Hooks need review") sits above a line or two of explanation, not a question.
-const STARTUP_HEADING = /\b(?:needs?\s+(?:review|approval|attention)|update available|do you trust|trust this (?:folder|directory|workspace))\b/i;
+const STARTUP_HEADING = /\b(?:needs?\s+(?:review|approval|attention)|update available|do you trust|trust this (?:folder|directory|workspace)|quick safety check)\b/i;
 
 export function screenPromptAsk(pane, screen) {
   const lines = String(screen || '').split('\n').map((line) => line.replace(/[│┃]/g, ' ').replace(/\s+$/, ''));
@@ -253,6 +292,29 @@ export function screenPromptAsk(pane, screen) {
   while (i >= 0 && !lines[i].trim()) i--;
   const options = [];
   while (i >= 0 && OPTION.test(lines[i])) { const [, key, label] = lines[i].match(OPTION); options.unshift({ key, label: label.trim().slice(0, 80) }); i--; }
+  // Q.51 (Noam 17 Dec 2026): Claude Code's folder-trust start screen now draws its menu with no digits ("❯ No, exit" /
+  // "  Yes, I trust this folder"), so the phone fell back to a run-on dump of the screen with only Stop. Before the first
+  // turn, an unnumbered block is a menu when exactly one row carries the cursor and every row's text starts in the same
+  // column. Its choices are answered by moving the cursor (arrowMenu), never by typing a digit the screen does not show.
+  let arrowMenu = null;
+  if (!options.length && beforeFirstTurn) {
+    const MARKED = /^\s*[❯›>]\s+(\S.*)$/;
+    const rows = [];
+    let j = i, column = -1;
+    for (; j >= 0 && lines[j].trim(); j--) {
+      const marked = MARKED.exec(lines[j]);
+      const col = marked ? lines[j].length - lines[j].replace(/^\s*[❯›>]\s+/, '').length : lines[j].length - lines[j].trimStart().length;
+      if (column < 0) column = col;
+      if (col !== column || lines[j].trim().length > 80) break;
+      rows.unshift({ label: (marked ? marked[1] : lines[j]).trim(), cursor: Boolean(marked) });
+    }
+    const cursor = rows.findIndex((row) => row.cursor);
+    if (rows.length >= 2 && rows.length <= 9 && cursor >= 0 && rows.filter((row) => row.cursor).length === 1) {
+      rows.forEach((row, n) => options.push({ key: String(n + 1), label: row.label.slice(0, 80) }));
+      arrowMenu = { cursor };
+      i = j;
+    }
+  }
   if (options.length < 2 || options.some((o, n) => o.key !== String(n + 1))) return null;
   const optionsTop = i + 1;
   while (i >= 0 && !lines[i].trim()) i--;
@@ -284,8 +346,22 @@ export function screenPromptAsk(pane, screen) {
     kind: 'permission', screenChoice: true, title: title.slice(0, 200), ...(detail ? { detail } : {}),
     sourceId: `prompt:${title}:${options.map((o) => o.label).join('|')}:${detail}`,
     options,
+    // The cursor row is read again from the live screen at answer time; this only says the menu has no digits.
+    ...(arrowMenu ? { arrowMenu: true } : {}),
   };
   return { ...ask, id: askId(pane, ask) };
+}
+
+/** Q.51: which choice of an unnumbered menu (arrowMenu) the cursor is on now, read from the bottom of the live screen; -1 if none. */
+export function arrowCursor(screen, options) {
+  const rows = String(screen || '').split('\n').map((line) => line.replace(/[│┃]/g, ' ')).filter((line) => line.trim()).slice(-14);
+  for (let n = rows.length - 1; n >= 0; n--) {
+    const marked = /^\s*[❯›>]\s+(\S.*)$/.exec(rows[n]);
+    if (!marked) continue;
+    const label = marked[1].trim();
+    return options.findIndex((option) => option.label === label);
+  }
+  return -1;
 }
 
 /** The last few lines the terminal shows, as plain text: what a prompt with no record says. */
