@@ -1,5 +1,5 @@
 import type { GridSnapshot } from "../lib/gridSnapshot";
-import { XTERM_THEME_FALLBACK } from "../lib/tokens";
+import { XTERM_THEME_FALLBACK } from "../lib/tokens.ts";
 import type {
   TerminalActivitySummary,
   TerminalRuntimeStatus,
