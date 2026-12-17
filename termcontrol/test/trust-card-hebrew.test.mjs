@@ -61,6 +61,22 @@ test('tapping Yes moves the cursor down and presses Enter only once it sits on Y
   assert.deepEqual(sent, ['\x1b[B', '\r']);
 });
 
+// Q.51 (17 Dec 2026, live on master-plan): the Yes reached Claude, which blanked its screen for a moment while it
+// redrew, and the phone was told "The terminal screen is unavailable. The choice may have been sent".
+test('a blank frame while Claude redraws after Enter is not an error: the answer is confirmed once the screen shows', async () => {
+  const card = startupCard(pane, screen());
+  let state = 'no', blanks = 0;
+  const result = await answerScreenChoice(pane, card, card.options[0].key, {
+    screen: async () => {
+      if (state === 'redraw') { if (++blanks >= 3) state = 'done'; return ''; }
+      return state === 'done' ? 'Welcome to Claude Code' : screen(state === 'yes');
+    },
+    write: async (data) => { if (data === '\x1b[B') state = 'yes'; if (data === '\r' && state === 'yes') state = 'redraw'; },
+    pause: async () => {}, live: async () => new Set([pane.id]), record: () => {},
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+});
+
 test('a stalled start screen with no readable menu gets one short line, not the screen as text', async () => {
   const { startupCard: card } = await import('../bridge/asks.mjs');
   // No stall is recorded for this pane in the test environment, so the card is null; the stall wording is checked in startup-stall-card.test.mjs.

@@ -389,6 +389,10 @@ export async function answerScreenChoice(pane, prompt, choice, {
     if (typeof snapshot !== 'string' || !snapshot.trim()) throw new Error('The terminal screen is unavailable. The choice may have been sent; check it before trying again.');
     return snapshot;
   };
+  // Q.51 (17 Dec 2026, seen live on master-plan): right after a key, Claude clears and redraws its screen, so one read can
+  // come back empty. That blank frame is a moment between pictures, not an answer: keep watching, and decide only on a
+  // screen that shows something.
+  const peek = async () => { try { const value = await screen(); return typeof value === 'string' && value.trim() ? value : ''; } catch { return ''; } };
   // The owner may tap an older card after this terminal has moved on.
   // Recheck before the first digit, not only before a possible Enter.
   try {
@@ -413,14 +417,14 @@ export async function answerScreenChoice(pane, prompt, choice, {
         await write(at < target ? '\x1b[B' : '\x1b[A');
         typed = true;
         let moved = false;
-        for (let n = 0; n < 10 && !moved; n++) { await pause(120); snapshot = await readScreen(); moved = !open(snapshot) || arrowCursor(snapshot, rows) !== at; }
+        for (let n = 0; n < 16 && !moved; n++) { await pause(120); const seen = await peek(); if (!seen) continue; snapshot = seen; moved = !open(snapshot) || arrowCursor(snapshot, rows) !== at; }
         if (!moved) return { error: 'The terminal did not move to the choice. Check it before trying again.', uncertain: true };
       }
       if (!open(snapshot)) return done();
       if (arrowCursor(snapshot, rows) !== target) return { error: 'The terminal did not take the choice. Check it before trying again.', uncertain: typed, ...(typed ? {} : { notSent: true }) };
       await write('\r');
       typed = true;
-      for (let n = 0; n < 14; n++) { await pause(150); snapshot = await readScreen(); if (!open(snapshot)) return done(); }
+      for (let n = 0; n < 20; n++) { await pause(150); const seen = await peek(); if (seen && !open(seen)) return done(); }
       return { error: 'The prompt is still open in the terminal. Check it before trying again.', uncertain: true };
     } catch (error) {
       record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: option.key, ok: false, error: String(error.message || error) });
