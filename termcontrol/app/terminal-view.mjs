@@ -31,5 +31,5 @@ export function terminalViewHtml(screen, he = true) {
 
 /** The key row, drawn inside the composer so the composer's own [data-key] sender handles each tap. */
 export function termKeysHtml() {
-  return `<div class="term-keys" role="group" aria-label="Terminal keys" dir="ltr">${TERM_KEYS.map(([key, label]) => `<button type="button" data-key="${key}" aria-label="${esc(label)}">${esc(label)}</button>`).join('')}</div>`;
+  return `<div class="term-keys" hidden role="group" aria-label="Terminal keys" dir="ltr">${TERM_KEYS.map(([key, label]) => `<button type="button" data-key="${key}" aria-label="${esc(label)}">${esc(label)}</button>`).join('')}</div>`;
 }

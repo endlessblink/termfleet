@@ -7126,7 +7126,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
         <span class="name"></span>
         <button type="button" class="drop" aria-label="Remove the image">✕</button>
       </div>
-      <span class="term-prompt" aria-hidden="true">$</span><textarea rows="1" dir="auto" placeholder="${ui('Reply to this agent…','הודעה לסוכן…')}" enterkeyhint="send" aria-label="${ui('Your reply','ההודעה שלך')}"></textarea>
+      <span class="term-prompt" hidden aria-hidden="true">$</span><textarea rows="1" dir="auto" placeholder="${ui('Reply to this agent…','הודעה לסוכן…')}" enterkeyhint="send" aria-label="${ui('Your reply','ההודעה שלך')}"></textarea>
     </div>
     <button type="button" class="send" aria-label="${ui('Send message','שליחת הודעה')}" disabled>${icon('send')}</button>`;
   document.body.appendChild(bar);
