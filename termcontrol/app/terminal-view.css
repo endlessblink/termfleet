@@ -20,3 +20,12 @@ body.chat.shell-view .composer .term-prompt{display:block;flex:none;padding-inli
 body.chat.shell-view .composer textarea{font-family:var(--mono);font-size:15px;text-align:left}
 body.chat.shell-view .composer .terminal-tools{display:none}
 body.chat.shell-view header .shell-state{color:var(--muted)}
+
+/* Terminals list: a plain terminal's row (Q.29) — state words, then the last command. */
+.fleet-content[data-tab=terminals] .pane[data-shell] .row-state[data-s=failed],
+.fleet-content[data-tab=terminals] .pane[data-shell] .row-state[data-s=failed] .rs-words{color:var(--danger,#d66)}
+.fleet-content[data-tab=terminals] .pane[data-shell] .row-state[data-s=done] .rs-mark{color:var(--text)}
+.fleet-content[data-tab=terminals] .pane[data-shell] .shell-command{unicode-bidi:isolate;color:var(--muted)}
+/* The phone's recent list hides the second line of quiet rows; a terminal's result and command stay. */
+.mobile-inbox .mobile-inbox-recent .pane[data-shell] .row2{display:flex!important}
+html[dir=rtl] .fleet-content[data-tab=terminals] .pane[data-shell] .shell-command{flex:1 1 100%;text-align:right}

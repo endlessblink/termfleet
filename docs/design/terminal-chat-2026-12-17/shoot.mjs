@@ -51,6 +51,23 @@ await ctx.route('**/*', async (route) => {
     if (process.env.FAKE_READ && fakeSent && Array.isArray(data?.events)) data.events.push({ kind: 'user', text: fakeSent.text, at: new Date(fakeSent.at + 500).toISOString() });
     return route.fulfill({ response: live, body: JSON.stringify(data) });
   }
+  // FAKE_SHELLS=1 pictures the four plain-terminal states (Q.29) beside the live rows; nothing runs.
+  if (process.env.FAKE_SHELLS && url.pathname === '/api/panes') {
+    const live = await route.fetch();
+    const data = await live.json();
+    const base = (data.panes || []).find((p) => p.provider === 'shell');
+    if (base) {
+      const t = Date.now();
+      const fake = (n, title, turn, shellCommand, extra = {}) => ({ ...base, id: `${base.id}-fake${n}`, title, name: title, profile: null, turn, shellCommand, lastActiveAt: t - n * 1000, updatedAt: t - n * 1000, stalledForMs: 0, ...extra });
+      data.panes.unshift(
+        fake(1, 'build', 'working', { command: 'npm run build', startedAt: t - 40_000, endedAt: null }),
+        fake(2, 'deploy', 'needs-you', { command: 'sudo systemctl restart caddy', startedAt: t - 90_000, endedAt: null }),
+        fake(3, 'tests', 'idle', { command: 'node --test termcontrol/test', lastExit: 0, startedAt: t - 400_000, endedAt: t - 300_000 }),
+        fake(4, 'migrate', 'idle', { command: 'make migrate', lastExit: 2, startedAt: t - 700_000, endedAt: t - 600_000 }),
+      );
+    }
+    return route.fulfill({ response: live, body: JSON.stringify(data) });
+  }
   return route.continue();
 });
 let fakeSent = null;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as life from '../bridge/liveness.mjs';
 import { terminalRowPreview } from '../app/mobile-session-controls.mjs';
+import { shellRowState } from '../app/shell-row.mjs';
 import { stateOf, delegate, waitForReply, resolvePane } from '../bridge/orchestrate.mjs';
 import { closeOwnTerminal } from '../../scripts/lib/team-close.mjs';
 
@@ -141,7 +142,8 @@ test('actual UI renders uncertain working/idle/sleeping/approval facts as Connec
   const cardEnd = html.indexOf('\n// Closing a terminal:', cardStart);
   const dependencies = { avatarState, terminalRowPreview, ui: text => text, technicalTask: () => false, shortTask: text => text,
     projectLabel: text => text, localStorage: { getItem: () => null }, hasNewAnswer: () => false,
-    shortWhen: () => '', esc: String, avatar: () => '', stateChip: (_kind, words) => words, rowProgressHtml: () => '' };
+    shortWhen: () => '', esc: String, avatar: () => '', stateChip: (_kind, words) => words, rowProgressHtml: () => '',
+    shellRowState, chromeLocale: 'en' };
   const card = new Function(...Object.keys(dependencies), `${html.slice(cardStart, cardEnd)};return card;`)(...Object.values(dependencies));
   for (const prior of [{ turn: 'working' }, { turn: 'idle' }, { sleeping: true }, { attention: { kind: 'approval' } }]) {
     const unknown = { ...pane, project: 'Fixture', connection: 'unavailable', processState: 'unknown', workingSince: 1, ...prior };

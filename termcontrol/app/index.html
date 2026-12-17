@@ -2327,6 +2327,7 @@ import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/a
 import { localAsk } from '/app/ask-words.mjs';
 import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
 import { isPlainShell, shellStateWords, terminalViewHtml, termKeysHtml } from '/app/terminal-view.mjs';
+import { shellRowState, FAILED_MARK } from '/app/shell-row.mjs';
 import { shellTurns } from '/app/bang-command.mjs';
 import { openKindsHtml, wireOpenKinds, canOpenTerminal } from '/app/open-new-sheet.mjs';
 const sentWords=entry=>sentLine(entry,chromeLocale==='he');
@@ -4411,7 +4412,7 @@ const STATE_MARK={
   done:'<svg viewBox="0 0 12 12"><path d="M2.2 6.3 4.8 8.8 9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   idle:'<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
 };
-STATE_MARK.stalled=STATE_MARK.idle;
+STATE_MARK.stalled=STATE_MARK.idle;STATE_MARK.failed=FAILED_MARK;
 const stateChip=(kind,words)=>`<span class="row-state" data-s="${kind}"><span class="rs-mark" aria-hidden="true">${STATE_MARK[kind] || STATE_MARK.idle}</span><span class="rs-words">${words}</span></span>`;
 function botAvatar(bot,size=40,head=false){return `<span class="bot-avatar${head?' head':''}" aria-hidden="true">${blobSvg({id:'bot:'+bot.id,project:bot.name},size)}</span>`;}
 // @-tags (Noam 2026-10-21: "אפשר גם שאני אוכל לתייג סוכן אחר בהודעה ואז הוא יגיב גם"): typing
@@ -6113,10 +6114,11 @@ function card(p) {
   const at=localStorage.getItem('termcontrol-sort')==='recent'?p.lastUsedAt:(p.lastActiveAt || p.updatedAt);
   const active=['working','producing','needs-you'].includes(state) || stalled;
   const unread=hasNewAnswer(p,active);
-  const kind=stalled || state==='stopped'?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
-  const words=state==='exited' || state==='stopped'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
+  const shellRow=state==='exited' || state==='stopped'?null:shellRowState(p,{he:chromeLocale==='he',state});
+  const kind=shellRow?shellRow.kind:stalled || state==='stopped'?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
+  const words=shellRow?shellRow.words:state==='exited' || state==='stopped'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
   const memory=p.contextPercent>=60?`<span class="memfill${p.contextPercent>=80?' high':''}">${ui(`memory ${p.contextPercent}%`,`זיכרון ${p.contextPercent}%`)}</span>`:'';
-  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span>${at?`<span class="when"><bdi dir="auto">${esc(shortWhen(at))}</bdi></span>`:""}</span></button>`;
+  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${shellRow?shellRow.kind:stalled?'stalled':state}"${shellRow?' data-shell':''}${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}${shellRow?(shellRow.command?`<span class="task shell-command" dir="ltr">${esc(shellRow.command)}</span>`:''):`<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}`}${memory}</span>${at?`<span class="when"><bdi dir="auto">${esc(shortWhen(at))}</bdi></span>`:""}</span></button>`;
 }
 
 // Closing a terminal: right-click or the ⋯ mark on a row (computer), a long press (phone),
