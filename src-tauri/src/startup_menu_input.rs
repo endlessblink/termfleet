@@ -84,14 +84,18 @@ pub fn strip_ansi_sequences(raw: &str) -> String {
 }
 
 pub fn screen_matches_startup_menu(screen_text: &str, menu_kind: &str) -> bool {
-    let clean = strip_ansi_sequences(screen_text).to_lowercase();
+    // Claude Code draws the gaps between words as cursor moves ("Yes,\x1b[9GI\x1b[11Gtrust"), so once the codes are
+    // stripped its words run together. Compare with every gap removed (Q.51, 17 Dec 2026: "startup_menu_not_open"
+    // on a trust screen that was plainly open).
+    let clean: String = strip_ansi_sequences(screen_text).to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
+    let has = |needle: &str| clean.contains(&needle.replace(' ', ""));
     match menu_kind {
-        "hooks-review" => clean.contains("hooks need review"),
+        "hooks-review" => has("hooks need review"),
         "folder-trust" => {
-            clean.contains("trust this folder")
-                || clean.contains("do you trust the files in this folder")
-                || clean.contains("yes, i trust this folder")
-                || clean.contains("quick safety check")
+            has("trust this folder")
+                || has("do you trust the files in this folder")
+                || has("yes, i trust this folder")
+                || has("quick safety check")
         }
         _ => false,
     }
@@ -224,6 +228,15 @@ pub fn verify_pre_conversation_provider_process(_input: &StartupMenuInput) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_trust_screen_drawn_with_cursor_moves_is_recognised() {
+        // The exact bytes of a live Claude trust screen (17 Dec 2026): spaces are cursor-column moves.
+        let raw = include_str!("testdata/claude-trust-cursor-spaces.raw");
+        assert!(screen_matches_startup_menu(raw, "folder-trust"));
+        assert!(!screen_matches_startup_menu(raw, "hooks-review"));
+        assert!(!screen_matches_startup_menu("$ ls\r\nREADME.md\r\n", "folder-trust"));
+    }
 
     fn sample_input(data: &str, menu_kind: &str) -> StartupMenuInput {
         StartupMenuInput {
