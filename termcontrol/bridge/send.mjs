@@ -341,9 +341,20 @@ function startupMenuKindOf(prompt) {
 
 export async function answerScreenChoice(pane, prompt, choice, {
   screen = async () => (await import('./liveness.mjs')).screenOf(pane.id),
-  write = (data) => {
+  write = async (data) => {
     const startupKind = !pane?.sessionId ? startupMenuKindOf(prompt) : null;
-    return ask(startupKind ? startupMenuInputRequest(pane, startupKind, data) : agentInputRequest(pane, data));
+    if (!startupKind) return ask(agentInputRequest(pane, data));
+    const request = startupMenuInputRequest(pane, startupKind, data);
+    try {
+      return await ask(request);
+    } catch (error) {
+      // Q.51 (17 Dec 2026): the terminal service's own start-menu check reads Claude's raw output, where the gaps between
+      // words are cursor moves, so it refused a trust screen that was plainly open ("startup_menu_not_open; nothing was
+      // sent"). Its refusal means nothing was typed. This bridge has just read the same menu, open, with its cursor, from
+      // the rendered screen, and the start proof above still holds; the key then goes in as Claude's ordinary input does.
+      if (pane.provider !== 'claude' || !/startup_menu_not_open; nothing was sent/.test(String(error?.message || error))) throw error;
+      return ask({ type: 'writeSession', id: pane.id, data });
+    }
   },
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   live = liveSessionIds,

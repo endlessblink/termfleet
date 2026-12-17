@@ -2325,6 +2325,7 @@ import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss,
 import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, helperName, waitingHomeCss } from '/app/waiting-matters.mjs';
 import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
 import { localAsk } from '/app/ask-words.mjs';
+import { deliveryError as deliveryErrorWords } from '/app/delivery-error.mjs';
 import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
 import { isPlainShell, shellStateWords, terminalViewHtml, termKeysHtml } from '/app/terminal-view.mjs';
 import { shellRowState, FAILED_MARK } from '/app/shell-row.mjs';
@@ -2350,7 +2351,7 @@ const ui=(en,he)=>chromeLocale==='he'?he:en;
 const cui=ui;   // labels inside a chat: the same one switch (a chat no longer has a language of its own)
 const composerPlaceholder=name=>innerWidth<360?ui("Message…","הודעה…"):ui(`Message \u2068${name}\u2069…`,`הודעה אל \u2068${name}\u2069…`);
 const noticeSummary=content=>{if(content==='Technical context')return ui('Technical details','פרטים טכניים');const first=content.split('\n')[0];const count=first.match(/Planning check blocked: (\d+) open items/);return count?ui(`${count[1]} planning items need review`,`${count[1]} פריטי תכנון דורשים בדיקה`):/Planning check blocked/i.test(first)?ui('Planning needs review','התכנון דורש בדיקה'):first.slice(0,160);};
-const deliveryError=message=>{const errors=[[/request changed|question changed|no longer current/i,'The question changed. Refresh and review it again.','השאלה השתנתה. רעננו ובדקו אותה שוב.'],[/already.*(sent|dispatch)|already answered/i,'An answer has already been sent. Check the terminal.','תשובה כבר נשלחה. בדקו במסוף.'],[/Custom answers are disabled/i,'Custom answers are disabled until this terminal form is verified.','תשובות אישיות מושבתות עד לאימות הטופס הזה.']];const known=errors.find(([pattern])=>pattern.test(message));return known?ui(known[1],known[2]):message;};
+const deliveryError=message=>deliveryErrorWords(message,chromeLocale==='he'?'he':'en');
 const childTaskGoal=text=>{const m=/(?:^|\n)\s*Goal:\s*(.+?)(?:\s+Full instructions:|\n|$)/i.exec(String(text||''));return m&&/child-tasks\/[\w-]+\.md/.test(String(text))?m[1].replace(/\s+/g,' ').trim():''};
 const shortTask=text=>{let t=String(text||'').replace(/\s+/g,' ').trim();if(!t)return '';const goalOnly=childTaskGoal(text);if(goalOnly)return goalOnly.length>160?goalOnly.slice(0,157)+'…':goalOnly;if(/^(?:Read|Open)\s+\//i.test(t))return ui('Continuing from a handoff','ממשיך מהעברה');t=t.replace(/^[-–•*>\s]+/,'').replace(/\/[\w.\-\/]{6,}/g,'').replace(/\s+/g,' ').trim();let first=t.split(/(?<=[.!?:])\s/)[0]||t;if(first.length<20&&first.endsWith(':'))first=t;return first.length>46?first.slice(0,44).replace(/\s+\S*$/,'')+'…':first;};
 const technicalTask=text=>/^\s*(?:Read|Open)\s+\/[^\n]+\/HANDOFF[^\n/]*\.md\.?\s*$/i.test(String(text || ''))||/Read \S*child-tasks\/[\w-]+\.md and carry out the instructions/.test(String(text || ''));

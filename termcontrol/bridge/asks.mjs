@@ -161,14 +161,15 @@ function folderTrustCard(pane, shown, folder, refused, refusedHe) {
   if (!yes || !no) return null;
   const who = pane.provider === 'codex' ? 'Codex' : 'Claude';
   const name = String(folder || '').replace(/\/+$/, '').split('/').at(-1) || '';
+  const preapproved = /pre-approves (\d+) tool permissions?/i.exec(text)?.[1];
   return {
     ...shown, startup: true,
     title: `${who} asks to work in the folder ${name}`.trim(),
-    detail: [`It will be able to read, edit and run files there.`, refused].filter(Boolean).join(' '),
+    detail: [`It will be able to read, edit and run files there.`, preapproved && `The folder pre-approves ${preapproved} tool permissions (details in the terminal).`, refused].filter(Boolean).join(' '),
     folder: folder || undefined,
     he: {
       title: `${who} מבקש אישור לעבוד בתיקייה ${name}`.trim(),
-      detail: ['הוא יוכל לקרוא, לערוך ולהריץ קבצים בתיקייה הזו.', refusedHe].filter(Boolean).join(' '),
+      detail: ['הוא יוכל לקרוא, לערוך ולהריץ קבצים בתיקייה הזו.', preapproved && `התיקייה מאשרת מראש ${preapproved} הרשאות כלים (פרטים במסוף).`, refusedHe].filter(Boolean).join(' '),
       labels: { [yes.key]: 'כן, אני סומך על התיקייה', [no.key]: 'לא, לצאת', stop: STOP_HE },
     },
     options: [yes, no, { ...STOP, quiet: true }],
@@ -321,7 +322,9 @@ export function screenPromptAsk(pane, screen) {
   let title = lines[i]?.trim();
   let heading = -1;
   if (title && !/\?$/.test(title)) {
-    for (let j = i, seen = 0; j >= 0 && seen < 5; j--) {
+    // Before the first turn the start screen's heading can sit further up: Claude lists the folder's pre-approved tool
+    // permissions between it and the menu (Q.51, 17 Dec 2026: master-plan fell back to the stall card).
+    for (let j = i, seen = 0, most = beforeFirstTurn ? 14 : 5; j >= 0 && seen < most; j--) {
       if (!lines[j].trim()) continue;
       seen++;
       if (STARTUP_HEADING.test(lines[j].trim())) { heading = j; break; }

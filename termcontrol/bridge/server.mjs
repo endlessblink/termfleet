@@ -2063,7 +2063,10 @@ const handle = async (req, res) => {
         // card over a draft or shell. They never authorize a key by themselves.
         // Require the same permission parsed from the daemon's current screen,
         // including status fallbacks without a vendor timestamp or tool ID.
-        if (fresh?.provider === 'claude' && freshAsk?.kind === 'permission' && freshAsk?.id === payload.askId && screenPermissionAsk(fresh, live)?.id !== freshAsk.id) {
+        // Stop on a start card types nothing into the terminal (it closes it), so it never needs this screen match (Q.51,
+        // 17 Dec 2026: a stalled start card's Stop was refused here because a stall card has no menu to match).
+        const stopsStartup = payload.choice === 'stop' && freshAsk?.startup === true;
+        if (!stopsStartup && fresh?.provider === 'claude' && freshAsk?.kind === 'permission' && freshAsk?.id === payload.askId && screenPermissionAsk(fresh, live)?.id !== freshAsk.id) {
           return json(res, 409, { error: 'This permission is not verified on the current terminal screen. Your answer was not sent; check the terminal.', notSent: true });
         }
         // A typed answer whose question is gone (answered at the PC, or withdrawn) still
