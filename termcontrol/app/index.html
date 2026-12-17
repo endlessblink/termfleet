@@ -2269,6 +2269,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 }
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
+<link rel="stylesheet" href="/app/terminal-view.css">
 <link rel="stylesheet" href="/app/phone-look.css">
 <link rel="stylesheet" href="/app/brand.css">
 <header role="banner">
@@ -2324,6 +2325,7 @@ import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, help
 import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
 import { localAsk } from '/app/ask-words.mjs';
 import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
+import { isPlainShell, shellStateWords, terminalViewHtml, termKeysHtml } from '/app/terminal-view.mjs';
 const sentWords=entry=>sentLine(entry,chromeLocale==='he');
 // Q.51 E: his pending message in an agent chat: נשלח, then after ~30 s unread, a plain line and לשלוח שוב.
 const pendingMessageHtml=(entry,provider)=>{const st=pendingStatus(entry,{he:chromeLocale==='he',provider});return messageHtml('user',entry.text,'you',st.text,' mine pendingmsg','','',{resendId:st.resend?String(entry.id||entry.at||''):''});};
@@ -3812,7 +3814,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   releaseChatScroll?.();
   releaseChatWake?.();
   unmountMobileSessionControls?.();
-  document.body.classList.remove('chat');
+  document.body.classList.remove('chat','shell-view');
   document.querySelector('.composer')?.remove();
   document.querySelector('.askbox')?.remove();
   document.querySelector('.sendstate')?.remove();
@@ -6390,8 +6392,9 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
   // reads it — sometimes a minute later. Until then, show it as yours, marked
   // as on its way, so it never looks like the message vanished.
   let sentQueue = [].concat(remembered.sentQueue || remembered.justSent || []);
+  let shellView=false;   // Q.51 F: a plain shell is drawn as its terminal screen
   const paintOutbox=()=>{
-    if(mine!==view||mode!=='chat')return;
+    if(mine!==view||mode!=='chat'||shellView)return;
     // Q.51: a message already drawn as his pending message is not drawn a second time as the outbox row.
     const outbox=remembered.terminalOutbox;
     const pending=outbox && !sentQueue.some(entry=>entry.text===outbox.text)?outbox:null;
@@ -6469,7 +6472,10 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
       ['working','producing'].includes(mobileState)?ui('Working','עובד'):
       mobileState==='exited'?ui('Finished','הסתיים'):
       mobileState==='stopped'?ui('Stopped','נעצר'):'';
-    sub.innerHTML = `<bdi class="terminal-header-meta" dir="auto">${esc(meta)}</bdi>`
+    shellView=isPlainShell(d.pane);document.body.classList.toggle('shell-view',shellView);
+    sub.innerHTML = shellView
+      ? `<bdi class="terminal-header-meta shell-state" dir="auto">${esc(shellStateWords(d.pane,chromeLocale==='he'))}</bdi>`
+      : `<bdi class="terminal-header-meta" dir="auto">${esc(meta)}</bdi>`
       + (compact?`<span class="mobile-session-state" role="status"><bdi dir="auto">${esc(compact)}</bdi></span>`:'');
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');
@@ -6523,7 +6529,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
     const noReply=blocked || sharedShell;
     composer.classList.toggle('question-open',blocked);
     composer.setReplyBlocked(noReply);
-    composer.querySelector('textarea').placeholder=sharedShell?ui('Send from the original terminal on your computer','לשליחה, השתמשו בטרמינל המקורי במחשב'):blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
+    composer.querySelector('textarea').dir=shellView?'ltr':'auto';
+    composer.querySelector('textarea').placeholder=shellView && !sharedShell && !blocked?ui('Command','פקודה'):sharedShell?ui('Send from the original terminal on your computer','לשליחה, השתמשו בטרמינל המקורי במחשב'):blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
     composer.querySelector('textarea').onclick=()=>{if(blocked)goQuestion();};
     const pendingAnswer=composer.querySelector('.pending-answer');pendingAnswer.hidden=!blocked;pendingAnswer.textContent=ui('Show answer choices','הצגת אפשרויות המענה');pendingAnswer.onclick=goQuestion;
     approvalHistory=approvalHistory.map(entry=>{
@@ -6546,6 +6553,19 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
       return;
     }
     if(mode==='today')mode='chat';
+    if (shellView && mode!=='screen') {
+      const shown = await fetch(`/api/screen?pane=${encodeURIComponent(id)}`).then((x) => x.json()).catch(() => ({}));
+      if(mine!==view)return;
+      const html=terminalViewHtml(shown.screen || '',chromeLocale==='he');
+      if(html!==lastSignature){
+        const atEnd=main.scrollHeight-main.scrollTop-main.clientHeight<=80;
+        lastSignature=html;main.innerHTML=html;
+        if(following || atEnd)main.scrollTop=main.scrollHeight;
+      }
+      sentQueue=[];remembered.sentQueue=sentQueue;document.querySelector('.terminal-outbox')?.remove();
+      presentAsk();landQuestion(d.ask);
+      return;
+    }
     if (!d.events.length) {
       // Some terminals keep no conversation of their own — a side session, a
       // plain shell. Showing what is on their screen is far more use than
@@ -6713,7 +6733,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
     chatHandoff?.remove();chatHandoff=null;
     //                       // opening always lands at the end
   }));
-  timer = setInterval(render, mode === 'screen' ? 2000 : 8000);
+  timer = setInterval(render, mode === 'screen' || shellView ? 2000 : 8000);
 }
 
 // Why a typed answer was not sent, kept per question so the box still says it after it redraws.
@@ -7057,6 +7077,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
       <button type="button" class="schedule-message">${icon('clock')}${ui('Schedule a message','תזמון הודעה')}</button>
       <button type="button" class="edit-profile">${icon('person')}${ui('Name, job and rules','שם, תפקיד וכללים')}</button>
     </div></details>
+    ${termKeysHtml()}
     <div class="stack">
       <button type="button" class="managed-terminal-entry" data-managed-terminal-entry hidden title="${esc(ui('This opens a new session. It leaves this one unchanged.','תיפתח שיחה חדשה. הסשן הזה יישאר ללא שינוי.'))}">${ui('Start a new terminal for phone use','פתיחת טרמינל חדש לשימוש מהנייד')}</button>
       <button type="button" class="pending-answer" aria-live="polite" hidden>${ui('Answer the current question','למענה על השאלה')}</button>
@@ -7083,7 +7104,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
         <span class="name"></span>
         <button type="button" class="drop" aria-label="Remove the image">✕</button>
       </div>
-      <textarea rows="1" dir="auto" placeholder="${ui('Reply to this agent…','הודעה לסוכן…')}" enterkeyhint="send" aria-label="${ui('Your reply','ההודעה שלך')}"></textarea>
+      <span class="term-prompt" aria-hidden="true">$</span><textarea rows="1" dir="auto" placeholder="${ui('Reply to this agent…','הודעה לסוכן…')}" enterkeyhint="send" aria-label="${ui('Your reply','ההודעה שלך')}"></textarea>
     </div>
     <button type="button" class="send" aria-label="${ui('Send message','שליחת הודעה')}" disabled>${icon('send')}</button>`;
   document.body.appendChild(bar);

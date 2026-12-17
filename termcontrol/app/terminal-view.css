@@ -1,0 +1,22 @@
+/* Q.51 F (17 Dec 2026): a plain shell on the phone is its terminal screen. Full width, monospace, left to right; a quiet
+   key row (Tab Esc Ctrl C ↑ ↓) sits right above a "$" command line. Nothing scrolls sideways: long lines wrap. */
+.term-keys,.composer .term-prompt{display:none}
+body.chat.shell-view main{padding:16px 20px 80px}
+body.chat.shell-view #main .term-view{direction:ltr;text-align:left;margin:0}
+body.chat.shell-view #main .term-screen{margin:0;padding:0;background:transparent;border:0;color:var(--text);font:400 12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;tab-size:8}
+body.chat.shell-view #main .term-empty{color:var(--muted);font-size:14px;margin:0}
+body.chat.shell-view #main{scrollbar-width:none}
+body.chat.shell-view #main::-webkit-scrollbar{display:none}
+/* The key row: plain words in a row above the line, no pills; 44px tall to hit with a thumb. */
+body.chat.shell-view .composer .term-keys{display:flex;position:absolute;inset-inline:4px;bottom:100%;margin-bottom:6px;justify-content:space-between;gap:4px;direction:ltr}
+body.chat.shell-view .composer .term-keys button{flex:1 1 0;min-height:44px;padding:0 4px;border:0;border-radius:0;background:transparent;color:var(--muted);font:400 14px var(--ui);cursor:pointer}
+body.chat.shell-view .composer .term-keys button:active{color:var(--text)}
+body.chat.shell-view .composer .term-keys button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* The command line: "$" then the field, left to right; the duplicate key drawer and chat tools stay out of the way. */
+body.chat.shell-view .composer .stack{direction:ltr;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center}
+body.chat.shell-view .composer .stack>textarea{flex:1 1 0;min-width:0}
+body.chat.shell-view .composer .stack>:is(.pending-answer,.managed-terminal-entry,.cmdlist,.attached){flex-basis:100%}
+body.chat.shell-view .composer .term-prompt{display:block;flex:none;padding-inline:8px 2px;color:var(--muted);font:400 15px var(--mono)}
+body.chat.shell-view .composer textarea{font-family:var(--mono);font-size:15px;text-align:left}
+body.chat.shell-view .composer .terminal-tools{display:none}
+body.chat.shell-view header .shell-state{color:var(--muted)}
