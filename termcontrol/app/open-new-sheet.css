@@ -1,0 +1,13 @@
+/* Q.51 H / Q.53 (17 Dec 2026): the "Open new" sheet. Project on top, then three numbered rows (46px, hairline on top),
+   one tap each. The Claude/Codex choice and the first message show only after "chat" is tapped. */
+.newagent .open-kinds{display:flex;flex-direction:column;counter-reset:kind;margin:0}
+.newagent .open-kinds .open-kind,.newagent .open-kinds .open-kind:is(:hover,:focus){counter-increment:kind;display:grid;grid-template-columns:20px minmax(0,1fr);column-gap:12px;align-items:center;min-height:46px;width:100%;padding:10px 4px;border:0;border-top:1px solid var(--line);border-radius:0!important;background:transparent;color:var(--text);font:400 16px/22px var(--ui);text-align:start;cursor:pointer}
+.newagent .open-kinds .open-kind::before{content:counter(kind);grid-row:1/span 2;text-align:center;font-size:14px;color:var(--muted)}
+.newagent .open-kinds .open-kind-name{grid-column:2}
+.newagent .open-kinds .open-kind-detail{grid-column:2;font-size:13px;line-height:18px;color:var(--muted)}
+.newagent .open-kinds .open-kind[aria-pressed="true"] .open-kind-name{font-weight:500}
+.newagent .open-kinds .open-kind:disabled{opacity:.5;cursor:default}
+.newagent .open-kinds .open-kind:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.newagent:not([data-kind="chat"]) :is(.providers,textarea){display:none}
+.newagent:is([data-kind=""],[data-kind="bot"]) .actions .go{display:none}
+.newagent:is([data-kind=""],[data-kind="bot"]) .actions{grid-template-columns:1fr}

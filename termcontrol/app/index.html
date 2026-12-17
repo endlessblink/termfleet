@@ -2270,6 +2270,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
 <link rel="stylesheet" href="/app/terminal-view.css">
+<link rel="stylesheet" href="/app/open-new-sheet.css">
 <link rel="stylesheet" href="/app/phone-look.css">
 <link rel="stylesheet" href="/app/brand.css">
 <header role="banner">
@@ -2327,6 +2328,7 @@ import { localAsk } from '/app/ask-words.mjs';
 import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
 import { isPlainShell, shellStateWords, terminalViewHtml, termKeysHtml } from '/app/terminal-view.mjs';
 import { shellTurns } from '/app/bang-command.mjs';
+import { openKindsHtml, wireOpenKinds, canOpenTerminal } from '/app/open-new-sheet.mjs';
 const sentWords=entry=>sentLine(entry,chromeLocale==='he');
 // Q.51 E: his pending message in an agent chat: נשלח, then after ~30 s unread, a plain line and לשלוח שוב.
 const pendingMessageHtml=(entry,provider)=>{const st=pendingStatus(entry,{he:chromeLocale==='he',provider});return messageHtml('user',entry.text,'you',st.text,' mine pendingmsg','','',{resendId:st.resend?String(entry.id||entry.at||''):''});};
@@ -2682,10 +2684,24 @@ document.addEventListener('click',async e=>{
   const mobileGlobal=plus.classList.contains('mobile-create') && !plus.dataset.projectId;
   e.preventDefault();e.stopPropagation();
   const back=document.createElement('div');back.className='newagent-back';
-  back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('New agent','סוכן חדש')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div><fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
+  back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('Open new','פתיחה חדשה')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div>${openKindsHtml(chromeLocale==='he')}<fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
   const form=back.querySelector('form'),picker=form.querySelector('select'),task=form.querySelector('textarea'),go=form.querySelector('.go'),err=form.querySelector('.err'),providers=form.querySelector('.providers');
   const paintPicker=mountProjectPicker(picker,{ui});
   let catalog=null,starting=false,unconfirmed=false,useLegacyProject=false,attemptId=null;
+  // Q.51 H / Q.53: three rows under the project, one tap each. A bot opens the new-bot sheet; a terminal starts now.
+  const markKinds=wireOpenKinds(form,kind=>{
+    err.textContent='';
+    if(kind==='bot'){close();fleetAct('bots','.new-bot');return;}
+    const chosen=form.querySelector('[name=provider]:checked');
+    if(kind==='terminal'){
+      const shell=form.querySelector('[name=provider][value=shell]');
+      if(!picker.value){form.dataset.kind='';err.textContent=ui('Pick a project first.','בחרו קודם פרויקט.');picker.focus();return;}
+      if(!shell){form.dataset.kind='';err.textContent=ui('This computer cannot open a plain terminal yet.','המחשב עוד לא יכול לפתוח טרמינל רגיל.');return;}
+      shell.checked=true;task.value='';sync();if(!go.disabled)form.requestSubmit();return;
+    }
+    if(!chosen || chosen.value==='shell'){const first=form.querySelector('[name=provider]:not([value=shell])');if(first)first.checked=true;}
+    sync();task.focus();
+  });
   const recheck=document.createElement('button');
   recheck.type='button';recheck.className='cancel launch-recheck';recheck.hidden=true;
   recheck.textContent=ui('Check this attempt','בדיקת ניסיון הפתיחה');
@@ -2715,7 +2731,8 @@ document.addEventListener('click',async e=>{
   const paintCatalog=()=>{
     picker.replaceChildren(new Option(ui('Choose a project','בחירת פרויקט'),''),...catalog.projects.map(project=>new Option(project.name,project.id)));
     picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;paintPicker();
-    for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.id==='shell'?ui('Terminal','טרמינל'):provider.name));providers.append(label);}
+    for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.id==='shell'?ui('Terminal','טרמינל'):provider.name));label.hidden=!['claude','codex'].includes(provider.id) && catalog.providers.some(p=>['claude','codex'].includes(p.id));providers.append(label);}
+    markKinds({terminal:canOpenTerminal(catalog.providers)});
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
   };
