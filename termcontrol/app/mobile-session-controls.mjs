@@ -16,7 +16,7 @@ export const commandDraft=(pane,command)=>{
 export function mountMobileSessionControls({header,main,ui,current,closeSession,stageCommand,stopSession,detailNodes=[]}) {
  header.querySelector('.mobile-session-controls')?.remove();
  document.querySelector('#mobile-session-sheet')?.remove();
- const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';const label=ui('Session controls','שליטה בסשן');button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');header.append(button);
+ const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';const label=ui('More','עוד');button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');header.append(button);
  let restoreDetails=()=>{},dispose=()=>{};
  const takeDetails=holder=>{
   const places=detailNodes.filter(node=>node?.parentNode).map(node=>{const marker=document.createComment('session-detail');node.before(marker);holder.append(node);return [node,marker]});
@@ -28,7 +28,7 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
   const pin=opening.id;
   const now=()=>{const value=current();return value?.id===pin?value:null};
   const dialog=el('dialog');dialog.id='mobile-session-sheet';dialog.dir=document.documentElement.dir==='rtl'?'rtl':'ltr';dialog.setAttribute('aria-labelledby','mobile-session-title');
-  document.body.append(dialog);const initial=ui('Session controls','שליטה בסשן');
+  document.body.append(dialog);const initial=ui('More','עוד');
   const openControl=()=>button;
   let returnFocus=openControl,scroll=false;
   const onViewport=()=>dismiss();
@@ -52,7 +52,7 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
    if(dialog.open)heading.focus({preventScroll:true});
   };
   const caption=text=>{const p=el('p',text);p.className='mobile-session-note';return p};
-  const prev=()=>action(ui('Back to session controls','חזרה לשליטה בסשן'),menu);
+  const prev=()=>action(ui('Back','חזרה'),menu);
   const pinnedAction=fn=>()=>{const pane=now();if(!pane)return dismiss();fn(pane)};
   const form=(title,label,commit,note,submit)=>{
    const wrap=el('form'),l=el('label',label),field=el('input');field.required=true;field.maxLength=240;field.dir='auto';l.append(field);
