@@ -46,6 +46,8 @@ await ctx.route('**/*', async (route) => {
       const card = startupCard(data.pane, data.ask.screen);
       if (card) data.ask = { ...card, screen: data.ask.screen, customAnswerSupported: false };
     }
+    // FAKE_BANG=1 pictures a "!" command recorded the way Claude Code writes it (input and output in one turn).
+    if (process.env.FAKE_BANG && Array.isArray(data?.events)) data.events.push({ kind: 'user', at: new Date().toISOString(), text: '<bash-input>git status --short</bash-input><bash-stdout> M termcontrol/app/index.html\n M termcontrol/bridge/send.mjs\n?? termcontrol/app/bang-command.mjs</bash-stdout><bash-stderr></bash-stderr>' });
     if (process.env.FAKE_READ && fakeSent && Array.isArray(data?.events)) data.events.push({ kind: 'user', text: fakeSent.text, at: new Date(fakeSent.at + 500).toISOString() });
     return route.fulfill({ response: live, body: JSON.stringify(data) });
   }

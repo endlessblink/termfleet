@@ -69,6 +69,9 @@ export function splitPictures(body, exists = (p) => { try { return fs.statSync(p
   return pictures.length ? { pictures, words: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim() } : { pictures, words: String(body) };
 }
 
+/** Q.51 G: one line that starts with "!" and a command. */
+export const isBangLine = (text) => /^!\s*[^\s!]/.test(String(text)) && !/[\r\n]/.test(String(text));
+
 export async function sendToPane(pane, text, { force = false } = {}) {
   const body = String(text ?? '');
   if (!body.trim()) return { error: 'Nothing to send.', notSent: true };
@@ -146,7 +149,13 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     // Text first, then Enter as its own write: agent TUIs redraw between
     // keystrokes, and a newline arriving inside the same chunk as the text is
     // routinely swallowed. The pause gives the prompt time to settle.
-    await writeInput(wire);
+    // Q.51 G: "!command" in an agent chat runs in the agent's own shell mode. Claude Code switches into it only on a
+    // typed "!" at an empty prompt, so the "!" goes alone first; Codex reads the same "!" line on submit.
+    if (agentQueues && isBangLine(wire)) {
+      await writeInput('!');
+      await new Promise((r) => setTimeout(r, 150));
+      await writeInput(wire.replace(/^!\s*/, ''));
+    } else await writeInput(wire);
     await new Promise((r) => setTimeout(r, 120));
     await writeInput('\r');
 

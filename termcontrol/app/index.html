@@ -2326,6 +2326,7 @@ import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/a
 import { localAsk } from '/app/ask-words.mjs';
 import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
 import { isPlainShell, shellStateWords, terminalViewHtml, termKeysHtml } from '/app/terminal-view.mjs';
+import { shellTurns } from '/app/bang-command.mjs';
 const sentWords=entry=>sentLine(entry,chromeLocale==='he');
 // Q.51 E: his pending message in an agent chat: נשלח, then after ~30 s unread, a plain line and לשלוח שוב.
 const pendingMessageHtml=(entry,provider)=>{const st=pendingStatus(entry,{he:chromeLocale==='he',provider});return messageHtml('user',entry.text,'you',st.text,' mine pendingmsg','','',{resendId:st.resend?String(entry.id||entry.at||''):''});};
@@ -6608,7 +6609,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
       ? `<div class="start">${ui('Start of this conversation','תחילת השיחה')}</div>`
       : `<button type="button" class="earlier">${ui('Show earlier messages','הצגת הודעות קודמות')}</button>`;
 
-    const visibleEvents = d.events;
+    // Q.51 G: a "!" command and its output read as his "!command" and one code block, not raw tags.
+    const visibleEvents = shellTurns(d.events,chromeLocale==='he');
     // Approval answers are local chat events, but they still belong at their
     // real time in the conversation. Appending them after every transcript
     // event makes an old answer cover newer agent replies and looks frozen.
