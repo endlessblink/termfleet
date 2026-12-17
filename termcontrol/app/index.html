@@ -2322,8 +2322,11 @@ import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-w
 import { clearScreenRowHtml, visibleAfterClear, clearedLineHtml, clearScreenCss, setScreenCleared, wireShowAgain } from '/app/clear-screen.mjs';
 import { waitingMatters, timelineHidden, restLineHtml, sheetHtml, goOption, helperName, waitingHomeCss } from '/app/waiting-matters.mjs';
 import { activityWords, systemLine, staleFailure, askTrace, heldTrace } from '/app/system-words.mjs';
-import { localAsk, sentLine } from '/app/ask-words.mjs';
+import { localAsk } from '/app/ask-words.mjs';
+import { sentLine, pendingStatus, readLine, lastReadIndex } from '/app/message-status.mjs';
 const sentWords=entry=>sentLine(entry,chromeLocale==='he');
+// Q.51 E: his pending message in an agent chat: נשלח, then after ~30 s unread, a plain line and לשלוח שוב.
+const pendingMessageHtml=(entry,provider)=>{const st=pendingStatus(entry,{he:chromeLocale==='he',provider});return messageHtml('user',entry.text,'you',st.text,' mine pendingmsg','','',{resendId:st.resend?String(entry.id||entry.at||''):''});};
 import { mirrorCardStyles } from '/app/sheet-card-styles.mjs';
 addEventListener('load',()=>mirrorCardStyles());   // S2.161 A: a card in the waiting sheet looks exactly as in the conversation
 {const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
@@ -3385,7 +3388,7 @@ function messageHtml(kind, text, who, when='', extra='', delivery='', details=''
   const awaiting=delivery===ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.');
   return `<article class="msg ${kind}${extra}" aria-label="${esc(who)}"${when&&!extra.includes('pendingmsg')?` title="${esc(when)}"`:''}${reply.mid?` data-mid="${esc(reply.mid)}"`:''}>
     ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source).replace(/\r/g,'&#13;')}">${report?reportHtml(report,{esc,inline:inlineRich,link:linkHtml}):richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}${reply.seen==='answered'?`<span class="bot-answered-time" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</time>`:''}
-    ${extra.includes('pendingmsg') && when?`<div class="pending-delivery" role="status" dir="auto">${esc(when)}</div>`:''}
+    ${(extra.includes('pendingmsg') && when) || reply.status?`<div class="pending-delivery${reply.resendId?' unread':''}" role="status" dir="${chromeLocale==='he'?'rtl':'auto'}">${esc(reply.status || when)}${reply.resendId?`<button type="button" class="resend-message" data-resend="${esc(reply.resendId)}">${ui('Send again','לשלוח שוב')}</button>`:''}</div>`:''}
     ${delivery?`<details class="delivery-details" data-detail-key="delivery:${esc(source)}"><summary dir="auto">${esc(confirmed?ui('Confirmed by the agent','אושר אצל הסוכן'):awaiting?ui('Awaiting agent confirmation','ממתין לאישור הסוכן'):delivery)}</summary><p dir="auto">${esc(delivery)}</p></details>`:''}
     <details class="message-menu" data-detail-key="message:${esc(kind+':'+source)}"><summary aria-label="${ui('Message actions and source details','פעולות ופרטי מקור ההודעה')}" title="${ui('Message menu','תפריט ההודעה')}">⋯</summary><div class="message-menu-panel">
       ${kind!=='user' || reply.mid?`<button type="button" class="reply-message"><span class="menu-ic" aria-hidden="true">↩</span>${ui('Reply','תגובה')}</button>`:''}
@@ -6411,8 +6414,20 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
     saveChatView?.();
   };
   main.addEventListener('scroll', onScroll, { passive: true });
+  // Q.51 E: "לשלוח שוב" sends the same words again through the composer's own send, and the old copy goes.
+  const onResend=event=>{
+    const button=event.target.closest?.('.resend-message');if(!button || mine!==view)return;
+    const entry=sentQueue.find(item=>String(item.id||item.at||'')===button.dataset.resend);
+    const composer=document.querySelector('.composer[data-recipient="'+CSS.escape(id)+'"]');
+    if(!entry || !composer?.resend)return;
+    if(!composer.resend(entry.text))return;
+    button.disabled=true;
+    sentQueue=sentQueue.filter(item=>item!==entry);remembered.sentQueue=sentQueue;lastSignature='';
+  };
+  main.addEventListener('click', onResend);
   releaseChatScroll?.();
   releaseChatScroll = () => {
+    main.removeEventListener('click', onResend);
     main.removeEventListener('scroll', onScroll);
     releaseChatScroll = null;
   };
@@ -6589,12 +6604,14 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
       return aTime - bTime || a.order - b.order;
     });
     const context=technicalTask(d.pane.task)?`<details class="message-details technical-context" data-detail-key="startup:${esc(d.pane.task)}"><summary>${ui('Details: startup context','פרטים: הנחיית פתיחה')}</summary><pre>${esc(d.pane.task)}</pre></details>`:'';
+    const readEvent=unconfirmedSent(sentQueue,visibleEvents).length?null:displayEvents[lastReadIndex(displayEvents)];
     const html = context + older + conversationHtml(displayEvents,(e) => {
       const when = e.at ? ago(new Date(e.at).getTime()) : '';
+      if(readEvent && e===readEvent)return messageHtml(e.kind,e.text,ui('You','אתה'),when,'','',e.details,{status:readLine(d.pane.provider,chromeLocale==='he')})+(e.media?botMediaHtml(e.media):'');
       const delivery=e.localApproval?(e.delivery==='agent'?ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.'):e.delivery==='declined'?ui('The request was declined on the terminal. This answer was not confirmed.','הבקשה נדחתה במסוף. התשובה הזו לא אושרה.'):ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.')):'';
       return messageHtml(e.kind,e.text,e.localApproval?ui('Your answer','התשובה שלך'):e.kind==='user'?ui('You','אתה'):e.kind==='notice'?ui('Status','עדכון'):projectLabel(d.pane.project),when,e.localApproval?' mine approvalmsg':'',delivery,e.details)+(e.media?botMediaHtml(e.media):'');
     })
-      + unconfirmedSent(sentQueue,visibleEvents).map(entry=>messageHtml('user',entry.text,'you',sentWords(entry),' mine pendingmsg')).join('')
+      + unconfirmedSent(sentQueue,visibleEvents).map(entry=>pendingMessageHtml(entry,d.pane.provider)).join('')
       + (d.producing || ['working','producing'].includes(avatarState(d.pane))
         ? `<div class="busyline" role="status"><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${busyWords(d.pane,visibleEvents)}</span></div>`
         : '');
@@ -7517,6 +7534,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     document.querySelector('.sendstate')?.remove();
     }finally{delete bar.dataset.sending;sync();paintChatNavigation();}
   };
+  bar.resend=text=>{if(bar.dataset.sending || box.value.trim())return false;box.value=text;sync();send();return true;};
 
   // Context views are above the thread; the composer only handles the reply.
   const paintSwitch = () => {

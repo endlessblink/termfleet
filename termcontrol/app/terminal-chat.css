@@ -30,6 +30,11 @@ body.chat:not(.bot-view) main .askbox .opts button>svg{display:none}
 /* Q.51: the one quiet line under his unread message sits on the bubble's side, not across the chat. */
 body.chat:not(.bot-view) #main .msg.user>.pending-delivery{justify-self:stretch;text-align:end;margin-top:6px;font-size:13px;color:var(--muted)}
 body.chat #main .msg.pendingmsg>.msg-time{display:none}
+/* Q.51 E: "not read yet" stays the same quiet line; its one action is a plain accent word on the same line. */
+body.chat:not(.bot-view) #main .bot-feed .msg.user>.pending-delivery{justify-self:start;text-align:start;padding-inline:4px}
+body.chat:not(.bot-view) #main .msg.user>.pending-delivery.unread{display:flex;justify-content:flex-start;align-items:center;gap:14px;flex-wrap:wrap}
+body.chat:not(.bot-view) #main .msg.user>.pending-delivery .resend-message{min-height:44px;margin:-12px 0;padding:0 2px;border:0;background:transparent;color:var(--accent);font:inherit;font-size:13px;cursor:pointer}
+body.chat:not(.bot-view) #main .msg.user>.pending-delivery .resend-message:disabled{color:var(--muted)}
 /* Q.51 (Noam 17 Dec 2026, phone): the gray bars beside and under the card were the card's own scrollbars (it was capped
    at 46vh with overflow:auto and is 8px wider than its box), and the "—" at its corner was the collapse toggle. The card
    now grows with its content inside the scrolling chat, and has no toggle. */

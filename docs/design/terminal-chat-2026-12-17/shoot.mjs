@@ -26,7 +26,12 @@ await ctx.route('**/*', async (route) => {
   const req = route.request(), url = new URL(req.url());
   if (url.origin !== new URL(base).origin) return route.abort();
   // FAKE_SEND=1: a typed message is answered "accepted" here and never leaves this browser, to picture a just-sent message.
-  if (process.env.FAKE_SEND && req.method() === 'POST' && url.pathname === '/api/send' && !/"askId"/.test(req.postData() || '')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, sentAt: Date.now(), delivered: true }) });
+  // FAKE_READ=1 also pictures the agent reading it: later feeds carry that message as his turn in the record.
+  if (process.env.FAKE_SEND && req.method() === 'POST' && url.pathname === '/api/send' && !/"askId"/.test(req.postData() || '')) {
+    const sent = JSON.parse(req.postData() || '{}');
+    if (sent.text) fakeSent = { text: sent.text, at: Date.now() };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, sentAt: Date.now(), submissionStartedAt: Date.now() - 50, delivered: true }) });
+  }
   if (req.method() !== 'GET' && req.method() !== 'HEAD') return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'preview: nothing is sent', notSent: true }) });
   // BEFORE=1 draws with the live release's own files, for the before picture.
   const file = process.env.BEFORE ? null : url.pathname === '/' ?path.join(app, 'index.html') : url.pathname.startsWith('/app/') ? path.join(app, url.pathname.slice(5)) : null;
@@ -41,17 +46,20 @@ await ctx.route('**/*', async (route) => {
       const card = startupCard(data.pane, data.ask.screen);
       if (card) data.ask = { ...card, screen: data.ask.screen, customAnswerSupported: false };
     }
+    if (process.env.FAKE_READ && fakeSent && Array.isArray(data?.events)) data.events.push({ kind: 'user', text: fakeSent.text, at: new Date(fakeSent.at + 500).toISOString() });
     return route.fulfill({ response: live, body: JSON.stringify(data) });
   }
   return route.continue();
 });
+let fakeSent = null;
 const page = await ctx.newPage();
 for (const shot of shots) {
   const [label, where] = shot.split('=');
   await page.goto(`${base}/${where.startsWith('#') ? where : where.replace(/^\//, '')}`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(Number(process.env.WAIT || 3500));
-  if (process.env.STEP) await page.evaluate(process.env.STEP).catch(() => {});
-  await page.waitForTimeout(600);
+  const step = (process.env.SKIP_MS ? `window.__SKIP_MS=${Number(process.env.SKIP_MS)};` : '') + (process.env.STEP_FILE ? fs.readFileSync(process.env.STEP_FILE, 'utf8') : process.env.STEP || '');
+  if (step) await page.evaluate(step).catch(() => {});
+  await page.waitForTimeout(Number(process.env.AFTER || 600));
   const file = path.join(out, `${label}.png`);
   await page.screenshot({ path: file });
   if (process.env.BOXES) fs.writeFileSync(path.join(out, `${label}-boxes.json`), (await page.evaluate(`(${fs.readFileSync(process.env.BOXES, 'utf8').replace(/^\/\/.*$/gm, '')})()`)).join('\n'));
