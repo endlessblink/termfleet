@@ -41,7 +41,7 @@ test('a plain terminal can be opened in a project from the phone, with or withou
   } finally { bridge.kill(); await new Promise((r) => bridge.once('exit', r)); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('the New agent sheet offers טרמינל and lets it start with nothing typed (approved design, Noam 12 Dec 2026)', { timeout: 90000 }, async () => {
+test('the open-new sheet offers טרמינל and starts it with nothing typed (Noam 12 Dec 2026; three rows per Q.53, 17 Dec)', { timeout: 90000 }, async () => {
   const { chromium } = await import('playwright'); const http = await import('node:http');
   const app = path.resolve(import.meta.dirname, '../app') + '/';
   const server = http.createServer((q, r) => { const p = new URL(q.url, 'http://f').pathname, f = path.resolve(app, p === '/' ? 'index.html' : p.replace(/^\/app\//, '').replace(/^\//, '')); if (!f.startsWith(app) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.setHeader('content-type', ({ '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' })[path.extname(f)] || 'text/javascript'); r.end(fs.readFileSync(f)); });
@@ -50,18 +50,21 @@ test('the New agent sheet offers טרמינל and lets it start with nothing typ
   try {
     const page = await browser.newPage({ viewport: { width: 412, height: 860 }, locale: 'he-IL', serviceWorkers: 'block' });
     await page.addInitScript(() => { localStorage.setItem('termcontrol-fleet-tab', 'terminals'); localStorage.setItem('termcontrol-language', 'he'); });
+    const spawned = [];
     await page.route('**/*', (route) => { const u = new URL(route.request().url()); if (u.origin !== base) return route.abort(); if (!u.pathname.startsWith('/api/')) return route.continue();
       if (u.pathname === '/api/projects') return route.fulfill({ json: { ready: true, capabilityVersion: 2, projects: [{ id: 'p1', name: 'paper', cwd: '/x/paper' }], providers: [{ id: 'claude', name: 'Claude' }, { id: 'codex', name: 'Codex' }, { id: 'shell', name: 'Terminal' }] } });
+      if (u.pathname === '/api/spawn') { spawned.push(JSON.parse(route.request().postData() || '{}')); return route.fulfill({ json: { ok: true } }); }
       return route.fulfill({ json: { ok: true, bots: [], groups: [], panes: [], rooms: [], items: [], daemon: true } }); });
     await page.goto(base + '/'); await page.locator('.fleet-content.mobile-inbox').waitFor({ timeout: 20000 });
     await page.locator('.addagent,[data-managed-terminal-entry]').first().click();
-    const form = page.locator('form.newagent'); await form.locator('.providers label').nth(2).waitFor();
+    const form = page.locator('form.newagent'); await form.locator('.open-kind[data-kind="terminal"]').waitFor();
     await form.locator('select').selectOption('p1');
-    assert.equal(await form.locator('.go').isDisabled(), true, 'an agent with no task cannot start');
-    const terminal = form.locator('.providers label', { hasText: 'טרמינל' });
-    assert.equal(await terminal.count(), 1, 'the choice reads טרמינל');
+    const terminal = form.locator('.open-kind[data-kind="terminal"]');
+    assert.match(await terminal.innerText(), /טרמינל/, 'the row reads טרמינל');
     await terminal.click();
-    assert.equal(await form.locator('textarea').getAttribute('placeholder'), 'פקודה ראשונה (לא חובה)');
-    assert.equal(await form.locator('.go').isDisabled(), false, 'a terminal starts with nothing typed');
+    await page.waitForFunction(() => true);
+    for (let n = 0; n < 50 && !spawned.length; n++) await page.waitForTimeout(100);
+    assert.equal(spawned.length, 1, 'one tap starts the terminal, with nothing typed');
+    assert.equal(spawned[0].provider, 'shell');
   } finally { await browser.close(); server.close(); }
 });
