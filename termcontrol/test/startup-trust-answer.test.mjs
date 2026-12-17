@@ -9,7 +9,8 @@ import net from 'node:net';
 import { once } from 'node:events';
 import { startupCard } from '../bridge/asks.mjs';
 
-const plain = fs.readFileSync(new URL('./fixtures/claude-trust-plain.screen.txt', import.meta.url), 'utf8');
+// The live watchpost-7 trust screen as the bridge rendered it (kept inline so the proof also runs on the old version).
+const plain = "\n───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n Accessing workspace:\n\n /media/endlessblink/data/ci-work/merge-guard/endlessblink__watchpost/revive/watchpost-7-20261216-2157\n\n Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from\n your team). If not, take a moment to review what's in this folder first.\n\n Claude Code'll be able to read, edit, and execute files here.\n\n Security guide\n\n ❯ No, exit\n   Yes, I trust this folder\n\n Enter to confirm · Esc to cancel";
 const cursorOnYes = plain.replace(/^(\s*)❯ No, exit$/m, '$1  No, exit').replace(/^(\s*)  Yes, I trust this folder$/m, '$1❯ Yes, I trust this folder');
 
 test('"Yes, I trust this folder" reaches Claude even when the terminal service misreads its trust screen', async (t) => {
