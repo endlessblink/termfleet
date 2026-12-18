@@ -113,9 +113,18 @@ test('the list stays as it was while the terminals cannot be seen, then follows 
   assert.deepEqual(back, [], 'once the terminals are seen again an answered item drops');
 });
 
-test('the phone keeps the list last seen when one read of it fails', () => {
+test('the phone keeps the list last seen when one read of it fails', async t => {
+  const { fleetReads } = await import('../app/fleet-reads.mjs');
+  const original = global.fetch;
+  t.after(() => { global.fetch = original; });
+  const previous = { waiting: { items: [{key: 'pending'}] } };
+  global.fetch = async route => route === '/api/waiting' ? {ok:false,status:503} :
+    {ok:true,json:async()=>({panes:[],bots:[]})};
+  const next = await fleetReads({previous, botsTab:()=>false});
+  assert.deepEqual(next.waiting.items, [{key:'pending'}]);
   const page = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.match(page, /const waitingData=\(await waitingRequest\) \|\| lastFleetData\?\.waiting \|\| null/);
+  assert.match(page, /await fleetReads\(/);
+  assert.match(page, /waiting:waitingData/);
   const server = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
   assert.match(server, /collectWaiting\(\{ panes, bots: bots\.list\(\), asksOf, daemon, previous: waitingNow \}\)/);
   assert.match(server, /!waitingLooked \? await refreshWaiting\(\)/, 'a fresh bridge looks before saying nothing waits');

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-07T01:17:21.675Z",
+  "updatedAt": "2026-12-18T17:29:05.397Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23536,6 +23536,248 @@
           "from": "fixing",
           "to": "verifying",
           "note": "fix on claude/drive-freeze-s2-164; proof test passes; full suite no new failures vs 01bb4d50c; usable C21 own rules pass 3/3. Not shipped."
+        }
+      ]
+    },
+    {
+      "id": "TF-266",
+      "title": "Failed outgoing text disappears after a reload",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A send rejected before storage leaves neither visible text nor a recoverable composer after reload.",
+      "rootCause": "",
+      "guard": "npm run check:journeys (reload)",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-18T17:00:55.607Z",
+          "note": "Synthetic 503 lost text at 390 and 1440 on cf490e818 and installed b07e29c401 assets. Candidate and isolated overlay retain text, same retry ID, one simulated save and later draft at both widths. Plain messages within one tab only."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Keep failed text scoped to the conversation and preserve retry identity.",
+      "history": [
+        {
+          "at": "2026-12-18T16:15:11.610Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-18T16:15:11.648Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Synthetic 503 in reload at 390 and 1440 on f122cdfd8 and separately against installed UI assets b07e29c401. No real account or provider involved."
+        },
+        {
+          "at": "2026-12-18T16:50:44.655Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.692Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.729Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.767Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T17:00:55.485Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source candidate only. Check combined installed assets, visible controls, delivery and authenticated real use before resolution."
+        },
+        {
+          "at": "2026-12-18T17:00:55.607Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Synthetic 503 lost text at 390 and 1440 on cf490e818 and installed b07e29c401 assets. Candidate and isolated overlay retain text, same retry ID, one simulated save and later draft at both widths. Plain messages within one tab only."
+        }
+      ]
+    },
+    {
+      "id": "TF-267",
+      "title": "Rejected Stop leaves no clear recovery",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After a rejected Stop, the active control does not return to a usable state with clear feedback within five seconds.",
+      "rootCause": "",
+      "guard": "npm run check:journeys (stop-error)",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-18T17:00:55.645Z",
+          "note": "Stop rejection was silent on cf490e818 and b07e29c401 assets at both widths. Candidate and isolated overlay expose warning and permit manual second attempt at both sizes. Confirm real service separately."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Show rejection and allow recovery without assuming the job stopped.",
+      "history": [
+        {
+          "at": "2026-12-18T16:15:11.685Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-18T16:15:11.723Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Synthetic 503 in stop-error at 390 and 1440 on f122cdfd8 and separately against installed UI assets b07e29c401. No real account or provider involved."
+        },
+        {
+          "at": "2026-12-18T16:50:44.807Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.847Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.886Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.922Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T17:00:55.523Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source candidate only. Check combined installed assets, visible controls, delivery and authenticated real use before resolution."
+        },
+        {
+          "at": "2026-12-18T17:00:55.645Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Stop rejection was silent on cf490e818 and b07e29c401 assets at both widths. Candidate and isolated overlay expose warning and permit manual second attempt at both sizes. Confirm real service separately."
+        }
+      ]
+    },
+    {
+      "id": "TF-268",
+      "title": "Bot list failure looks like an empty account",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A rejected list fetch and a successful empty list show identical visible text.",
+      "rootCause": "Initial list rendering depended on terminal inventory and auxiliary reads. A broken record could abort enumeration. Initial pageshow could duplicate the startup read.",
+      "guard": "npm run check:journeys (list-error)",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-18T17:29:05.357Z",
+          "note": "At 5a0037d45 the expanded journey suite passed 32/44. Isolated candidate passed 44/44, including automatic recovery, access denial and manual fallback. A damaged neighbor threw on b07e29c401 and passes here. Private bridge 6/6. No live proof."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reconcile installed source, run full gates and verify authenticated list, chat and recovery on the promoted version.",
+      "history": [
+        {
+          "at": "2026-12-18T16:15:11.759Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-18T16:15:11.801Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Synthetic 503 in list-error at 390 and 1440 on f122cdfd8 and separately against installed UI assets b07e29c401. No real account or provider involved."
+        },
+        {
+          "at": "2026-12-18T16:50:44.959Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:44.997Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:45.040Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T16:50:45.077Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Paired 390 and 1440 fault checks failed at cf490e818. Existing healthy controls passed."
+        },
+        {
+          "at": "2026-12-18T17:00:55.562Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source candidate only. Check combined installed assets, visible controls, delivery and authenticated real use before resolution."
+        },
+        {
+          "at": "2026-12-18T17:00:55.684Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "On cf490e818 and installed b07e29c401 assets, outage and empty list looked alike. Source candidate distinguishes them and recovers on refresh. Stronger in-place retry check remains unmet on both screen sizes."
+        },
+        {
+          "at": "2026-12-18T17:22:35.236Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "fixing",
+          "note": "R-101162/3/4/6: prevent avoidable failures first. In baseline runs healthy bots blocked on failed/slow terminal reads and slow extras. Four list requests on access denial. Retry only as a fallback."
+        },
+        {
+          "at": "2026-12-18T17:29:05.358Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "At 5a0037d45 the expanded journey suite passed 32/44. Isolated candidate passed 44/44, including automatic recovery, access denial and manual fallback. A damaged neighbor threw on b07e29c401 and passes here. Private bridge 6/6. No live proof."
+        },
+        {
+          "at": "2026-12-18T17:29:05.397Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Reconcile newer installed sources before release. Require full checks, authenticated visual readback and equal real-chat windows."
         }
       ]
     }

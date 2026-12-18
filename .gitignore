@@ -38,3 +38,5 @@ agent-fleet.log
 
 # Local agent activity history (SQLite database and WAL files).
 /termcontrol/data/
+
+/journey-results/

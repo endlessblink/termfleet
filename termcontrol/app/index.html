@@ -12,6 +12,11 @@
 <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="TermFleet">
 <style>
+  @font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url("/app/watchpost/rubik-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+  @font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url("/app/watchpost/rubik-hebrew-400-normal.woff2") format("woff2");unicode-range:U+0590-05FF,U+FB1D-FB4F}
+  @font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url("/app/watchpost/rubik-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+  @font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url("/app/watchpost/rubik-hebrew-500-normal.woff2") format("woff2");unicode-range:U+0590-05FF,U+FB1D-FB4F}
+  pre,code,kbd,samp{font-family:var(--ui)}
   :root{
     color-scheme:dark;
     --bg:#141413; --surface:#1c1c1a; --surface-2:#232320; --line:#2f2f2b;
@@ -19,7 +24,7 @@
     --accent:#d97757; --waiting:#e0a458; --working:#7aa2a0; --idle:#63625d;
     --btn-primary-bg:#1a1917; --btn-primary-bg-hover:#261d19; --btn-primary-border:rgba(232,162,131,0.52); --btn-primary-fg:#f0b49a;
     --radius:14px;
-    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --mono:var(--ui);
     --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -989,7 +994,7 @@ body main .message-menu-panel .copy-status{margin:0 12px;font-size:13px;color:va
 /* The bots' list card ([checklist]): rows to tick or tap, a note per row, one Send. */
 .bot-list{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;margin:8px 4px;display:grid;gap:8px;min-width:0}.bot-list-head{display:flex;align-items:flex-start;gap:8px}.bot-list-head>p{flex:1;margin:0;line-height:1.5;font-weight:500;white-space:pre-line;min-width:0}.bot-list-all{flex:none;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;min-height:32px;padding:0 4px;cursor:pointer}.bot-list ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.bot-list li{border:1px solid transparent;border-radius:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:4px;padding:0 2px 0 0}.bot-list li.on{background:var(--surface-2,rgba(127,127,127,.12));border-color:var(--line)}.bot-list label{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px;cursor:pointer;min-width:0}.bot-list input[type=checkbox]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}.bot-list-text{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;text-align:start}.bot-list-text b{font-weight:500}.bot-list-text small{color:var(--muted);font-size:13px;line-height:1.4}.bot-list-notebtn{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;min-height:44px;min-width:44px;padding:0 8px;border-radius:10px;cursor:pointer}.bot-list-notebtn[aria-expanded=true],.bot-list-notebtn.has{color:var(--accent)}.bot-list li input.bot-list-note{grid-column:1/-1;margin:0 8px 8px 40px;width:auto;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:none;color:inherit;font:inherit;font-size:16px;unicode-bidi:plaintext}.bot-list li input.bot-list-note[hidden]{display:none}.bot-list li .bot-list-mynote{grid-column:1/-1;margin:-6px 8px 8px 40px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.bot-list textarea{width:100%;box-sizing:border-box;min-height:44px;max-height:160px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;font-size:16px;line-height:1.5;unicode-bidi:plaintext}.bot-list-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.bot-list-count{color:var(--muted);font-size:13px}.bot-list-send{min-height:44px;padding:0 18px;border:1px solid var(--btn-primary-border);border-radius:22px;background:var(--btn-primary-bg);color:var(--btn-primary-fg);font:inherit;cursor:pointer}.bot-list-send:disabled{opacity:.5;cursor:default}.bot-list.sent{opacity:.8}.bot-list.sent label{cursor:default}.bot-list-done{color:var(--muted);font-size:13px;margin:0}
 .brain-pick{border:0;padding:0;margin:8px 0 20px;min-width:0}.brain-pick legend{font-size:14px;color:var(--muted);margin-bottom:10px;padding:0}.brain-cards{display:grid;grid-template-columns:1fr;gap:8px}.brain-card{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;cursor:pointer;min-height:52px}.brain-text{flex-direction:row!important;align-items:baseline;gap:8px;flex-wrap:wrap}.brain-card input,.backup-pill input{position:absolute;opacity:0;pointer-events:none}.brain-card:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.brain-card:has(input:focus-visible),.backup-pill:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.brain-mark{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:17px;background:var(--surface-2);color:var(--text)}.brain-claude{color:#d97757}.brain-codex{color:var(--text)}.brain-text{display:flex;flex-direction:column;min-width:0}.brain-text b{font-weight:500;font-size:15px}.brain-text small{color:var(--muted);font-size:12px}.backup-pills{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto}.backup-pill span{white-space:nowrap}.backup-pill{position:relative;cursor:pointer}.backup-pill span{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:12px;font-size:14px}.backup-pill:has(input:checked) span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.backup-pill.off{opacity:.35;cursor:not-allowed}
-.new-room{align-self:flex-start;margin:4px 8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.new-room,[data-retry-bots]{align-self:flex-start;margin:4px 8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .room-busy{display:inline-flex;gap:3px;align-items:center;margin-inline-start:6px}
 .room-busy i{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:busy-fade 1.4s infinite}
 .room-busy i:nth-child(2){animation-delay:.2s}.room-busy i:nth-child(3){animation-delay:.4s}
@@ -2298,6 +2303,8 @@ import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-sess
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
 import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
+import { fleetReads, readBots } from '/app/fleet-reads.mjs';
+import { pendingText, stopAction } from '/app/bot-recovery.mjs';
 import { botAttention, botDiagnostics } from '/app/bot-attention.mjs';
 import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs'; import { progressView } from '/app/work-panel.mjs';
@@ -2396,7 +2403,7 @@ let botOrder=[],openBotId=null,fleetLanding=null;
 function freezeBotOrder(id){
   const rows=[...document.querySelectorAll('.fleet-content .bots-list .bot-row[data-bot]')];
   if(rows.length){botOrder=rows.map(el=>({id:el.dataset.bot,name:el.querySelector('.room-name')?.textContent || '',kind:'bot'}));if(botOrder.some(b=>b.id===id))return;}
-  botOrder=[];fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(d=>{if(openBotId===id && !botOrder.length)botOrder=(d.bots || []).filter(b=>!b.hidden).map(b=>({id:b.id,name:b.name,kind:'bot',trial:b.trial || undefined}));}).catch(()=>{});
+  botOrder=[];readBots().then(({data:d})=>{if(d?.bots && openBotId===id && !botOrder.length)botOrder=(d.bots || []).filter(b=>!b.hidden).map(b=>({id:b.id,name:b.name,kind:'bot',trial:b.trial || undefined}));}).catch(()=>{});
 }
 function chatNeighbor(step){
   if(otherView==='bot'){const at=botOrder.findIndex(b=>b.id===openBotId);return at<0?null:botOrder[at+step]||null;}
@@ -2625,7 +2632,7 @@ function openSessionEvents(){
 }
 openSessionEvents();
 const refreshFleet=()=>{if(document.visibilityState!=='hidden')liveRefresh();};
-window.addEventListener('online',refreshFleet);window.addEventListener('pageshow',refreshFleet);document.addEventListener('visibilitychange',refreshFleet);
+window.addEventListener('online',refreshFleet);window.addEventListener('pageshow',event=>{if(event.persisted)refreshFleet();});document.addEventListener('visibilitychange',refreshFleet);
 const recordVisit=id=>fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane:id}),signal:AbortSignal.timeout(6000)}).then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error);visitNotice=null;return result;}).catch(()=>{visitNotice=id;const status=document.getElementById('chat-status');if(status && location.hash==='#'+id)status.textContent=ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.');});
 const projectLabel=name=>name==='freelance-desk'?'Freelance Desk':String(name || 'Agent');
 const icons={stop:'M7 7h10v10H7z',person:'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 21c1.4-3.8 4.3-5.8 7.5-5.8s6.1 2 7.5 5.8',back:'M15 5l-7 7 7 7',copy:'M9 7h10v14H9z M5 17V3h10',mic:'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z M5 11a7 7 0 0014 0 M12 18v3',attach:'M8 12l6-6a4 4 0 015 5l-9 9a6 6 0 01-8-8l10-10',paste:'M9 4h6v3H9z M7 5.5H5.5v15h13v-15H17 M9 12h6 M9 16h4',terminal:'M5 7l5 5-5 5 M13 17h6',send:'M12 19V5 M5 12l7-7 7 7',sun:'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6L7 7 M17 17l1.4 1.4 M5.6 18.4L7 17 M17 7l1.4-1.4 M16 12a4 4 0 11-8 0 4 4 0 018 0',search:'M10 18a8 8 0 110-16 8 8 0 010 16z M16 16l6 6',clock:'M12 21a9 9 0 110-18 9 9 0 010 18z M12 7v5l3 2',speaker:'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',fix:'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'};
@@ -3657,7 +3664,7 @@ function restoreFleetReturn(keep = false) {
 
 function failedRead(response, route) {
   const error=new Error('TermControl view could not be loaded.');
-  error.readStatus=response.status;
+  error.readStatus=response.redirected?401:response.status;
   error.readRoute=route;
   error.readRay=(response.headers.get('cf-ray') || '').slice(0,80);
   return error;
@@ -3844,38 +3851,36 @@ async function fleet(background=false,{fromCache=false}={}) {
   chatStatus.innerHTML = '';routinesLine.innerHTML = '';
   if(cached)restoreFleetReturn(true);
   }
-  let r;
-  const kept=fromCache?lastFleetData:null;
-  const homeRows=homeRowsNow(liveRefresh);
-  const roomsRequest=kept?Promise.resolve(kept.rooms):fetch('/api/rooms',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
-  const botsRequest=kept?Promise.resolve(kept.bots):fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
-  const waitingRequest=kept?Promise.resolve(kept.waiting):fetch('/api/waiting',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
-  const foldersRequest=kept?Promise.resolve(kept.folders):fetch('/api/list-folders',{signal:AbortSignal.timeout(8000)}).then(response=>response.ok?response.json():null).catch(()=>null);
-  try {
-    if(kept)r=kept.r;else{
-    const resp = await fetch('/api/panes', { signal: AbortSignal.timeout(12000) });
-    if (!resp.ok) throw failedRead(resp,'/api/panes');
-    r = await resp.json();
+  const current=()=>mine===view && request===fleetRequest;
+  const onError=error=>{
+    if(!current())return;
+    if([401,403].includes(error.readStatus)){
+      lastFleetData=null;
+      sideContent.replaceChildren();
     }
-  } catch (e) {
-    if (mine !== view || request !== fleetRequest) return;
     if(background){side.querySelector('.side-count').textContent=ui('Offline','מנותק');return;}
-    showReadFailure(e,()=>fleet());
-    return;
-  }
-  if (mine !== view || request !== fleetRequest) return;
+    showReadFailure(error,()=>{if(current())fleet();});
+  };
+  let snapshot;
+  try{
+    snapshot=fromCache?lastFleetData:await fleetReads({
+      previous:lastFleetData, botsTab:n=>fleetTab(n)==='bots', failedRead,
+      onLate:(fresh,error)=>{
+        if(!current())return;
+        if(error)return onError(error);
+        lastFleetData=fresh;
+        fleet(background,{fromCache:true});
+      }
+    });
+  }catch(error){onError(error);return;}
+  if(!current())return;
+  const {r,bots:botsData,rooms:roomsData,waiting:waitingData}=snapshot;
+  const waitingItems=waitingData?.items || [];
   checkVersion(r.version);
   fleetPaneRecords=new Map(r.panes.map(p=>[p.id,p]));
-  // A failed read keeps the lists last seen (like waiting below): an empty list for a moment threw
-  // the phone's scroll to the top (Noam 2026-10-24: "התצוגה קופצת למעלה").
-  const roomsData=(await roomsRequest) || lastFleetData?.rooms || null;
-  const botsData=(await botsRequest) || lastFleetData?.bots || null;
-  // A failed read keeps the list last seen; only the bridge's own answer changes it (TF-099).
-  const waitingData=(await waitingRequest) || lastFleetData?.waiting || null,waitingItems=waitingData?.items || [];
-  if (mine !== view || request !== fleetRequest) return;
-  listFoldersState=foldersShape(await foldersRequest) || lastFleetData?.folders || listFoldersState || emptyFolders;
-  if (mine !== view || request !== fleetRequest) return;
-  if(!kept)lastFleetData={r,rooms:roomsData,bots:botsData,waiting:waitingData,folders:listFoldersState};
+  listFoldersState=foldersShape(snapshot.folders) || listFoldersState || emptyFolders;
+  lastFleetData={...snapshot,folders:listFoldersState};
+  const homeRows=homeRowsNow(()=>{if(current() && !snapshot.pendingParts && lastFleetData)fleet(background,{fromCache:true});});
   const sortBy = localStorage.getItem('termcontrol-sort') || 'map';
   const windowKey = localStorage.getItem('termcontrol-window') || 'all';
   const WINDOWS = { today: 24, '3d': 72, week: 168 };
@@ -4011,6 +4016,11 @@ async function fleet(background=false,{fromCache=false}={}) {
   const newRoomButton=container.querySelector('.new-room:not(.new-bot)');if(newRoomButton)newRoomButton.onclick=()=>newRoom(roomsData?.agents || []);
   container.querySelectorAll('[data-bot]').forEach(el=>{el.onclick=()=>{const fromList=el.matches('.bot-row') && main.contains(el);if(fromList)rememberFleetReturn(el,el.dataset.bot,'bot');history.pushState({bot:el.dataset.bot,openedFromAgents:fromList||undefined},'','#bot:'+el.dataset.bot);openBot(el.dataset.bot,{attention:el.hasAttribute('data-bot-help')});};});
   wireBotSelection(container,botsData);
+  const retryBots=container.querySelector('[data-retry-bots]');
+  if(retryBots)retryBots.onclick=()=>fleet(background);
+  document.querySelector('.blank-pane p').textContent=retryBots && !botsData
+    ?ui('The bot list is unavailable.','רשימת הבוטים אינה זמינה.')
+    :ui('Select an agent to open the conversation.','בחרו סוכן כדי לפתוח את השיחה.');
   const newBotButton=container.querySelector('.new-bot');if(newBotButton)newBotButton.onclick=()=>botDialog(null,botsData);
   // Bot-group rows only: a project group (details[data-group]) holds chats, and a tap on one of them
   // must open that chat, not a bot group (since 2026-10-21 both fired and the chat raced a "not found").
@@ -4570,6 +4580,9 @@ function botFoldersHtml(shown,row,kinds){
   }).join('');
 }
 function botsHomeHtml(data,inbox=null){
+  const retry=message=>`<p class="rooms-empty" role="status">${message}</p><button type="button" data-retry-bots>${ui('Try again','נסו שוב')}</button>`;
+  if(!data)return `<section class="bots-home" data-key="bots-home">${retry(ui('Could not load bots.','לא ניתן לטעון את הבוטים.'))}</section>`;
+  const partial=data.unavailable?.includes('bots')?retry(ui('Some bots could not load.','חלק מהבוטים לא נטענו.')):'';
   const bots=data?.bots || [];
   const kinds=new Map();
   const row=b=>{
@@ -4617,7 +4630,7 @@ function botsHomeHtml(data,inbox=null){
   const hiddenHtml=hidden.length?`<details class="hidden-bots" data-key="hidden-bots"><summary>${ui(`Hidden bots (${hidden.length})`,`בוטים מוסתרים (${hidden.length})`)}</summary>${hidden.map(row).join('')}</details>`:'';
   const removed=data?.archived || [];
   const removedHtml=removed.length?`<details class="removed-bots" data-key="removed-bots"><summary>${ui(`Removed bots (${removed.length})`,`בוטים שהוסרו (${removed.length})`)}</summary>${removed.map(b=>`<div class="removed-bot"><span dir="auto">${esc(b.name)}</span><button type="button" data-restore="${esc(b.id)}" data-name="${esc(b.name)}">${ui('Bring back','החזרה')}</button></div>`).join('')}</details>`:'';
-  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${inbox?'':groupsHtml}${shown.length?`<div class="bots-list">${inbox&&!botSelectionMode?`<section class="mobile-inbox-recent"><h2>${ui('Recent chats','שיחות אחרונות')}</h2>${inbox.recent.filter(b=>!listFoldersState?.botMembers?.[b.id]).map(row).join('')}</section>${mobileFolders}`:botFoldersHtml(shown,row,kinds)}</div>`:intro}${inbox?groupsHtml:''}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
+  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${partial}${bulk}${inbox?'':groupsHtml}${shown.length?`<div class="bots-list">${inbox&&!botSelectionMode?`<section class="mobile-inbox-recent"><h2>${ui('Recent chats','שיחות אחרונות')}</h2>${inbox.recent.filter(b=>!listFoldersState?.botMembers?.[b.id]).map(row).join('')}</section>${mobileFolders}`:botFoldersHtml(shown,row,kinds)}</div>`:intro}${inbox?groupsHtml:''}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
 }
 // Bots first once there is a bot; until then the terminals (an empty Bots tab is still one tap away).
 // "How your agents are doing" (TF-096 goal item 5): three daily counts from the
@@ -4666,7 +4679,10 @@ function fleetTab(botCount=0){let picked=pickedFleetTab;if(!picked)try{picked=lo
 
 // Which models each plan offers (for the settings dialog and the bot header).
 let botModels=null;
-const loadBotModels=async()=>{if(botModels)return botModels;try{const r=await fetch('/api/bots',{signal:AbortSignal.timeout(8000)});botModels=(await r.json()).models || {};}catch{botModels=null;}return botModels;};
+const loadBotModels=async()=>{
+  if(!botModels)botModels=lastFleetData?.bots?.models || (await readBots()).data?.models || null;
+  return botModels || {};
+};
 function botDialog(existing,data,{only=null}={}){
   document.querySelector('.room-dialog')?.remove();
   // A new bot is made in three short steps (Bot, Brain, Folder) so the sheet always fits the
@@ -5067,7 +5083,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   main.innerHTML=TF_LOADER;chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Bot','בוט');sub.textContent='';
   let following=true,signature='',current=null,attentionRequested=attention;
   let selectedPendingQuestion=attentionQuestion;
-  const pendingSends=[];   // {text, state:'sending'|'failed'} until the server shows it
+  const outbox=pendingText(id),pendingSends=outbox.pending;
   const onScroll=()=>{following=main.scrollHeight-main.scrollTop-main.clientHeight<=80;};
   main.addEventListener('scroll',onScroll,{passive:true});
   // R-7226: when the chat box itself changes size (a chip above it, the phone keyboard), stay at
@@ -5219,10 +5235,11 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   const field=bar.querySelector('textarea'),send=bar.querySelector('.send'),draftKey='tc-bot-draft:'+id;
   // Stop now, without waiting for the bot to read a "stop" message after its turn.
   const stopBtn=bar.querySelector('.bot-stop');
-  if(stopBtn)stopBtn.onclick=async()=>{stopBtn.disabled=true;try{await fetch('/api/bot/stop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}finally{stopBtn.disabled=false;}};
+
   try{field.value=sessionStorage.getItem(draftKey) || '';}catch{}
   // Noam 2026-10-31: while the bot works and nothing is typed, the send arrow becomes the square Stop button that halts the generation.
-  const stopNow=async()=>{send.disabled=true;try{await fetch('/api/bot/stop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}finally{applyStopMode();}};
+  const stopNow=stopAction({id,bar,send,stopBtn,grow:()=>grow(),ui,current:()=>mine===view});
+  if(stopBtn)stopBtn.onclick=stopNow;
   const applyStopMode=()=>{const stop=bar.dataset.working==='true' && !field.value.trim() && !bar.querySelector('.bot-pics .bot-pic');if(stopBtn)stopBtn.hidden=bar.dataset.working!=='true' || stop;if((bar.dataset.stopMode==='true')===stop)return;bar.dataset.stopMode=String(stop);send.classList.toggle('stopping',stop);send.setAttribute('aria-label',stop?ui('Stop','עצירה'):ui('Send','שליחה'));send.innerHTML=icon(stop?'stop':'send');if(stop)send.disabled=false;};
   bar._applyStopMode=applyStopMode;
   const grow=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight,160)+'px';send.disabled=(!field.value.trim() && !(bar.querySelector('.bot-pics .bot-pic'))) || bar.dataset.sending==='true';applyStopMode();if(bar.dataset.stopMode==='true')send.disabled=false;try{sessionStorage.setItem(draftKey,field.value);}catch{}};
@@ -5303,18 +5320,18 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   const deliver=async entry=>{
     if(entry.delivering)return;entry.delivering=true;
     entry.sendId||=(crypto.randomUUID?.() || `s-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    entry.state='sending';paintPendingNow();render();
+    outbox.remember(entry);entry.state='sending';paintPendingNow();render();
     try{
       const response=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:entry.sendId,text:entry.text,images:entry.images || [],...(entry.files?.length?{files:entry.files}:{}),...(entry.answerTo?{answerTo:entry.answerTo,questionAnswer:entry.questionAnswer}:{}),...(entry.replyTo?{replyTo:entry.replyTo.id}:{}),...(entry.replyTo?.media?{replyMedia:entry.replyTo.media.href}:{}),...(entry.listTo?{listTo:entry.listTo,choices:entry.choices}:{})}),signal:AbortSignal.timeout(20000)});
       const result=await response.json();
       if(!response.ok || result.ok===false)throw Object.assign(new Error(result.error),{deliveryUncertain:result.previousOutcome==='unknown' || result.uncertain===true || result.held===true || result.message?.sendId===entry.sendId || response.status>=500});
       if(result.sent===false){
-        pendingSends.splice(pendingSends.indexOf(entry),1);
+        outbox.remove(entry);
         note(result.notice || ui('That question is already closed.','השאלה כבר נסגרה.'),false);
         entry.delivering=false;render();return;
       }
       if(entry.uncertain && !(result.ok===true && result.message?.sendId===entry.sendId))throw Object.assign(new Error(ui('The saved message could not be confirmed.','לא ניתן לאשר שההודעה נשמרה.')),{deliveryUncertain:true});
-      pendingSends.splice(pendingSends.indexOf(entry),1);
+      outbox.remove(entry);
       if(entry.listTo)forgetBotListDraft(entry.listTo);
     }catch(e){entry.state='failed';entry.uncertain ||= e.deliveryUncertain!==false;entry.error=e.message || '';if(entry.goAheadTo || entry.answerTo)tapTrace({kind:'send-failed',why:String(e.message||'no reason').slice(0,80),button:String(entry.text||'').slice(0,40)});}
     entry.delivering=false;render();
@@ -5407,7 +5424,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     try{const response=await fetch(`/api/bot?id=${encodeURIComponent(id)}${document.visibilityState==='visible'?'&read=1':''}`,{signal:AbortSignal.timeout(10000)});data=await response.json();if(!response.ok)throw Object.assign(new Error(data.error),{gone:response.status===404});}
     catch(e){if(mine!==view || revision!==renderRevision)return;help.hidden=true;unanswered.hidden=true;unanswered.open=false;if(signature && !e.gone){chatStatus.innerHTML=`<span class="connection-note" role="status">${ui('Reconnecting…','מתחבר מחדש…')}</span>`;return;}main.innerHTML=`<div class="empty">${esc(e.message || ui('Could not open the bot.','לא ניתן לפתוח את הבוט.'))}</div>`;bar.remove();return;}
     if(mine!==view || revision!==renderRevision)return;
-    for(const e of pendingSends.slice())if(e.sendId && !e.delivering && data.messages.some(m=>m.sendId===e.sendId)){pendingSends.splice(pendingSends.indexOf(e),1);if(e.listTo)forgetBotListDraft(e.listTo);}
+    outbox.reconcile(data.messages,forgetBotListDraft);
     const bot=data.bot;current=bot;
     if(!title.querySelector('.bot-avatar.head'))title.innerHTML=`${botAvatar(bot,30,true)}<span class="bot-names"><bdi dir="auto"></bdi><small class="bot-brain" dir="auto"></small></span>`;
     title.querySelector('.bot-names bdi').textContent=bot.name;
@@ -5545,7 +5562,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     // The cards in the one home are wired by the same code as the conversation, so a change in either redraws and rewires both.
     const inCards=sel=>[...main.querySelectorAll(sel),...home.querySelectorAll(sel)],fullSignature=html+'\u0000'+(home.dataset.signature||'');
     if(fullSignature!==signature && !main.querySelector('.message-menu[open]') && !writing){signature=fullSignature;const openReplyDetails=new Set([...main.querySelectorAll('.reply-details[open],.internal-message[open],.steps-fold[open]')].map(el=>el.dataset.detailKey)),place=chatPlace(main,following,heldPlace);patchChatFeed(main,'bot-feed',html,row=>{[row,...row.querySelectorAll('.reply-details,.internal-message,.steps-fold')].filter(el=>el.matches?.('.reply-details,.internal-message,.steps-fold')).forEach(el=>{if(openReplyDetails.has(el.dataset.detailKey))el.open=true;});markMentions(row,(tagBotsCache || []).map(b=>b.name));}).dir=layoutDir(cui('en','he'));keepChatPlace(main,place);heldPlace=place.row?{...place,after:main.scrollTop}:null;
-      main.querySelectorAll('[data-pending]').forEach(el=>{const entry=pendingSends[Number(el.dataset.pending)];const resend=el.querySelector('[data-resend]'),discard=el.querySelector('[data-discard]');if(resend)resend.onclick=()=>deliver(entry);const edit=el.querySelector('[data-edit]');if(edit)edit.onclick=()=>{pendingSends.splice(pendingSends.indexOf(entry),1);field.value=entry.text+(field.value.trim()?'\n'+field.value:'');grow();bar.setReply(entry.replyTo || null);render();field.focus();};if(discard)discard.onclick=()=>{pendingSends.splice(pendingSends.indexOf(entry),1);if(entry.goAheadTo)goAheadTapped.delete(entry.goAheadTo);render();};});
+      main.querySelectorAll('[data-pending]').forEach(el=>{const entry=pendingSends[Number(el.dataset.pending)];const resend=el.querySelector('[data-resend]'),discard=el.querySelector('[data-discard]');if(resend)resend.onclick=()=>deliver(entry);const edit=el.querySelector('[data-edit]');if(edit)edit.onclick=()=>{outbox.remove(entry);field.value=entry.text+(field.value.trim()?'\n'+field.value:'');grow();bar.setReply(entry.replyTo || null);render();field.focus();};if(discard)discard.onclick=()=>{outbox.remove(entry);if(entry.goAheadTo)goAheadTapped.delete(entry.goAheadTo);render();};});
       const scheduleButton=routinesLine.querySelector('.bot-schedule');if(scheduleButton)scheduleButton.onclick=()=>scheduleDialog('bot:'+id,'');
       main.querySelectorAll('[data-stop-helpers]').forEach(b=>{b.onclick=async()=>{b.disabled=true;try{await fetch('/api/bot/stop-helpers',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}render();};});
       inCards('[data-term-choice]').forEach(b=>{b.onclick=()=>answerTermAsk(b);});

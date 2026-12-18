@@ -1256,3 +1256,19 @@ Two focused guards pass after RED b4d960032f4088ee; full private standalone GREE
 - Known unmanaged Codex sessions cannot receive remote input: the bridge exposes the same refusal before composing, and the phone keeps the draft when the state changes. Guard: `agent-input-boundary.test.mjs` and the mobile draft case in `terminal-chat-layout.test.mjs`.
 - A missing response after a phone start is not authorization to start again. The authenticated bridge reserves one exact attempt and returns its saved result to that account. Guards: `project-launch-http.test.mjs` and the response-loss case in `project-picker.test.mjs`.
 - Scope: isolated browser and bridge. Does not imply a physical-phone launch, or recovery of an unconfirmed native launch.
+
+### Bot conversation recovery (REC.2, 18 December 2026)
+
+| Issue | Failure and impact | Required check |
+| --- | --- | --- |
+| TF-266 | The composer cleared before the request completed. In-memory pending text disappeared on reload. Repeating the message with another identifier could start duplicate work. | Reject a plain message, add a newer draft, reload and retry by hand. Require the same identifier, one saved message and an unchanged draft. Isolate pending messages by bot and tab. Never restore partial attachments or answers as plain messages. |
+| TF-267 | Stop ignored rejection and left no useful confirmation. A second click was unavailable or unclear while the bot continued working. | Reject Stop, require a visible warning and enabled control, then confirm the second attempt. Also verify that one tap actually ends the isolated provider process and late responses do not update another chat. |
+| TF-268 | The home view treated unavailable bot data as an empty collection. This hides the route into all bot chats. | Compare a genuine empty list with a rejected initial fetch. Require actionable retry in place, accurate desktop guidance and restored rows. Preserve the last known list on transient refresh failures. |
+
+Run `npm run check:journeys` at both widths and `node --test termcontrol/test/bot-recovery.test.mjs termcontrol/test/bot-stop-button.test.mjs`. A simulated acknowledgement establishes browser behavior only. Actual delivery requires an authenticated conversation and the installed version. Roll back the app as a unit, retaining its matching imports and the existing conversation store.
+
+#### TF-268 prevention and continuity
+
+A successful manual retry does not establish availability. Require usable bot rows before slow ancillary data arrives. In the isolated phone and desktop journeys, hold secondary responses for 2.5 seconds or reject terminal inventory, then check for bot rows without clicking. Drop the first GET, reject it with 503 or return a malformed payload. With access denied, require one list request and zero rows. Verify a valid empty response replaces old data, a failed refresh preserves known rows, and later waiting data can clear stale questions. Never replay a create, send or stop request.
+
+Exercise the actual private bridge with a damaged synthetic sibling alongside a healthy bot. Verify that the healthy bot stays available and that a later refresh removes the partial warning. Distinguish directory errors from new installations. Optional helper, model, duration and skill failures should not remove healthy rows. Keep per-request bot data separate from cached aggregate timing. No operator account or terminal is needed to run these controls.

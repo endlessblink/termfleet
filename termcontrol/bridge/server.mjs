@@ -55,6 +55,7 @@ import { createOwnerNoteHost } from './plan-owner-note-host.mjs';
 import { createSiteConsentLaunch, localConsentPreparation, CONSENT_BOT } from './site-consent-launch.mjs';
 import { findOwnerWords } from './owner-words.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
+import { createBotInventory } from './bot-inventory.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
@@ -938,6 +939,12 @@ bots.onRoutineOutcome = (routineId, outcome) => { try { routines.recordOutcome(r
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
+const readBotInventory = createBotInventory({
+  bots, currentPanes, helperState,
+  minutes: id => usualMinutes(durationsFromBots(path.dirname(bots.folder(id))))?.minutes || 0,
+  models: () => Object.fromEntries(BOT_PROVIDERS.map(p => [p, modelChoices(p)])),
+  skills: () => listSkills().filter(k => k.status === 'suggested').length,
+});
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});
 const botBatch = createBotBatch({
   snapshot: botBatchSnapshot,
@@ -1344,14 +1351,10 @@ const handle = async (req, res) => {
   }
   // Bots (TF-096). Same sign-in gate as every route below it.
   if (url.pathname === '/api/bots' && req.method === 'GET') {
-    const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
-    if (!globalThis.__usualCache || Date.now() - globalThis.__usualCache.at > 60_000) {
-      const first = bots.list()[0]?.id;
-      globalThis.__usualCache = { at: Date.now(), minutes: first ? (usualMinutes(durationsFromBots(path.dirname(bots.folder(first))))?.minutes || 0) : 0 };
-    }
-    const usualForList = { minutes: globalThis.__usualCache.minutes }; // minutes a finished run usually took, read at most once a minute
-    const listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
-    return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
+    let inventory;
+    try { inventory = await readBotInventory(); }
+    catch { return json(res, 503, { error: 'Bot inventory unavailable' }); }
+    return json(res, 200, { botBatch: true, ...inventory, providers: BOT_PROVIDERS, home: os.homedir() });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
   if (url.pathname === '/api/bot/folders' && req.method === 'GET') {

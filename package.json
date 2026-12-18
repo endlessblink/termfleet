@@ -15,6 +15,7 @@
     "doctor": "node scripts/termfleet-doctor.mjs",
     "issues": "node scripts/termfleet-issues.mjs",
     "usable": "node scripts/usable/run.mjs",
+    "check:journeys": "node scripts/journey-control.mjs && node scripts/check-journeys.mjs",
     "migrate:session-ids": "node scripts/migrate-session-ids.mjs --apply",
     "verify:prerequisites": "node scripts/verify-prerequisites.mjs",
     "verify:no-machine-paths": "node scripts/verify-no-machine-paths.mjs",

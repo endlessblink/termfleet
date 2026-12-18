@@ -1,3 +1,4 @@
+import { sortedBots } from './bot-inventory.mjs';
 import { askStart, prepareStart, settleStart, settleVerifiedStarts } from "./start-requests.mjs";
 import { publishTurnResult, ownWords } from './bot-result-publication.mjs';
 import { engineExecutionHooks, finishEngineExecution, resumeEngineExecution, pendingEngineExecution, retainEngineExecution } from './engine-execution.mjs';
@@ -579,11 +580,8 @@ export class Bots {
     return at;
   }
 
-  list() {
-    let ids = [];
-    try { ids = fs.readdirSync(this.dir).filter((d) => /^[0-9a-f]{12}$/.test(d)); } catch { return []; }
-    // Pinned bots first (Grok Bot's pin), then the most recently active.
-    return ids.map((id) => this.summary(id)).filter(Boolean).sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastAt || 0) - (a.lastAt || 0));
+  list({ onUnavailable } = {}) {
+    return sortedBots(this, onUnavailable);
   }
 
   /** The model that is actually running this bot now (D94): what the last run reported, else what is configured, else the provider's own default. */

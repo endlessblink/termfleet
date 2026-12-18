@@ -57,6 +57,24 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
   page.on('requestfailed', (r) => { if (r.url().includes('/api/usage')) usage.push('FAILED ' + (r.failure()?.errorText || '')); });
   page.on('response', (r) => { if (r.url().includes('/api/usage')) usage.push('status ' + r.status()); });
   await scenario('phone: the bot list shows the bot', async () => { if (await page.locator(`[data-bot="${BOT}"]`).count() < 1) throw new Error('no row'); });
+  await scenario('phone: a damaged sibling does not hide a healthy bot and recovery needs no reload', async () => {
+    const sibling = BOT === 'bbbbbbbbbbbb' ? 'cccccccccccc' : 'bbbbbbbbbbbb';
+    const dir = path.join(config,'bots',sibling);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir,'bot.json'),'{');
+    const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const retry = page.locator('[data-retry-bots]');
+    try {
+      await refresh();
+      await retry.waitFor({state:'visible',timeout:5000});
+      if (!await page.locator(`[data-bot="${BOT}"]`).first().isVisible()) throw Error('healthy sibling hidden');
+    } finally {
+      fs.renameSync(dir,path.join(tmp,'damaged-synthetic-record'));
+    }
+    await refresh();
+    await retry.waitFor({state:'hidden',timeout:5000});
+    if (!await page.locator(`[data-bot="${BOT}"]`).first().isVisible()) throw Error('healthy bot lost on recovery');
+  });
   await scenario('phone: opening a bot shows its chat', async () => {
     await page.locator(`[data-bot="${BOT}"]`).first().click();
     await page.waitForTimeout(2500);
