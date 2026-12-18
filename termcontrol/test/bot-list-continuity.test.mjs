@@ -20,7 +20,9 @@ test('a broken neighbor cannot hide a readable conversation from the web invento
   };
   let failures = 0;
   const list = () => Bots.prototype.list.call(store, {onUnavailable: () => failures++});
-  assert.deepEqual(list(), [{id:healthy}]);
+  let visible;
+  assert.doesNotThrow(() => { visible = list(); }, 'a broken record must not abort the whole list');
+  assert.deepEqual(visible, [{id:healthy}]);
   assert.equal(failures, 1);
   store.summary = id => ({id});
   assert.deepEqual(list().map(b => b.id).sort(), [healthy, broken]);
