@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
 
-test('actual scenario CLI passes all five checks using synthetic records and an isolated bridge and browser', {timeout:45000}, async t=>{
+test('actual scenario CLI passes all six checks using synthetic records and an isolated bridge and browser', {timeout:45000}, async t=>{
   // Chromium's Unix-socket paths also live below TMPDIR; keep the fixture short.
   const root=fs.mkdtempSync('/tmp/tfsc-');
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -29,8 +29,8 @@ const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function
   const notes=fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
   assert.deepEqual(notes.filter(row=>row.kind==='host-read'),[],'scenario must never inspect or copy host records');
   assert.equal(result.status,0,result.output);
-  for(const text of ['phone: the bot list shows the bot','phone: opening a bot shows its chat','phone: taps are recorded by the usage trace','phone: a question with answer choices shows its choices and a tap sends the answer','phone: no page errors'])assert.ok(result.output.includes('ok   '+text),result.output);
-  assert.match(result.output,/5 of 5 scenarios passed/);
+  for(const text of ['phone: the bot list shows the bot','phone: a damaged sibling does not hide a healthy bot and recovery needs no reload','phone: opening a bot shows its chat','phone: taps are recorded by the usage trace','phone: a question with answer choices shows its choices and a tap sends the answer','phone: no page errors'])assert.ok(result.output.includes('ok   '+text),result.output);
+  assert.match(result.output,/6 of 6 scenarios passed/);
   const bridge=notes.filter(row=>row.kind==='bridge');assert.equal(bridge.length,1);
   const browser=notes.filter(row=>row.kind==='browser');assert.equal(browser.length,1);
   for(const process of [bridge[0],browser[0]]) {
