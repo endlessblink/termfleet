@@ -7,6 +7,10 @@ import { FACTORY_PAGE } from './phone-nav.mjs';
  */
 
 let watchpost = null, refreshing = null;
+// Both counters belong to one list. Whichever finishes second must notify
+// the current render, even if the first counter already replaced the view.
+let currentListener = () => {};
+const notify = () => currentListener();
 async function readWatchpost(fetchImpl) {
   try {
     const response = await fetchImpl('/api/watchpost/summary', { signal: AbortSignal.timeout(10000) });
@@ -16,9 +20,10 @@ async function readWatchpost(fetchImpl) {
 
 /** Never waits: the kept counts at once, a refresh in the background, onChange when they differ. */
 export function homeRowsNow(onChange = () => {}, fetchImpl = fetch) {
+  currentListener = onChange;
   const before = JSON.stringify(watchpost);
-  refreshing ||= readWatchpost(fetchImpl).finally(() => { refreshing = null; if (JSON.stringify(watchpost) !== before) onChange(); });
-  return { factory: factorySummaryNow(onChange, fetchImpl), watchpost };
+  refreshing ||= readWatchpost(fetchImpl).finally(() => { refreshing = null; if (JSON.stringify(watchpost) !== before) notify(); });
+  return { factory: factorySummaryNow(notify, fetchImpl), watchpost };
 }
 
 // The factory has its own tab now (Noam, 12 Dec 2026), so nothing of it sits in the bots list.

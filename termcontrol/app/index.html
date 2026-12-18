@@ -2684,6 +2684,8 @@ function patchFleet(root,html){
     for(const n of old)if(!used.has(n))n.remove();
   }
   children(root,template.content);
+  // Attribute-only patches restore dir=auto without firing the text observer.
+  settleAll(root);
 }
 
 document.addEventListener('click',async e=>{

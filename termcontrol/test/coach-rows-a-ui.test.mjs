@@ -1,7 +1,7 @@
 // Direction A, as he sees it (browser only; it imports nothing new, so on the old version it fails by its checks, not by a crash) (his pick "מאשר כיוון א.", R-35695; docs/design/coach-rows-2026-11-28/rows.html "שורות · כיוון א"), S1.0.
 // - A bot reply made of report lines (על מה / בוצע / לא בוצע / לנסות / הבא, About / Next) is a title and rows with a fixed
 //   status column: glyph + word + colour. Rows already in the record are drawn this way too (one reader rule, nothing stored changes).
-// - A link inside a row: the full address in the data font on its own line, one copy button.
+// - A link inside a row: the full address in the sans-serif UI font on its own line, one copy button.
 // - A task with nothing found is one bordered row with its state on the far side.
 // - An instruction he did not write (origin "routine", or "system" from before the ship) is a framed block headed
 //   "תזכורת אוטומטית · לא נכתבה על ידך" with its time and full text; commands and paths are data-font chips. Never his bubble.
@@ -68,7 +68,8 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       assert.equal(seen.okColour, 'rgb(143, 184, 154)', 'done is green');
       if (!mobile) assert.equal(seen.sameColumn, true, 'the status sits in one fixed column');
       assert.equal(seen.linkRow, 'https://api.in-theflow.com/coach/#/today/2026-10-27', 'the full address, not cut');
-      assert.match(seen.linkFont, /mono/i, 'in the data font');
+      assert.match(seen.linkFont, /^Rubik,.*sans-serif$/i, 'links use the same sans-serif family as chat (R-101158)');
+      assert.doesNotMatch(seen.linkFont, /mono/i);
       assert.equal(seen.copies, 1, 'one copy button');
       assert.deepEqual(seen.enStates, [''], 'the English reply is the same component, left to right');
       assert.ok(seen.task, 'the task is one row');
