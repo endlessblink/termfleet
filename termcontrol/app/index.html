@@ -1494,7 +1494,7 @@ body.bot-view #work-dashboard.expanded:not([hidden]){display:block;position:fixe
 .link-menu input{margin:6px;padding:8px;border:1px solid var(--control);border-radius:8px;background:var(--bg);color:var(--text);font:13px var(--mono)}
 .pane-menu button{display:flex;width:100%;min-height:44px;align-items:center;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;text-align:start;cursor:pointer}
 .pane-menu button:hover,.pane-menu button:focus-visible{background:var(--control)}
-.pane-menu .danger{color:#e5484d}
+.pane-menu .danger{color:#e5484d}.bot-row[data-bot]{touch-action:pan-y}.bot-swipe-action{width:max-content;min-width:0}
 .folder-group>.projhead .folder-icon,.archive-group>.projhead .folder-icon,.hidden-folder-row .folder-icon{width:15px;height:15px;flex:none;color:var(--muted)}.folder-group>.projhead .count,.archive-group>.projhead .count{margin-inline-start:auto;font-variant-numeric:tabular-nums}.folder-group>.projhead>.folder-icon,.archive-group>.projhead>.folder-icon{display:block}.folder-group>.projhead .count,.archive-group>.projhead .count{display:inline}.list-more{flex:none;min-width:40px;min-height:40px;margin-inline-end:-6px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:17px;line-height:1;cursor:pointer}.list-more:hover,.list-more:focus-visible{background:var(--surface-2);color:var(--text)}.new-folder-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:4px 0 12px;padding:0 14px;border:1.5px dashed var(--accent);border-radius:12px;background:transparent;color:var(--accent);font:inherit;font-size:15px;font-weight:500;text-align:start;cursor:pointer;touch-action:manipulation}.new-folder-plus{font-size:22px;line-height:1;font-weight:400}.new-folder-row:active{background:var(--surface-2)}.new-folder-row .folder-icon{width:18px;height:18px;flex:none;color:currentColor}.new-folder-row:hover,.new-folder-row:focus-visible{background:var(--surface-2);color:var(--accent)}.new-folder-hint{margin-inline-start:auto;font-size:13px;font-weight:400;color:var(--muted)}.folder-empty{padding:8px 8px 14px;color:var(--muted);font-size:12px;line-height:1.5}.floated{margin:2px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}.floated-head{display:flex;align-items:center;min-height:34px;padding:0 6px;color:var(--accent);font-size:12px;font-weight:500}.archive-group{margin-top:16px;padding-top:6px;border-top:1px solid var(--line)}.archive-group>.projhead{color:var(--text)}.archive-note{margin:0 6px 8px;max-width:46ch;color:var(--muted);font-size:12px;line-height:1.55}.archive-cat+.archive-cat{margin-top:6px}.archive-cat-head{display:flex;justify-content:space-between;gap:8px;padding:8px 6px 4px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.archive-group .pane .project{font-weight:400}.folder-drop{outline:1px dashed var(--accent);outline-offset:-2px;border-radius:10px;background:var(--surface-2)}.hidden-folder-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 6px;color:var(--muted);font-size:13px}.hidden-folder-row>span{display:flex;align-items:center;gap:8px;min-width:0}.list-show{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer}.list-sheet .sheet{max-height:min(640px,calc(100dvh - 32px));overflow:auto}.list-sheet .choices{display:grid}.list-sheet .choice{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:14px;text-align:start;cursor:pointer}.list-sheet .choice:hover,.list-sheet .choice:focus-visible{background:var(--surface-2)}.list-sheet .choice>span:last-child{color:var(--muted);font-size:12px}.list-sheet .hint{font-size:12px}.list-sheet label{display:block;margin:6px 0 6px;color:var(--muted);font-size:12px}.list-sheet input,.list-sheet select{width:100%;min-height:44px;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}.list-sheet .sheet-form{display:grid;gap:8px;margin-top:4px}.list-sheet .sheet-primary{min-height:44px;border:0;border-radius:10px;background:var(--text);color:var(--bg);font:inherit;font-weight:500;cursor:pointer}.list-sheet .sheet-result:not(:empty){color:var(--waiting)}@media(prefers-reduced-motion:no-preference){.archive-group[open]>.archive-body,.folder-group[open]>.group-rows{animation:list-open .24s cubic-bezier(.16,1,.3,1)}@keyframes list-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
 .close-sheet{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
 .close-sheet .sheet{width:min(380px,100%);box-sizing:border-box;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);display:grid;gap:10px}
@@ -6361,6 +6361,36 @@ document.addEventListener('pointerdown',e=>{
   pressTimer=setTimeout(()=>{const now=document.querySelector(pressAt.sel);if(!now)return;swallowClick=true;navigator.vibrate?.(15);openRowMenu(now,pressAt.x,pressAt.y);},550);
 });
 document.addEventListener('pointermove',e=>{if(pressAt && Math.hypot(e.clientX-pressAt.x,e.clientY-pressAt.y)>10)clearTimeout(pressTimer);});
+// Q.63 (Noam 19 Dec 2026, "גם חושב לאפשר גרירה ימינה או שמאלי כדי למחוק / לכבות"): on the phone a bot row slides sideways.
+// Sliding left uncovers "Turn off", sliding right uncovers "Remove"; each opens the same confirmation as the long-press menu,
+// so a slide by mistake loses nothing. Up/down scrolling, a tap and a long press behave as before.
+let botSlide=null;
+const botSlideReset=()=>{document.querySelector('.bot-swipe-action')?.remove();document.querySelectorAll('.bot-row.bot-slid').forEach(r=>{r.classList.remove('bot-slid');r.style.removeProperty('transform');r.style.removeProperty('transition');});};
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse' || e.target.closest?.('.bot-swipe-action'))return;
+  botSlideReset();
+  const row=e.target.closest?.('.bot-row[data-bot]');botSlide=row?{row,x:e.clientX,y:e.clientY,dx:0,on:false}:null;
+},true);
+document.addEventListener('pointermove',e=>{
+  if(!botSlide)return;const dx=e.clientX-botSlide.x,dy=e.clientY-botSlide.y;
+  if(!botSlide.on){if(Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx)){botSlide=null;return;}if(Math.abs(dx)<16 || Math.abs(dx)<Math.abs(dy)*1.5)return;botSlide.on=true;clearTimeout(pressTimer);}
+  botSlide.dx=Math.max(-120,Math.min(120,dx));botSlide.row.style.transition='none';botSlide.row.style.transform=`translateX(${botSlide.dx}px)`;
+},true);
+document.addEventListener('pointercancel',()=>{if(botSlide?.on)botSlideReset();botSlide=null;},true);
+document.addEventListener('pointerup',()=>{
+  const slide=botSlide;botSlide=null;if(!slide?.on)return;
+  swallowClick=true;const row=slide.row;row.style.transition='transform .18s ease-out';
+  if(Math.abs(slide.dx)<64){row.style.removeProperty('transform');return;}
+  const left=slide.dx<0,shift=left?-96:96,id=row.dataset.bot,name=row.querySelector('.room-name')?.textContent || ui('this bot','הבוט הזה');
+  const now=row.getBoundingClientRect(),r={left:now.left-slide.dx,right:now.right-slide.dx,top:now.top,height:now.height};
+  row.style.transform=`translateX(${shift}px)`;row.classList.add('bot-slid');
+  const wrap=document.createElement('div');wrap.className='pane-menu bot-swipe-action';wrap.setAttribute('role','menu');
+  wrap.innerHTML=left?`<button type="button" role="menuitem" class="danger" data-close>${ui('Turn off','כיבוי')}</button>`:`<button type="button" role="menuitem" class="danger" data-remove>${ui('Remove','הסרה')}</button>`;
+  document.body.append(wrap);const w=wrap.getBoundingClientRect();
+  Object.assign(wrap.style,{top:Math.max(8,r.top+(r.height-w.height)/2)+'px',left:(left?Math.min(innerWidth-w.width-4,r.right-w.width-4):Math.max(4,r.left+4))+'px'});
+  wrap.querySelector('button').onclick=()=>{botSlideReset();(left?confirmBotClose:confirmBotRemove)(id,name,row);};
+},true);
+
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{clearTimeout(pressTimer);if(pressAt)pressAt.down=false;},true);
 document.addEventListener('scroll',()=>{const now=pressAt && document.querySelector(pressAt.sel);if(!now || Math.abs(now.getBoundingClientRect().top-pressAt.top)>10)clearTimeout(pressTimer);},true);
 document.addEventListener('click',e=>{
