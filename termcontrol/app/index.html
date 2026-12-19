@@ -834,7 +834,7 @@ body.chat main .busytext{font-size:14px;font-weight:400;color:var(--muted);backg
 .composer-menu .modeswitch{display:flex;margin:0 0 8px;padding:0}
 .composer-menu .modeswitch button{flex:1;min-height:44px;min-width:44px;font-size:14px}
 /* TF-096: every row of the + menu looks the same (Noam: "please redesign this"). */
-.composer-menu-panel .attach,.composer-menu-panel .paste-image,.composer-menu-panel .mic,.composer-menu-panel .schedule-message,.composer-menu-panel .word-fixes,.composer-menu-panel .edit-profile{border:0;cursor:pointer;width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:8px 0;border-radius:0;background:transparent;text-align:start;font:14px var(--ui);color:var(--text)}
+.composer-menu-panel .new-termui,.composer-menu-panel .attach,.composer-menu-panel .paste-image,.composer-menu-panel .mic,.composer-menu-panel .schedule-message,.composer-menu-panel .word-fixes,.composer-menu-panel .edit-profile{border:0;cursor:pointer;width:100%;height:auto;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:8px 0;border-radius:0;background:transparent;text-align:start;font:14px var(--ui);color:var(--text)}
 .composer.question-open{padding:4px 8px;min-height:54px;border:0;border-radius:0;background:transparent;margin-top:0}
 .composer.question-open .pending-answer{font-size:14px;font-weight:400;text-align:start;color:var(--text);padding-inline:8px}
 
@@ -1224,8 +1224,8 @@ main .fleet-content{padding:0 10px}
 /* Calm list: only an agent that is doing something or needs you carries a dot; quiet controls. */
 .pane[data-state=idle] .state-dot,.pane[data-state=exited] .state-dot{display:none}
 .speak-message,.schedule-message{min-height:44px;min-width:44px}
-.composer-menu-panel .attach svg,.composer-menu-panel .paste-image svg,.composer-menu-panel .mic svg,.composer-menu-panel .schedule-message svg,.composer-menu-panel .word-fixes svg,.composer-menu-panel .edit-profile svg{flex:none;width:22px;height:22px}
-.composer-menu-panel .attach:hover,.composer-menu-panel .paste-image:hover,.composer-menu-panel .mic:hover,.composer-menu-panel .schedule-message:hover,.composer-menu-panel .word-fixes:hover,.composer-menu-panel .edit-profile:hover{color:var(--accent)}
+.composer-menu-panel .new-termui svg,.composer-menu-panel .attach svg,.composer-menu-panel .paste-image svg,.composer-menu-panel .mic svg,.composer-menu-panel .schedule-message svg,.composer-menu-panel .word-fixes svg,.composer-menu-panel .edit-profile svg{flex:none;width:22px;height:22px}
+.composer-menu-panel .new-termui:hover,.composer-menu-panel .attach:hover,.composer-menu-panel .paste-image:hover,.composer-menu-panel .mic:hover,.composer-menu-panel .schedule-message:hover,.composer-menu-panel .word-fixes:hover,.composer-menu-panel .edit-profile:hover{color:var(--accent)}
 .fleetbar select{border-color:transparent;background:transparent;color:var(--muted);font-size:13px;padding-inline:4px}
 .fleetbar select:hover,.fleetbar select:focus-visible{background:var(--surface);color:var(--text)}
 .fleetbar .icon-button,.fleetbar .global-new-agent{border-color:transparent;background:transparent;color:var(--muted)}
@@ -2635,7 +2635,7 @@ const refreshFleet=()=>{if(document.visibilityState!=='hidden')liveRefresh();};
 window.addEventListener('online',refreshFleet);window.addEventListener('pageshow',event=>{if(event.persisted)refreshFleet();});document.addEventListener('visibilitychange',refreshFleet);
 const recordVisit=id=>fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane:id}),signal:AbortSignal.timeout(6000)}).then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error);visitNotice=null;return result;}).catch(()=>{visitNotice=id;const status=document.getElementById('chat-status');if(status && location.hash==='#'+id)status.textContent=ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.');});
 const projectLabel=name=>name==='freelance-desk'?'Freelance Desk':String(name || 'Agent');
-const icons={stop:'M7 7h10v10H7z',person:'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 21c1.4-3.8 4.3-5.8 7.5-5.8s6.1 2 7.5 5.8',back:'M15 5l-7 7 7 7',copy:'M9 7h10v14H9z M5 17V3h10',mic:'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z M5 11a7 7 0 0014 0 M12 18v3',attach:'M8 12l6-6a4 4 0 015 5l-9 9a6 6 0 01-8-8l10-10',paste:'M9 4h6v3H9z M7 5.5H5.5v15h13v-15H17 M9 12h6 M9 16h4',terminal:'M5 7l5 5-5 5 M13 17h6',send:'M12 19V5 M5 12l7-7 7 7',sun:'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6L7 7 M17 17l1.4 1.4 M5.6 18.4L7 17 M17 7l1.4-1.4 M16 12a4 4 0 11-8 0 4 4 0 018 0',search:'M10 18a8 8 0 110-16 8 8 0 010 16z M16 16l6 6',clock:'M12 21a9 9 0 110-18 9 9 0 010 18z M12 7v5l3 2',speaker:'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',fix:'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'};
+const icons={stop:'M7 7h10v10H7z',newchat:'M4 5h16v11H9l-5 4z M12 8v5 M9.5 10.5h5',person:'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 21c1.4-3.8 4.3-5.8 7.5-5.8s6.1 2 7.5 5.8',back:'M15 5l-7 7 7 7',copy:'M9 7h10v14H9z M5 17V3h10',mic:'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z M5 11a7 7 0 0014 0 M12 18v3',attach:'M8 12l6-6a4 4 0 015 5l-9 9a6 6 0 01-8-8l10-10',paste:'M9 4h6v3H9z M7 5.5H5.5v15h13v-15H17 M9 12h6 M9 16h4',terminal:'M5 7l5 5-5 5 M13 17h6',send:'M12 19V5 M5 12l7-7 7 7',sun:'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6L7 7 M17 17l1.4 1.4 M5.6 18.4L7 17 M17 7l1.4-1.4 M16 12a4 4 0 11-8 0 4 4 0 018 0',search:'M10 18a8 8 0 110-16 8 8 0 010 16z M16 16l6 6',clock:'M12 21a9 9 0 110-18 9 9 0 010 18z M12 7v5l3 2',speaker:'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',fix:'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'};
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name] || icons.terminal}"/></svg>`;
 let viewTabs=document.createElement('div');
 const side=document.getElementById('fleet-side'),sideContent=side.querySelector('.side-content');
@@ -2689,9 +2689,12 @@ function patchFleet(root,html){
 }
 
 document.addEventListener('click',async e=>{
-  const plus=e.target.closest?.('.addagent,[data-managed-terminal-entry]');if(!plus)return;
+  const plus=e.target.closest?.('.addagent,[data-managed-terminal-entry],[data-open-new]');if(!plus)return;
   if(document.querySelector('.newagent-back'))return;
-  const openFromShared=plus.hasAttribute('data-managed-terminal-entry');
+  // Q.59 (Noam 19 Dec 2026): "Term UI חדש" in a chat's + menu opens this sheet set to a new chat and goes into it once started.
+  const openKind=plus.dataset.openNew || '';
+  plus.closest('details[open]')?.removeAttribute('open');
+  const openFromShared=plus.hasAttribute('data-managed-terminal-entry') || Boolean(openKind);
   const mobileGlobal=plus.classList.contains('mobile-create') && !plus.dataset.projectId;
   e.preventDefault();e.stopPropagation();
   const back=document.createElement('div');back.className='newagent-back';
@@ -2744,6 +2747,7 @@ document.addEventListener('click',async e=>{
     picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;paintPicker();
     for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.id==='shell'?ui('Terminal','טרמינל'):provider.name));label.hidden=!['claude','codex'].includes(provider.id) && catalog.providers.some(p=>['claude','codex'].includes(p.id));providers.append(label);}
     markKinds({terminal:canOpenTerminal(catalog.providers)});
+    if(openKind && !form.dataset.kind)form.querySelector(`.open-kind[data-kind="${openKind}"]`)?.click();
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
   };
@@ -6344,19 +6348,23 @@ async function confirmBotClose(id,name,returnFocus){
   };
 }
 let pressTimer=null,pressAt=null,swallowClick=false;
-document.addEventListener('contextmenu',e=>{const row=e.target.closest?.('.pane[data-id],.bot-row[data-bot],.group-row[data-group]');if(!row)return;e.preventDefault();clearTimeout(pressTimer);const r=row.getBoundingClientRect();openRowMenu(row,e.clientX || r.left+16,e.clientY || r.bottom);});
+// Q.60 (Noam 19 Dec 2026, "לחיצה ארוכה על בוט לא מפעילה את התפריט"): Chrome on Android raises contextmenu at its own long-press
+// time, before the 550 ms timer, so the click that comes when the finger lifts was not swallowed and opened the bot over the menu.
+// A menu opened by a finger now always eats that one release click; the next press starts clean.
+document.addEventListener('contextmenu',e=>{const row=e.target.closest?.('.pane[data-id],.bot-row[data-bot],.group-row[data-group]');if(!row)return;e.preventDefault();clearTimeout(pressTimer);if(e.pointerType==='touch' || pressAt?.down)swallowClick=true;const r=row.getBoundingClientRect();openRowMenu(row,e.clientX || r.left+16,e.clientY || r.bottom);});
 document.addEventListener('pointerdown',e=>{
   if(!e.target.closest?.('.pane-menu'))closePaneMenu();
+  swallowClick=false;if(pressAt)pressAt.down=false;
   const row=e.target.closest?.('.pane[data-id],.bot-row[data-bot],.group-row[data-group]');if(!row || e.pointerType==='mouse')return;
   const sel=row.dataset.group?`.group-row[data-group="${CSS.escape(row.dataset.group)}"]`:row.dataset.bot?`.bot-row[data-bot="${CSS.escape(row.dataset.bot)}"]`:`.pane[data-id="${CSS.escape(row.dataset.id)}"]`;
-  pressAt={x:e.clientX,y:e.clientY,sel,top:row.getBoundingClientRect().top};clearTimeout(pressTimer);
+  pressAt={x:e.clientX,y:e.clientY,sel,top:row.getBoundingClientRect().top,down:true};clearTimeout(pressTimer);
   pressTimer=setTimeout(()=>{const now=document.querySelector(pressAt.sel);if(!now)return;swallowClick=true;navigator.vibrate?.(15);openRowMenu(now,pressAt.x,pressAt.y);},550);
 });
 document.addEventListener('pointermove',e=>{if(pressAt && Math.hypot(e.clientX-pressAt.x,e.clientY-pressAt.y)>10)clearTimeout(pressTimer);});
-for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>clearTimeout(pressTimer),true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{clearTimeout(pressTimer);if(pressAt)pressAt.down=false;},true);
 document.addEventListener('scroll',()=>{const now=pressAt && document.querySelector(pressAt.sel);if(!now || Math.abs(now.getBoundingClientRect().top-pressAt.top)>10)clearTimeout(pressTimer);},true);
 document.addEventListener('click',e=>{
-  if(swallowClick && e.target.closest?.('.pane[data-id],.bot-row[data-bot],.group-row[data-group]')){e.preventDefault();e.stopPropagation();swallowClick=false;return;}
+  if(swallowClick && e.target.closest?.('.pane[data-id],.bot-row[data-bot],.group-row[data-group],.pane-menu')){e.preventDefault();e.stopPropagation();swallowClick=false;return;}
   swallowClick=false;
   const groupMore=e.target.closest?.('[data-group-more]');if(groupMore){e.preventDefault();e.stopPropagation();const row=groupMore.closest('.chat-group-entry')?.querySelector('.group-row'),r=groupMore.getBoundingClientRect();if(row)openChatGroupMenu(row,r.left,r.bottom);return;}
   const more=e.target.closest?.('.pane-more');
@@ -6566,6 +6574,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
     const managedEntry=composer.querySelector('[data-managed-terminal-entry]');
     managedEntry.hidden=!sharedShell;
     managedEntry.dataset.projectId=d.pane.mapGroupId || '';
+    composer.querySelector('[data-open-new]').dataset.projectId=d.pane.mapGroupId || '';
     const noReply=blocked || sharedShell;
     composer.classList.toggle('question-open',blocked);
     composer.setReplyBlocked(noReply);
@@ -7110,6 +7119,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
 
   bar.innerHTML = `
     <details class="composer-menu"><summary aria-label="${ui('Attachments, voice and views','צירוף תמונה, קול ותצוגות')}" title="${ui('Composer tools','כלי ההודעה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14 M5 12h14"/></svg></summary><div class="composer-menu-panel">
+      <button type="button" class="new-termui" data-open-new="chat">${icon('newchat')}${ui('New Term UI','Term UI חדש')}</button>
       <div class="modeswitch" role="group" aria-label="${ui('What to show','תצוגה')}"><button type="button" data-mode="chat">${ui('Chat','שיחה')}</button>${hasDesk?`<button type="button" data-mode="today">${ui('Today','היום')}</button>`:''}<button type="button" data-mode="screen">${ui('Screen','מסך')}</button></div>
       <button type="button" class="attach" aria-label="${ui('Attach an image','צירוף תמונה')}">${icon('attach')}${ui('Attach an image','צירוף תמונה')}</button><input type="file" accept="image/*" aria-hidden="true">
       <button type="button" class="paste-image">${icon('copy')}${ui('Paste picture','הדבקת תמונה')}</button>
