@@ -13,7 +13,7 @@ const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf
 const shotDir = process.env.TF_SHOT_DIR || '';
 const shot = async (page, name) => { if (shotDir) await page.screenshot({ path: `${shotDir}/${name}.png` }); };
 const pane = (id) => ({ id, sessionId: id, title: 'master-plan', project: 'termfleet', provider: 'claude', turn: 'idle', alive: true, updatedAt: Date.now(), mapGroupId: 'p1' });
-const bot = { id: 'abcdef012345', name: 'Paper bot', state: 'idle', provider: 'claude', model: 'sonnet' };
+const bot = { id: 'abcdef012345', name: 'Desk', state: 'idle', provider: 'claude', model: 'sonnet' };
 
 async function phone(browser) {
   const context = await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL', serviceWorkers: 'block' });
@@ -25,6 +25,8 @@ async function phone(browser) {
     if (url.pathname === '/api/panes') return route.fulfill({ json: { daemon: true, panes: [pane('a')], view: 'manual' } });
     if (url.pathname === '/api/feed') return route.fulfill({ json: { pane: pane('a'), events: [], reachedStart: true, producing: false } });
     if (url.pathname === '/api/projects') return route.fulfill({ json: { ready: true, capabilityVersion: 2, projects: [{ id: 'p1', name: 'termfleet', cwd: '/x/termfleet' }], providers: [{ id: 'claude', name: 'Claude' }, { id: 'codex', name: 'Codex' }, { id: 'shell', name: 'Terminal' }] } });
+    if (url.pathname === '/api/list-folders') return route.fulfill({ json: { folders: [], botFolders: [{ id: 'work', name: 'עבודה' }], botMembers: { [bot.id]: 'work' } } });
+    if (url.pathname === '/api/bot-close-plan' || url.pathname === '/api/bot-close') return route.fulfill({ json: { items: [{ id: 'main', label: 'Desk', checked: true }] } });
     if (url.pathname === '/api/bots') return route.fulfill({ json: { bots: [bot], providers: ['claude', 'codex'], models: {} } });
     if (url.pathname === '/api/bot') return route.fulfill({ json: { bot, messages: [], asks: null } });
     return route.fulfill({ json: {} });
@@ -53,14 +55,14 @@ test('the + in a terminal chat offers "Term UI חדש" first and it opens the sh
   } finally { await browser.close(); }
 });
 
-test('a long press on a bot row on Android keeps its menu open: the release click no longer opens the bot', { timeout: 90000 }, async () => {
+test('a long press on Desk, a bot inside a folder, on Android keeps its menu open and "close this bot" works from it', { timeout: 90000 }, async () => {
   const browser = await chromium.launch();
   try {
     const { page, context } = await phone(browser);
     await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
     await page.goto('https://termcontrol.test/');
     await page.evaluate(() => document.querySelector('.fleet-tabs [data-tab="bots"]')?.click());
-    const row = page.locator(`.bot-row[data-bot="${bot.id}"]`).first();
+    const row = page.locator(`details[data-bot-folder="work"] .bot-row[data-bot="${bot.id}"]`).first();
     await row.waitFor({ timeout: 20000 });
     const box = await row.boundingBox(), X = box.x + 60, Y = box.y + box.height / 2;
     const cdp = await context.newCDPSession(page);
@@ -76,7 +78,9 @@ test('a long press on a bot row on Android keeps its menu open: the release clic
     assert.equal(await page.evaluate(() => location.hash), '', 'the bot did not open');
     assert.equal(await page.locator('.bot-composer').count(), 0, 'no bot chat behind the menu');
     await shot(page, '3-bot-long-press-menu');
-    await page.locator('.pane-menu [data-open]').click();
-    await page.waitForFunction(() => location.hash === '#bot:abcdef012345', null, { timeout: 10000 });
+    await page.locator('.pane-menu [data-close]').click();
+    await page.locator('.close-sheet .sheet').waitFor({ timeout: 10000 });
+    assert.match(await page.locator('.close-sheet .sheet').innerText(), /Desk/, 'the close-this-bot sheet opens for Desk');
+    await shot(page, '4-desk-close-sheet');
   } finally { await browser.close(); }
 });
